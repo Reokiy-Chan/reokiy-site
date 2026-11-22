@@ -756,7 +756,13 @@ public static class WebSpikePrepare
             if (r is SkinnedMeshRenderer smr)
             {
                 if (!smr.sharedMesh) continue;
-                if (Slug == "santa" && r.name.EndsWith("|Cape1"))
+                if (Slug == "santa" && r.name.EndsWith("|Cape1") && Arg("-capemode", "skinned") == "skinned")
+                {
+                    // skinned pose lifted by the neck/chest bones' offset (Chest +4.6 cm y, -3 cm z versus the authored bind pose): move it back down onto the shoulders
+                    tmp = new Mesh(); smr.BakeMesh(tmp, true); mesh = tmp;
+                    toWorld = Matrix4x4.TRS(smr.transform.position + new Vector3(0f, -0.075f, 0.03f), smr.transform.rotation, Vector3.one);
+                }
+                else if (Slug == "santa" && r.name.EndsWith("|Cape1"))
                 {
                     // Cape1 is bound to the humanoid Chest/Neck/shoulders, which sit ~5 cm higher/forward on Airi than in the pose the cape was authored in,
                     // so skinning lifts the fur collar to the mouth. Export it in its authored (bind) pose instead of the skinned one.

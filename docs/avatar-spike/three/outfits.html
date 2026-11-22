@@ -288,7 +288,7 @@ void main(){
 }
 `;
 
-function makeMaterial(name, outline) {
+function makeMaterial(name, outline, nodeId = "") {
   const m = mats[name];
   const P = m ? m.props : {};
   const sh = m ? (m.origShader || m.shader) : "";
@@ -299,7 +299,7 @@ function makeMaterial(name, outline) {
   if (/Body/.test(name)) defines.SKIN = "";
   if (qs.has("dbgshadow")) defines.DBGSHADOW = "";
   // lilToon "Transparent" with ZWrite on and a 0/255 alpha texture (Santa boots) is really a cutout: blending it unsorted gives faceted patches.
-  const zCutout = sh.includes("Transparent") && !sh.includes("TwoPass") && (P._ZWrite ?? 0) > 0.5;
+  const zCutout = /Boots1$/.test(nodeId) && sh.includes("Transparent") && !sh.includes("TwoPass") && (P._ZWrite ?? 0) > 0.5;
   if (zCutout) { defines.CUTOUT = ""; P._Cutoff = 0.5; }
   const transparent = sh.includes("Transparent") && !zCutout;
   const u = THREE.UniformsUtils.merge([THREE.UniformsLib.lights, {
@@ -363,13 +363,13 @@ async function load(slug) {
     if (o.userData.id) nodes.set(o.userData.id, o);
     if (!o.isMesh) return;
     const name = o.material.name;
-    o.material = makeMaterial(name, false);
+    o.material = makeMaterial(name, false, o.userData.id || (o.parent && o.parent.userData.id) || "");
     o.castShadow = true; o.receiveShadow = true;
     if (o.material.customDepth) o.customDepthMaterial = o.material.customDepth;
     const sh = (mats[name] || {}).origShader || (mats[name] || {}).shader || "";
     const w = name.includes("crimson_galaxy") ? 0.08 : ((mats[name] || { props: {} }).props._OutlineWidth || 0);
     if ((sh.includes("Outline") || name.includes("crimson_galaxy")) && w > 0) { // inverted hull
-      const ol = new THREE.Mesh(o.geometry, makeMaterial(name, true));
+      const ol = new THREE.Mesh(o.geometry, makeMaterial(name, true, o.userData.id || (o.parent && o.parent.userData.id) || ""));
       ol.castShadow = false; ol.receiveShadow = false; o.parent.add(ol); outlines.push(ol); ol.userData.src = o;
     }
   });
@@ -382,6 +382,7 @@ async function load(slug) {
   }
   const def = Object.values(outfitsDef.outfits).find((o) => o.slug === slug);
   info.textContent = def ? `${def.source}${def.wornInVRChat ? " - worn in VRChat (candidate)" : ""}` : "";
+  for (const h of (qs.get("hide") || "").split(",").filter(Boolean)) for (const id of nodes.keys()) if (id.endsWith("|" + h)) setVisible(id, false);
   sel.value = slug;
   if (manager.itemEnd && texCache.size === 0) done();
 }
