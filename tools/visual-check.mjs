@@ -1,4 +1,5 @@
 // Visual review: screenshots mockup vs app at shared checkpoints and runs the layout scanner.
+// One-time setup: npm install && npx playwright install chromium
 // node tools/visual-check.mjs --section <id|all> [--theme dark|light|both] [--offline] [--reduced]
 //                             [--mobile] [--self-test] [--out <dir>]
 import { chromium } from 'playwright';
@@ -69,7 +70,8 @@ if (!selected.length) {
 // ---- allowlist (accepted-by-design overlaps, spec 11)
 const allowFile = join('tools', 'layout-allow.json');
 const allow = existsSync(allowFile) ? JSON.parse(readFileSync(allowFile, 'utf8')) : [];
-const allowed = (cp, issue) => allow.some((a) => (a.checkpoint === '*' || a.checkpoint === cp) && issue.includes(a.pattern));
+// entry: { checkpoint, pattern, viewport? ("1280x720"), page? ("mockup"|"app") }; unset viewport/page = any
+const allowed = (cp, vp, page, issue) => allow.some((a) => (a.checkpoint === '*' || a.checkpoint === cp) && (!a.viewport || a.viewport === vp) && (!a.page || a.page === page) && issue.includes(a.pattern));
 
 const scanSrc = `(${scan.toString()})()`;
 const safe = (s) => s.replace(/[^\w.-]+/g, '_');
@@ -124,11 +126,11 @@ async function run(browser, cp, vp, theme) {
     try {
       if (!mobile) await m.page.screenshot({ path: join(dir, 'mockup.png') });
       if (selfTest) {
-        issues.push(...m.problems.map((p) => 'MOCKUP ' + p));
-        issues.push(...(await m.page.evaluate(scanSrc)));
+        issues.push(...m.problems.map((p) => ['mockup', 'MOCKUP ' + p]));
+        issues.push(...(await m.page.evaluate(scanSrc)).map((t) => ['mockup', t]));
         if (mobile) {
           const [sw, iw] = await hscroll(m.page);
-          if (sw !== iw) issues.push(`HSCROLL scrollWidth ${sw} != innerWidth ${iw}`);
+          if (sw !== iw) issues.push(['mockup', `HSCROLL scrollWidth ${sw} != innerWidth ${iw}`]);
         }
       }
     } finally { await m.ctx.close(); }
@@ -136,14 +138,14 @@ async function run(browser, cp, vp, theme) {
   const doApp = async () => {
     let a;
     try { a = await openPage(browser, APP, cp, vp, theme); }
-    catch (e) { issues.push(`APP LOAD FAILED ${e.message.split('\n')[0]}`); return; }
+    catch (e) { issues.push(['app', `APP LOAD FAILED ${e.message.split('\n')[0]}`]); return; }
     try {
-      issues.push(...a.problems);
+      issues.push(...a.problems.map((t) => ['app', t]));
       if (!mobile) await a.page.screenshot({ path: join(dir, 'app.png') });
-      issues.push(...(await a.page.evaluate(scanSrc)));
+      issues.push(...(await a.page.evaluate(scanSrc)).map((t) => ['app', t]));
       if (mobile) {
         const [sw, iw] = await hscroll(a.page);
-        if (sw !== iw) issues.push(`HSCROLL scrollWidth ${sw} != innerWidth ${iw}`);
+        if (sw !== iw) issues.push(['app', `HSCROLL scrollWidth ${sw} != innerWidth ${iw}`]);
       }
     } finally { await a.ctx.close(); }
   };
@@ -151,7 +153,11 @@ async function run(browser, cp, vp, theme) {
   else if (mobile) await doApp();
   else await Promise.all([doMockup(), doApp()]);
   const kept = [], dropped = [];
-  for (const i of [...new Set(issues)]) (allowed(cp.id, i) ? dropped : kept).push(i);
+  const vpStr = `${vp[0]}x${vp[1]}`;
+  for (const t of [...new Set(issues.map((i) => i.join('\u0001')))]) {
+    const [pg, text] = t.split('\u0001');
+    (allowed(cp.id, vpStr, pg, text) ? dropped : kept).push(text);
+  }
   return { checkpoint: cp.id, viewport: `${vp[0]}x${vp[1]}`, theme, issues: kept, allowed: dropped };
 }
 
