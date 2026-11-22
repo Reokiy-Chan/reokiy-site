@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 // Spike camera (docs/avatar-spike/three/camera.json)
 const CAM = { position: [0, 0.86722, 2.75881], lookAt: [0, 0.86722, 0], fov: 20, near: 0.1, far: 50, clear: '#16131a' } as const
@@ -16,6 +16,9 @@ declare global {
 
 export default function MascotLab() {
   const host = useRef<HTMLDivElement>(null)
+  const [reduced, setReduced] = useState(false)
+  const reducedRef = useRef(false)
+  reducedRef.current = reduced
 
   useEffect(() => {
     let disposed = false
@@ -26,6 +29,7 @@ export default function MascotLab() {
       const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
       const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js')
       const { applyLilMaterials, createLightRig } = await import('../../../(site)/mascot/material')
+      const { createLife } = await import('../../../(site)/mascot/life')
       if (disposed || !host.current) return
 
       const renderer = new THREE.WebGLRenderer({ antialias: true })
@@ -58,13 +62,40 @@ export default function MascotLab() {
       THREE.DefaultLoadingManager.onLoad = () => {
         window.__ready = true
       }
+      let pointer: { x: number; y: number } | null = null
+      const onMove = (e: PointerEvent) => {
+        const r = renderer.domElement.getBoundingClientRect()
+        const cx = r.left + r.width / 2
+        const cy = r.top + r.height * 0.25 // head height
+        pointer = {
+          x: THREE.MathUtils.clamp((e.clientX - cx) / (window.innerWidth / 2), -1, 1),
+          y: THREE.MathUtils.clamp((cy - e.clientY) / (window.innerHeight / 2), -1, 1),
+        }
+      }
+      window.addEventListener('pointermove', onMove)
+      let life = createLife(gltf.scene, { reduced: reducedRef.current })
+      let lifeReduced = reducedRef.current
+      const expose = () => ((window.__mascot as Record<string, unknown>).life = life)
+      expose()
+      ;(window.__mascot as Record<string, unknown>).setPointer = (p: typeof pointer) => (pointer = p)
+      let last = performance.now()
       const frame = () => {
+        const now = performance.now()
+        if (lifeReduced !== reducedRef.current) {
+          // note: re-creating re-applies the arm drop; the lab just reloads state by toggling before first use
+          lifeReduced = reducedRef.current
+          life = createLife(gltf.scene, { reduced: lifeReduced })
+          expose()
+        }
+        life.update((now - last) / 1000, pointer)
+        last = now
         renderer.render(scene, camera)
         raf = requestAnimationFrame(frame)
       }
       frame()
       cleanup = () => {
         cancelAnimationFrame(raf)
+        window.removeEventListener('pointermove', onMove)
         renderer.dispose()
         renderer.domElement.remove()
       }
@@ -79,6 +110,9 @@ export default function MascotLab() {
   return (
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
       <div ref={host} style={{ width: W, height: H }} />
+      <label style={{ position: 'fixed', top: 12, left: 12, color: '#ddd', font: '13px sans-serif' }}>
+        <input type="checkbox" checked={reduced} onChange={(e) => setReduced(e.target.checked)} /> reduced
+      </label>
     </div>
   )
 }
