@@ -20,5 +20,9 @@
   {"checkpoint": "popup-redeem@gift", "pattern": "OVER \"✕\" x \"got a code?\"", "viewport": "1440x900"},
   {"checkpoint": "popup-redeem@gift", "pattern": "OVER \"✕\" x \"got a code?\"", "viewport": "1280x720"},
   {"checkpoint": "popup-comm@form", "pattern": "OVER \"✕\" x \"request a slot · 2 of 5 left\"", "viewport": "1440x900"},
-  {"checkpoint": "popup-comm@form", "pattern": "OVER \"✕\" x \"request a slot · 2 of 5 left\"", "viewport": "1280x720"}
+  {"checkpoint": "popup-comm@form", "pattern": "OVER \"✕\" x \"request a slot · 2 of 5 left\"", "viewport": "1280x720"},
+  {"checkpoint": "gate", "pattern": "OVER \"3D mascot holding the sign\" x \"Lewd elf content ahead. Are yo\"", "viewport": "1440x900"},
+  {"checkpoint": "gate", "pattern": "OVER \"3D mascot holding the sign\" x \"yes, I’m 18+ ♡\"", "viewport": "1440x900"},
+  {"checkpoint": "gate", "pattern": "OVER \"3D mascot holding the sign\" x \"Lewd elf content ahead. Are yo\"", "viewport": "1280x720"},
+  {"checkpoint": "gate", "pattern": "OVER \"3D mascot holding the sign\" x \"yes, I’m 18+ ♡\"", "viewport": "1280x720"}
 ]
