@@ -46,7 +46,7 @@ add('avatars@closed', [['unlock'], sc('#avatars', 0), ['wait', 1200]]);
 for (let n = 0; n <= 5; n++) {
   add(`avatars@sheet${n}`, [sc('#avatars', 0), ['wait', 1000], ['click', `#avatars .fc:nth-of-type(${n + 1})`], ['wait', 2400]]);
 }
-for (const f of [0.08, 0.22, 0.5, 0.95]) add(`journey@${f}`, [sc('#journey', f), ['wait', 1500]]);
+for (const f of [0.08, 0.22, 0.5, 0.95]) add(`journey@${f}`, [['unlock'], sc('#journey', f), ['wait', 1500]]);
 add('journey@navjump', [['unlock'], ['wait', 500], ['click', '.nav a[href="#journey"]'], ['wait', 1700]]);
 for (const f of [0.3, 0.6, 0.95]) add(`collabs@${f}`, [sc('#collabs', f), ['wait', 1500]]);
 for (const f of [0.1, 0.35, 0.6, 0.85]) add(`stats@${f}`, [sc('#stats', f), ['wait', 1500]]);

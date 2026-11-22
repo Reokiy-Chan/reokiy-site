@@ -1,5 +1,5 @@
 'use client'
-import type { CSSProperties, Ref } from 'react'
+import type { CSSProperties, ReactNode, Ref } from 'react'
 import { useMockupMode } from '../lib/useMockupMode'
 
 type Props = {
@@ -7,7 +7,7 @@ type Props = {
   w: number
   h: number
   caption?: string
-  label?: string
+  label?: ReactNode
   className?: string
   style?: CSSProperties
   bodyRef?: Ref<HTMLDivElement>
