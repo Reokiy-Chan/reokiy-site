@@ -12,6 +12,7 @@ import Hero, { type HeroLive } from './components/Hero'
 import Loader from './components/Loader'
 import Nav from './components/Nav'
 import Raffles from './components/Raffles'
+import RhythmBreakers from './components/RhythmBreakers'
 import { RedeemProvider } from './components/RedeemPopup'
 import './styles/base.css'
 
@@ -53,6 +54,7 @@ export default function Portfolio({ gated, images, live }: { gated: boolean; ima
       <Raffles />
       <Music />
       <Links live={live} />
+      <RhythmBreakers />
       {phase === 'loader' && <Loader onDone={unlock} heroTitle={heroTitle} heroPanel={heroPanel} />}
       {gateOpen && <AgeGate onPass={() => setPhase('loader')} />}
     </RedeemProvider>
