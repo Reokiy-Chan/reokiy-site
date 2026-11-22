@@ -5,6 +5,7 @@
   --milk:#12030c;            /* surface: violet-black (site --bg family) */
   --straw:#3a0a1e;           /* deep rose-wine */
   --pink:#f0a0b8;            /* site --pink, now the accent */
+  --ptitle:var(--pink);       /* popup titles: cherry in light */
   --cherry:#c41428;          /* site --primary (accent only) */
   --lilac:#2a0d2e;           /* pink pushed toward violet, from the photos' lighting */
   --dusk:#1c0616;            /* petal: pink at half strength */
@@ -35,7 +36,7 @@ section{position:relative;min-height:100vh}
 /* ================= v10: LIGHT THEME (v8 palette) ================= */
 :root[data-theme=light]{
   --milk:#fef0f4;--straw:#f0a0b8;--lilac:#ead2e6;--dusk:#f8cdd9;--amber:#f5b8c8;--rose:#e48aa0;--ink:#2b0613;
-  --glass:rgba(254,240,244,.5);--glass-line:rgba(255,255,255,.6);
+  --glass:rgba(254,240,244,.5);--glass-line:rgba(255,255,255,.6);--ptitle:var(--cherry);
 }
 [data-theme=light] h2{color:var(--ink)}
 [data-theme=light] .glass{box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 20px 50px rgba(60,10,30,.12)}

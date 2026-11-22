@@ -1,0 +1,22 @@
+/* Shared popup base (mockup .pop). Content-specific styles come with each popup's task. */
+#pRaffle,#pRedeem,#pComm{margin:auto;width:min(460px,92vw);max-height:90vh;overflow:visible;border:0;padding:34px 30px 28px;border-radius:30px;background:var(--milk);color:var(--ink);box-shadow:0 0 0 1.5px var(--glass-line),0 40px 90px rgba(0,0,0,.45)}
+#pComm{width:min(640px,94vw)}
+#pRaffle::backdrop,#pRedeem::backdrop,#pComm::backdrop{background:rgba(12,0,16,.55);backdrop-filter:blur(8px)}
+#pRaffle .pst,#pRedeem .pst,#pComm .pst{display:none;flex-direction:column;gap:14px}
+#pRaffle .pst.on,#pRedeem .pst.on,#pComm .pst.on{display:flex;animation:popup-pstin .5s var(--back)}
+@keyframes popup-pstin{from{opacity:0;transform:translateY(14px) scale(.97)}}
+#pRaffle h3,#pRedeem h3,#pComm h3{font-size:36px;line-height:.92;color:var(--ptitle)}
+#pRaffle p,#pRedeem p,#pComm p{font:500 15px/1.5 var(--fb)}
+#pRaffle .fine,#pRedeem .fine,#pComm .fine{font:500 12px/1.4 var(--fb);opacity:.6}
+#pRaffle .center,#pRedeem .center,#pComm .center{text-align:center}
+#pRaffle .px,#pRedeem .px,#pComm .px{position:absolute;right:14px;top:14px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(127,127,127,.15);color:var(--ink);font:700 14px var(--fb);cursor:pointer;transition:transform .4s var(--back)}
+#pRaffle .px:hover,#pRedeem .px:hover,#pComm .px:hover{transform:rotate(90deg) scale(1.1)}
+#pRaffle .pin3,#pRedeem .pin3,#pComm .pin3{position:absolute;left:28px;bottom:100%;margin-bottom:-14px;pointer-events:none}
+#pRaffle .pm,#pRedeem .pm,#pComm .pm{display:grid;place-items:center;width:84px;height:70px;border:2px dashed var(--pink);border-bottom:0;border-radius:40px 40px 0 0;font:600 10px/1.2 var(--fb);text-align:center;color:var(--pink);background:var(--milk);animation:popup-peekup 2.4s ease-in-out infinite}
+@keyframes popup-peekup{50%{transform:translateY(-6px) rotate(-3deg)}}
+@media (max-width:600px){#pRaffle,#pRedeem,#pComm{padding:30px 20px 22px}
+#pRaffle .pin3,#pRedeem .pin3,#pComm .pin3{display:none}
+}
+@media (prefers-reduced-motion:reduce){#pRaffle .pm,#pRedeem .pm,#pComm .pm{animation:none}
+#pRaffle .pst.on,#pRedeem .pst.on,#pComm .pst.on{animation:none}
+}
