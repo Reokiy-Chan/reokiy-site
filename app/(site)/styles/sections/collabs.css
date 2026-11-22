@@ -1,0 +1,34 @@
+/* ================= #collabs: scroll-sequenced with the mascot ================= */
+#collabs{height:420vh}
+#collabs .pin{position:sticky;top:0;height:100vh;overflow:hidden;background:var(--lilac)}
+#collabs h2{position:absolute;left:3vw;top:11vh;font-size:10vw;line-height:.8;z-index:6}
+#collabs .cap{position:absolute;left:3vw;top:calc(11vh + 9vw);z-index:6;padding:9px 14px;border-radius:999px;font:600 13px var(--fb)}
+#collabs .cloud{position:absolute;left:26vw;right:2vw;top:14vh;bottom:6vh;z-index:3;transform-origin:4% 96%}
+#collabs .cloud svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#collabs .cloud .blob{fill:var(--pink);animation:collabs-breathe 7s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+#collabs .cloud .blob:nth-child(2n){animation-delay:-2s}#collabs .cloud .blob:nth-child(3n){animation-delay:-4.5s}
+@keyframes collabs-breathe{50%{transform:scale(1.04)}}
+#collabs .thought{position:absolute;border-radius:50%;background:var(--pink);z-index:4;transition:transform .5s var(--back)}
+#collabs .bub{position:absolute;border-radius:50%;background-size:cover;background-position:center;cursor:pointer;transition:transform .55s var(--back);box-shadow:0 0 0 4px var(--milk),0 10px 24px oklch(0.3 0.05 15 / .18);z-index:4;transform:scale(0)}
+#collabs .bub.on{transform:scale(1)}
+#collabs .bub.on:hover{transform:scale(1.28);z-index:9}
+#collabs .bub i{position:absolute;inset:0;border-radius:50%;background:inherit;animation:collabs-drift var(--d,9s) ease-in-out infinite;animation-delay:var(--dl,0s)}
+@keyframes collabs-drift{25%{transform:translate(6px,-9px)}50%{transform:translate(-5px,-3px)}75%{transform:translate(4px,7px)}}
+#collabs .tip{position:absolute;z-index:20;padding:12px 14px;border-radius:16px;pointer-events:none;opacity:0;transform:translateY(6px) scale(.96);transition:opacity .25s,transform .35s var(--expo);min-width:170px}
+#collabs .tip.on{opacity:1;transform:none}
+#collabs .tip b{display:block;font:900 20px var(--fd);letter-spacing:-.03em}
+#collabs .tip small{display:block;font:500 12px var(--fb);opacity:.7;margin:2px 0 8px}
+#collabs .tip .soc{display:flex;gap:5px}
+#collabs .tip .soc span{font:600 11px var(--fb);padding:4px 9px;border-radius:999px;background:var(--ink);color:var(--milk)}
+#collabs .steps{position:absolute;right:3vw;bottom:4vh;z-index:6;display:flex;gap:6px}
+#collabs .steps i{width:28px;height:4px;border-radius:2px;background:oklch(0.21 0.03 15 / .2);transition:background .3s}
+#collabs .steps i.on{background:var(--ink)}
+#collabs #cm{z-index:6;flex-direction:column-reverse}
+#collabs #cm .act{max-width:200px}
+#collabs .stars{position:absolute;width:120px;height:40px;pointer-events:none;z-index:9;animation:collabs-orbit .5s linear infinite}
+#collabs .stars i{position:absolute;font:900 22px var(--fd);color:var(--cherry)}
+@keyframes collabs-orbit{to{transform:rotate(360deg)}}
+#collabs:is([data-theme=light] *) .cloud .blob{fill:var(--milk)}
+#collabs:is([data-theme=light] *) .thought{background:var(--milk)}
+/* no mascot below 768px: hide her and the thoughts that come out of her head */
+@media (max-width:767px){#collabs #cm,#collabs .thought{display:none}}
