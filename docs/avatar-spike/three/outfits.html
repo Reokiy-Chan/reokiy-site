@@ -336,6 +336,7 @@ function makeMaterial(name, outline, nodeId = "") {
   const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, lights: true, defines, transparent });
   const cull = P._Cull ?? 2;
   mat.side = outline ? THREE.BackSide : cull === 0 ? THREE.DoubleSide : cull === 1 ? THREE.BackSide : THREE.FrontSide;
+  if (forceOpaque) { mat.polygonOffset = true; mat.polygonOffsetFactor = -6; mat.polygonOffsetUnits = -6; } // stocking wins against leftover Body-all triangles
   mat.shadowSide = THREE.DoubleSide; // thin single-sided strand cards otherwise cast nothing
   if (defines.CUTOUT !== undefined && P._MainTex && P._MainTex.tex && !outline) {
     mat.customDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex(P._MainTex, true), alphaTest: P._Cutoff ?? 0.5, side: THREE.DoubleSide });
