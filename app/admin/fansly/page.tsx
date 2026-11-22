@@ -4,10 +4,12 @@ import { useCallback, useEffect, useState } from 'react'
 import type {
   FanslyLiveState, ScheduledStream, StreamTemplate, BannerStyle, NotifySettings,
 } from '@/app/lib/fansly-live'
-import { DEBUG_KEY, type DebugMode } from '@/app/components/FanslyLiveBanner'
+import {
+  DEBUG_KEY, pushSupported, isPushSubscribed, togglePushSubscription, type DebugMode,
+} from '@/app/components/FanslyLiveBanner'
 
 type Channel = 'discord' | 'bluesky' | 'push'
-interface Snapshot { live: FanslyLiveState; channels: Record<Channel, boolean>; subscribers: number }
+interface Snapshot { live: FanslyLiveState; channels: Record<Channel, boolean>; subscribers: number; pushKey: string | null }
 type Results = Partial<Record<Channel, { ok: boolean; detail: string }>>
 
 // ─── Site-style primitives ───────────────────────────────────────────────────
@@ -103,6 +105,7 @@ export default function FanslyLivePage() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [debug, setDebug] = useState<DebugMode | null>(null)
   const [, tick] = useState(0)
+  const [thisBrowser, setThisBrowser] = useState<boolean | null>(null)  // null = push not supported here
 
   const adopt = useCallback((s: Snapshot, keepForm = false) => {
     setSnap(s)
@@ -114,6 +117,7 @@ export default function FanslyLivePage() {
 
   useEffect(() => {
     fetch('/api/admin/fansly').then(r => r.ok ? r.json() : null).then((s: Snapshot | null) => { if (s) adopt(s) }).catch(() => {})
+    if (pushSupported()) isPushSubscribed().then(setThisBrowser)
     try { const v = localStorage.getItem(DEBUG_KEY); if (v === 'live' || v === 'next' || v === 'offline') setDebug(v) } catch {}
     const id = setInterval(() => tick(n => n + 1), 30_000)
     return () => clearInterval(id)
@@ -140,6 +144,23 @@ export default function FanslyLivePage() {
       const d = await res.json() as { result?: { ok: boolean; detail: string }; error?: string }
       setMsg({ ok: !!d.result?.ok, text: `${channel}: ${d.result?.detail ?? d.error ?? 'Failed'}` })
     } catch { setMsg({ ok: false, text: 'Network error' }) } finally { setBusy(false) }
+  }
+
+  async function togglePushHere() {
+    if (!snap?.pushKey) return
+    setBusy(true)
+    const r = await togglePushSubscription(snap.pushKey)
+    setBusy(false)
+    if (r === 'on') setThisBrowser(true)
+    if (r === 'off') setThisBrowser(false)
+    setMsg({
+      ok: r === 'on' || r === 'off',
+      text: r === 'on' ? 'This browser will get live notifications'
+        : r === 'off' ? 'This browser unsubscribed'
+        : r === 'denied' ? 'Notifications are blocked for this site. Allow them in the browser site settings'
+        : 'Could not subscribe this browser',
+    })
+    fetch('/api/admin/fansly').then(x => x.ok ? x.json() : null).then((s: Snapshot | null) => { if (s) adopt(s, true) }).catch(() => {})
   }
 
   function setDebugMode(mode: DebugMode | null) {
@@ -278,6 +299,9 @@ export default function FanslyLivePage() {
               ? <>
                   <span style={noteStyle}>{ch === 'push' ? `· ${snap.subscribers} subscribed` : '· connected'}</span>
                   <Btn small disabled={busy} onClick={() => testChannel(ch)}>send test</Btn>
+                  {ch === 'push' && thisBrowser !== null && (
+                    <Btn small disabled={busy} onClick={togglePushHere}>{thisBrowser ? 'disable on this browser' : 'enable on this browser'}</Btn>
+                  )}
                 </>
               : <span style={{ ...mono, fontSize: 10, color: '#fbbf24' }}>set {env} in the environment</span>}
           </div>

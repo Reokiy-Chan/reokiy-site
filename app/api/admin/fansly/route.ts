@@ -5,7 +5,7 @@ import {
   type ScheduledStream, type StreamTemplate, type BannerStyle, type LiveConfigPatch,
 } from '@/app/lib/fansly-live'
 import { announceLive, sendTest, channelStatus, type Channel } from '@/app/lib/fansly-notify'
-import { countSubs } from '@/app/lib/fansly-push'
+import { countSubs, pushConfigured } from '@/app/lib/fansly-push'
 import { appendAudit } from '@/app/lib/audit'
 
 export const runtime = 'nodejs'
@@ -24,7 +24,7 @@ function canManage(session: Session): boolean {
 
 async function snapshot() {
   const { state } = await syncSchedule()
-  return { live: state, channels: channelStatus(), subscribers: await countSubs().catch(() => 0) }
+  return { live: state, channels: channelStatus(), subscribers: await countSubs().catch(() => 0), pushKey: pushConfigured() ? process.env.VAPID_PUBLIC_KEY ?? null : null }
 }
 
 function audit(session: NonNullable<Session>, target: string, detail?: string) {
