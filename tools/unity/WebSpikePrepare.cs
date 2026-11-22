@@ -782,6 +782,13 @@ public static class WebSpikePrepare
             {
                 var w = toWorld.MultiplyPoint3x4(vs[i]); w.x = -w.x;
                 w.y += raiseY;
+                if (Slug == "serene" && r.name.EndsWith("|Serene_tights") && w.z > 0.03f && w.y < 0.2f)
+                {
+                    // toe box: the tights' instep is up to 8 mm taller than the sandal's front strap and pokes through it. Flatten the foot above the footbed
+                    // (0.059) in front of the ankle, with a ramp between z=0.03 and 0.07.
+                    float k = Mathf.Clamp01((w.z - 0.03f) / 0.04f);
+                    w.y = 0.059f + (w.y - 0.059f) * Mathf.Lerp(1f, 0.4f, k);
+                }
                 pos[i * 3] = w.x; pos[i * 3 + 1] = w.y; pos[i * 3 + 2] = w.z;
                 mn = Vector3.Min(mn, w); mx = Vector3.Max(mx, w);
                 if (ns.Length == vc) { var nw = toWorld.MultiplyVector(ns[i]).normalized; nor[i * 3] = -nw.x; nor[i * 3 + 1] = nw.y; nor[i * 3 + 2] = nw.z; }
