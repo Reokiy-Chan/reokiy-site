@@ -203,6 +203,66 @@ public static class WebSpikePrepare
             }
         }
 
+        if (AllMode)
+        {
+            // component census on every skinned bone of the suspicious items and on its ancestors up to the Hips (constraints, PhysBones, MA/VRCFury)
+            var seenB = new HashSet<Transform>();
+            foreach (var x in clone.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(x => x.name.Contains("|") && (x.name.EndsWith("|Cape1") || x.name.EndsWith("|Bikini1") || x.name.EndsWith("|tail_A") || x.name.EndsWith("|Stocking"))))
+            {
+                Debug.Log("WebSpike: COMP mesh " + x.name + " rootBone=" + (x.rootBone ? Path_(x.rootBone) : "null") + " meshParent=" + Path_(x.transform));
+                foreach (var b0 in x.bones)
+                    for (var t = b0; t && t != clone.transform; t = t.parent)
+                    {
+                        if (!seenB.Add(t)) break;
+                        var comps = t.GetComponents<Component>().Where(c => c && !(c is Transform)).Select(c => c.GetType().Name).ToArray();
+                        if (comps.Length > 0) Debug.Log("WebSpike: COMP " + Path_(t).Replace("Airi_Baked/", "") + " : " + string.Join(", ", comps));
+                    }
+            }
+        }
+
+        if (Arg("-bindfix", null) != null)
+        {
+            // Experimental fallback (OFF by default, it exploded Santa and did nothing for Succubus). Pose fix: the item's own (non-humanoid) bones sit at raw prefab/physbone rest poses (collar across the mouth, tail in front of the face).
+            // Put them back in the pose the mesh was authored in: bone world = meshToWorld * inverse(bindpose). Humanoid bones keep the body's pose.
+            var human = new HashSet<Transform>();
+            var an = clone.GetComponent<Animator>();
+            if (an && an.avatar && an.avatar.isHuman)
+                for (int hb = 0; hb < (int)HumanBodyBones.LastBone; hb++) { var ht = an.GetBoneTransform((HumanBodyBones)hb); if (ht) human.Add(ht); }
+            var target = new Dictionary<Transform, Matrix4x4>();
+            foreach (var x in clone.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(x => x.name.Contains("|") && !x.name.StartsWith("base|") && x.sharedMesh))
+            {
+                var bp = x.sharedMesh.bindposes; var bs = x.bones;
+                for (int i = 0; i < bs.Length && i < bp.Length; i++)
+                    if (bs[i] && !human.Contains(bs[i]) && !target.ContainsKey(bs[i])) target[bs[i]] = x.transform.localToWorldMatrix * bp[i].inverse;
+            }
+            Func<Transform, int> depth = t => { int d = 0; for (; t.parent; t = t.parent) d++; return d; };
+            foreach (var kv in target.OrderBy(k => depth(k.Key)))
+            {
+                var t = kv.Key; var m = kv.Value;
+                t.position = m.GetColumn(3); t.rotation = m.rotation;
+                var pl = t.parent ? t.parent.lossyScale : Vector3.one; var ts = m.lossyScale;
+                t.localScale = new Vector3(ts.x / Mathf.Max(pl.x, 1e-5f), ts.y / Mathf.Max(pl.y, 1e-5f), ts.z / Mathf.Max(pl.z, 1e-5f));
+            }
+            Debug.Log("WebSpike: BINDFIX set " + target.Count + " non-humanoid bones to bind pose for " + Slug);
+        }
+
+        if (AllMode)
+        {
+            // which bones carry the weight of the suspicious meshes, and where are they versus where the bindpose says they should be
+            foreach (var x in clone.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(x => x.name.EndsWith("|Cape1") && x.sharedMesh))
+            {
+                var bw = x.sharedMesh.GetAllBoneWeights(); var tot = new float[x.bones.Length];
+                foreach (var w in bw) if (w.boneIndex < tot.Length) tot[w.boneIndex] += w.weight;
+                var bp = x.sharedMesh.bindposes;
+                foreach (var i in Enumerable.Range(0, tot.Length).OrderByDescending(i => tot[i]).Take(12))
+                {
+                    var b0 = x.bones[i]; if (!b0) continue;
+                    var want = (x.transform.localToWorldMatrix * bp[i].inverse).GetColumn(3);
+                    Debug.Log("WebSpike: WEIGHT Cape1 " + tot[i].ToString("0") + " " + Path_(b0).Replace("Airi_Baked/", "") + " actual=" + b0.position.ToString("0.000") + " bind=" + ((Vector3)want).ToString("0.000"));
+                }
+            }
+        }
+
         // humanoid reference points before stripping the Animator
         float headTop = 1.55f, kneeY = 0.5f;
         var anim = clone.GetComponent<Animator>();
@@ -591,12 +651,23 @@ public static class WebSpikePrepare
         {
             if (!r.enabled) continue;
             if (AllMode && !r.name.Contains("|")) continue;
+            // tail_B is the alternative "tail curled up in front of the face" variant of the Succubus tail (tail_A hangs behind): not exported
+            if (Slug == "succubus" && r.name.EndsWith("|tail_B")) continue;
             Mesh mesh; Matrix4x4 toWorld; Mesh tmp = null;
             if (r is SkinnedMeshRenderer smr)
             {
                 if (!smr.sharedMesh) continue;
-                tmp = new Mesh(); smr.BakeMesh(tmp, true); mesh = tmp;
-                toWorld = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
+                if (Slug == "santa" && r.name.EndsWith("|Cape1"))
+                {
+                    // Cape1 is bound to the humanoid Chest/Neck/shoulders, which sit ~5 cm higher/forward on Airi than in the pose the cape was authored in,
+                    // so skinning lifts the fur collar to the mouth. Export it in its authored (bind) pose instead of the skinned one.
+                    mesh = smr.sharedMesh; toWorld = smr.transform.localToWorldMatrix;
+                }
+                else
+                {
+                    tmp = new Mesh(); smr.BakeMesh(tmp, true); mesh = tmp;
+                    toWorld = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
+                }
             }
             else
             {

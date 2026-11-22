@@ -132,17 +132,23 @@ Cada outfit se hornea y exporta por separado: `three/airi-<slug>.glb` + `three/m
 | Neko (Nya Tech Black) | 12 | Eliya Workshop / Nya_Tech_Airi | candidato principal | `outfit-neko.png` | Arnes, cinturones de pierna, bolsa, medias y chaqueta. Preset `Neko_Preset`. |
 | Serene (Black Red) | 8 | !Macro_shop_Marine_Serene | candidato parcial | `outfit-serene.png` | Body negro, guantes largos, medias y ligas con volante. Sin cinturones ni bolsa. |
 | Comfy (jersey y shorts) | 4 | Hansori / 13 | no | `outfit-comfy.png` | El outfit de la primera exportacion. |
-| Succubus (Devicute) | 27 | _Velvet Sky / Devicute | no | `outfit-succubus.png` | Falda y cola presentes. La cola cae delante de la cara (ver abajo). Solo hay una media; el otro muslo lleva venda. |
-| Santa (Starlight Velvet) | 8 | @Mint rollrin / Starlight Velvet Santa | no | `outfit-santa.png` | El cuello de piel cruza la boca (ver abajo). Pelaje `lilToonFur` pintado como lilToon normal. |
+| Succubus (Devicute) | 26 | _Velvet Sky / Devicute | no | `outfit-succubus.png` | Falda y cola (`tail_A`, cuelga por detras). Solo hay una media en el prefab (una sola malla `Stocking`, un muslo): es el diseno. |
+| Santa (Starlight Velvet) | 8 | @Mint rollrin / Starlight Velvet Santa | no | `outfit-santa.png` | El cuello de piel (`Cape1`) ya rodea el cuello y los hombros. Medias blancas de origen. |
 
 Quitados por peticion: Lazy Hair y Wholesome Lollipop. El halo pasa a la base.
 
+**Cuello de Santa y cola de Succubus (causa raiz)**
+- **No eran constraints ni PhysBones.** Se listaron los componentes de todos los huesos de `Cape1`, `Bikini1`, `tail_A` y `Stocking` (log `COMP`): hay PhysBones y constraints, pero no mueven estos huesos en reposo.
+- **Santa:** `Cape1` pesa casi todo en huesos humanoides (Chest, Neck, hombros). En Airi esos huesos estan unos 5 cm mas arriba y 3 cm mas adelante que en la pose para la que se hizo el cuello (log `WEIGHT`), asi que el skinning lo sube hasta la boca. Se exporta `Cape1` en su pose original (sin skinning). Poner los huesos del outfit en su bindpose rompe Santa (queda enorme), asi que ese intento esta apagado (`-bindfix`).
+- **Succubus:** `tail_B` es la variante alternativa de cola enroscada hacia delante de la cara (sus limites suben a y=1,09); `tail_A` es la que cuelga por detras (z hasta -0,74). Ya no se exporta `tail_B`.
+
 **Lo que sigue mal**
-- **Santa, "los huesos se ven mal":** el diagnostico de pose (`POSE` en `outfit-santa.log`) muestra que `Cape1` y `Bikini1` tienen sus 311 huesos a mas de 1 unidad de su bindpose, y que la cadena `leg_ribbon_*_root` de Santa queda colgando de `Hips/Right leg`. El cuello de piel (`Cape1`) esta pensado para caer con PhysBones; sin fisica, en reposo queda subido hasta la boca. No se arreglo. Hace falta quitar o reposicionar esos huesos, o exportar con esqueleto y pose.
-- **Succubus:** `tail_A` cae delante de la cara por el mismo motivo (cadena de PhysBones en reposo).
+- **Santa:** el cuello queda algo bajo, sobre las claviculas, porque se usa la pose original y no la del cuerpo de Airi. Las medias son blancas de origen y se ven blanco-gris planas.
 - **Halo:** sale como una fila de brillos desplazada a la derecha de los cuernos, no como aro.
-- **Medias blancas de Santa:** el textura es blanca de origen; el rim y el matcap ya no la queman, pero sigue viéndose blanco-gris plano.
+- `Sailor_Skirt_A` y `Sailor_Skirt_B` tienen los mismos limites (variantes alternativas); se exportan las dos.
 
 **Render (visor `outfits.html`)** respecto a la seccion "Referencia real":
 - Hecho: sombras suaves PCSS propias (busqueda de bloqueadores, penumbra segun distancia, PCF de 32 muestras), luz principal arriba-delante; el pelo proyecta sobre cuello y brazos; normal maps (`_BumpMap`) en tela; brillos anisotropos (Kajiya-Kay) en el pelo; carmesi que baja a rojo casi negro en sombra; outline del pelo mas oscuro; rim reducido en tela oscura y piel; piel algo desaturada; matcap en metal; reflejo especular por material; corte suave (soft knee) contra el quemado.
 - Sigue distinto: la sombra del pelo sobre la cara es muy tenue con esta luz y la cara se ve plana y blanca (en VRChat es lo mas caracteristico); los brillos del pelo son menos nitidos y bandeados que en VRChat; las hebillas metalicas no tienen reflejo de entorno, solo matcap, y la tela negra brilla menos que en VRChat; el rubor y las pecas salen, pero la piel queda mas blanca que en la referencia; los cuernos tienen un borde azulado del outline; no hay PCSS de varias luces, ni blendshapes, ni fisica.
+
+**Pelo (ultima pasada, `hair-closeup.png`)**: se quito el brillo anisotropo (Kajiya-Kay), que se veia como plastico. El material del pelo solo tiene `_UseReflection`=1 (smoothness 0,5), `_UseRim`=1 con alfa 0,05, sombra gris 0,38 con fuerza 0,5, y no tiene anisotropia ni matcap; `_OutlineWidth`=0. Ahora: base mate carmesi con un realce ancho y suave, escalon toon a un rojo oscuro marron, las sombras proyectadas pasan por el escalon (bandas oscuras entre mechones y bajo los cuernos), luz PCSS desde arriba y de lado/atras (`?light=back`) con rango de profundidad mas corto y bias menor, y un outline fino rojo-marron oscuro (0,08, aplicado a mano). Cuernos: sin especular y outline gris purpura mas fino. Todavia: las bandas de sombra son menos nitidas que en la referencia.
