@@ -6,6 +6,7 @@ import Commissions from './components/Commissions'
 import Family from './components/Family'
 import Stats from './components/Stats'
 import Journey from './components/Journey'
+import Music from './components/Music'
 import Hero, { type HeroLive } from './components/Hero'
 import Loader from './components/Loader'
 import Nav from './components/Nav'
@@ -15,7 +16,6 @@ import './styles/base.css'
 
 /** Section shells carry the mockup's heights; later tasks fill them in (home is the real Hero). */
 const SECTIONS: [string, string, string?][] = [
-  ['music', '100vh', '760px'],
   ['links', '100vh'],
 ]
 
@@ -55,6 +55,7 @@ export default function Portfolio({ gated, images, live }: { gated: boolean; ima
       <Stats />
       <Commissions />
       <Raffles />
+      <Music />
       {SECTIONS.map(([id, h, min]) => (
         <section key={id} id={id} style={{ height: h, minHeight: min }} />
       ))}

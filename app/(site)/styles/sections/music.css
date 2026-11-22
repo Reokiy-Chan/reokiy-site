@@ -1,0 +1,70 @@
+/* ================= #music: turntable ================= */
+#music{height:100vh;min-height:760px;overflow:hidden;background:var(--night);color:var(--milk)}
+#music .floor{position:absolute;left:0;right:0;bottom:0;height:15vh;background:#1c0420}
+#music .mu-head{position:absolute;left:auto;right:3vw;top:10vh;z-index:6;text-align:right}
+#music .mu-head h2{font-size:9vw;line-height:.78;color:var(--pink)}
+#music .tt{position:absolute;left:52%;top:55%;translate:-50% -50%;width:min(118vh,1040px);height:min(64vh,540px);z-index:3;color:var(--ink)}
+#music .plinth{position:absolute;inset:0;border-radius:44px;background:var(--milk);box-shadow:0 26px 0 -6px #2a0716,0 50px 90px rgba(0,0,0,.6);border:1px solid rgba(240,160,184,.15)}
+#music .plinth:after{content:'';position:absolute;inset:14px;border-radius:32px;border:2px solid rgba(43,6,19,.07)}
+#music .platter{position:absolute;left:5%;top:50%;width:min(54vh,440px);aspect-ratio:1;translate:0 -50%;border-radius:50%;background:#24081a;box-shadow:0 8px 0 #1a0512}
+#music .platter .spin{position:absolute;inset:3%;border-radius:50%}
+#music .vinyl{position:absolute;inset:0;border-radius:50%;background:repeating-radial-gradient(circle,#1a0a10 0 2px,#26111a 2px 4px);opacity:0}
+#music .vinyl.on{opacity:1}
+#music .vinyl:after{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 30deg,transparent 0 20deg,rgba(255,255,255,.14) 40deg,transparent 60deg 200deg,rgba(255,255,255,.1) 220deg,transparent 240deg)}
+#music .label{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background-size:cover;background-position:center;box-shadow:0 0 0 6px var(--pink)}
+#music .spindle{position:absolute;left:50%;top:50%;width:12px;height:12px;translate:-50% -50%;border-radius:50%;background:#bfa9b0;box-shadow:0 0 0 3px var(--milk);z-index:3}
+#music .rider{position:absolute;left:50%;top:9%;translate:-50% 0;width:46px;height:88px;border-radius:46% 46% 10px 10px;border:2px dashed var(--milk);background:repeating-linear-gradient(135deg,rgba(255,255,255,.2) 0 6px,transparent 6px 12px);opacity:0}
+#music .rider.on{opacity:1}
+/* tonearm: pivot top-right of the platter, rod hangs down; rotate() swings the tip onto the grooves */
+#music .tarm{position:absolute;left:112%;top:2%;width:0;height:78%;transform-origin:0 0;rotate:-8deg;transition:rotate 1.2s var(--expo);z-index:5}
+#music .tarm .base{position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;background:#d9c3ca;box-shadow:inset 0 0 0 10px #e9d6dc,0 6px 0 #c3abb2}
+#music .tarm .base:after{content:'';position:absolute;inset:20px;border-radius:50%;background:var(--ink)}
+#music .tarm .rod{position:absolute;left:-4px;top:0;width:8px;height:100%;border-radius:4px;background:linear-gradient(90deg,#9d8890,#e8dbe0,#9d8890)}
+#music .tarm .head{position:absolute;left:-14px;bottom:-34px;width:28px;height:46px;border-radius:6px;background:var(--ink);rotate:24deg;transform-origin:50% 0}
+#music .tarm .cw{position:absolute;left:-14px;top:-62px;width:28px;height:30px;border-radius:6px;background:#bfa9b0}
+#music .info{position:absolute;right:4%;top:9%;bottom:9%;width:34%;display:flex;flex-direction:column;gap:10px}
+#music .info .np{display:inline-flex;gap:10px;align-items:center;font:600 12px var(--fb);letter-spacing:.12em;text-transform:uppercase;opacity:.7}
+#music .eq{display:flex;gap:2px;align-items:flex-end;height:12px}
+#music .eq i{width:3px;background:var(--cherry);height:30%;border-radius:1px}
+#music.playing .eq i{animation:music-eq .5s ease-in-out infinite alternate}
+#music .eq i:nth-child(2){animation-delay:-.2s}
+#music .eq i:nth-child(3){animation-delay:-.35s}
+@keyframes music-eq{to{height:100%}}
+#music .info h3{font-size:clamp(28px,3.4vw,52px);line-height:.9}
+#music .info p{font:500 14px var(--fb);opacity:.65}
+#music #viz{width:100%;flex:1;min-height:0;border-radius:18px;background:rgba(240,160,184,.07)}
+#music .prog{display:flex;align-items:center;gap:10px;font:600 12px var(--fb);font-variant-numeric:tabular-nums}
+#music .prog i{flex:1;height:5px;border-radius:3px;background:rgba(240,160,184,.15);overflow:hidden}
+#music .prog i b{display:block;height:100%;width:0;background:var(--cherry)}
+#music .knobs{display:flex;justify-content:space-between;align-items:center}
+#music .knobs .rpm{font:600 13px var(--fb)}
+#music .knobs .rpm b{font:900 26px var(--fd);letter-spacing:-.03em}
+#music .knobs button{border:0;width:56px;height:56px;border-radius:50%;font:900 18px var(--fd);cursor:pointer;background:var(--ink);color:var(--milk)}
+#music .knobs button:disabled{opacity:.35;cursor:not-allowed}
+/* crate on the LEFT edge */
+#music .crate{position:absolute;left:0;bottom:0;width:300px;height:100%;z-index:6;pointer-events:none}
+#music .sleeve{position:absolute;left:-180px;width:250px;height:250px;pointer-events:auto;cursor:pointer;transition:transform .6s var(--expo)}
+#music .sleeve .cover{position:absolute;inset:0;border-radius:12px;background-size:cover;background-position:center;box-shadow:10px 14px 30px rgba(0,0,0,.5);z-index:2}
+#music .sleeve .disc{position:absolute;inset:4%;border-radius:50%;background:repeating-radial-gradient(circle,#1a0a10 0 2px,#26111a 2px 4px);z-index:1;transition:transform .6s var(--expo)}
+#music .sleeve .disc i{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background-size:cover;background-position:center}
+#music .sleeve:hover{transform:translateX(110px) rotate(3deg)!important}
+#music .sleeve:hover .disc{transform:translateX(46%) rotate(40deg)}
+#music .sleeve .tag{position:absolute;right:-14px;top:12px;z-index:3;font:700 12px var(--fb);padding:5px 10px;border-radius:999px;background:var(--pink);color:#2b0613;opacity:0;transform:translateX(-10px);transition:.4s var(--expo)}
+#music .sleeve:hover .tag{opacity:1;transform:none}
+#music .sleeve.busy{pointer-events:none}
+#music #mm{z-index:6}
+#music .m .body{border-color:var(--milk);color:var(--milk)}
+#music #climb{position:absolute;right:3vw;bottom:5vh;z-index:7;border:0;font:600 13px var(--fb);padding:10px 16px;border-radius:999px;cursor:pointer;color:var(--ink)}
+#music .splat{position:absolute;right:0;width:30px;height:90px;border-radius:50% 0 0 50%;background:rgba(240,160,184,.45);z-index:5;pointer-events:none;transform-origin:100% 50%;animation:music-splat .4s var(--back) forwards}
+@keyframes music-splat{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+/* record in flight: a clone placed in the section, styled like the sleeve disc */
+#music .flyer{position:fixed;z-index:120;pointer-events:none;margin:0}
+#music .flyer.disc{background:repeating-radial-gradient(circle,#1a0a10 0 2px,#26111a 2px 4px)}
+#music .flyer.disc i{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background-size:cover;background-position:center}
+/* light theme (the mockup's light overrides) */
+#music:where([data-theme=light] *) #viz{background:#f7dfe6}
+#music:where([data-theme=light] *) .plinth{box-shadow:0 26px 0 -6px #d995a8,0 50px 90px rgba(0,0,0,.5);border:0}
+#music:where([data-theme=light] *) .platter{background:#e9d6dc;box-shadow:0 8px 0 #d3bcc3}
+#music:where([data-theme=light] *) .prog i{background:rgba(43,6,19,.12)}
+/* no mascot or climb gag on small screens */
+@media (max-width:767px){#music .m,#music #climb{display:none}}
