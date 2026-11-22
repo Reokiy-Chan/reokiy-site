@@ -1,3 +1,5 @@
+import Portfolio from './Portfolio'
+
 export default function Page() {
-  return <main>portfolio</main>
+  return <Portfolio />
 }

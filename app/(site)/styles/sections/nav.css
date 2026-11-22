@@ -1,0 +1,9 @@
+/* Nav + theme toggle. Ported from docs/mockups/v11.html (NAV, v10 themebtn, v11 anchor nav). */
+#nav{position:fixed;top:16px;left:50%;translate:-50% 0;z-index:90;display:flex;align-items:center;gap:2px;padding:6px;border-radius:999px;transition:transform .8s var(--expo),opacity .5s}
+#nav .logo{font:900 18px var(--fd);letter-spacing:-.04em;padding:0 14px 0 10px}
+#nav a{font:600 13px var(--fb);color:var(--ink);text-decoration:none;padding:8px 13px;border-radius:999px}
+#nav a:hover{background:oklch(1 0 0 / .6)}
+#nav a.on{background:var(--ink);color:var(--milk)}
+#nav .themebtn{border:0;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;cursor:pointer;background:transparent;color:var(--ink);margin-left:4px;transition:transform .5s var(--back)}
+#nav .themebtn:hover{transform:rotate(-25deg) scale(1.1)}
+#nav .themebtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
