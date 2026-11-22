@@ -222,7 +222,7 @@ export default function Commissions() {
           >
             <span className="str" />
             <div className="bx">
-              <h4>{t.name}</h4>
+              <h4 aria-level={3}>{t.name}</h4>
               <div className="pr">
                 €{t.price} <small>from</small>
               </div>

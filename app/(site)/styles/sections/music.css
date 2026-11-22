@@ -88,3 +88,5 @@
 }
 /* reduced motion: sleeves do not slide out on hover */
 @media (prefers-reduced-motion:reduce){#music .sleeve:hover{transform:none!important}#music .sleeve:hover .disc{transform:none}}
+/* 768-979px: the board is wider than the screen, so scale it from its centre until it fits with 12px margins (>=980px is untouched) */
+@media (min-width:768px) and (max-width:979px){#music .tt{left:50%;scale:min(1,tan(atan2(100vw - 24px,min(118vh,1040px))))}}

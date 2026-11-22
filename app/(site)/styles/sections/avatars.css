@@ -17,8 +17,8 @@
 #avatars.open .fc.sel{flex:1 1 100%;cursor:default}
 #avatars.open .fc.sel .who{left:4%;width:34%;height:90%;transform:none}
 #avatars.open .fc.sel .nm{opacity:0}
-#avatars .fc .sheet{position:absolute;inset:14vh 4vw 6vh 40%;display:grid;grid-template-columns:1fr 1.15fr;grid-template-rows:auto 1fr;gap:28px 40px;row-gap:clamp(56px,11vh,96px);z-index:4;opacity:0;pointer-events:none;transition:opacity .4s}
-#avatars.open .fc.sel .sheet{opacity:1;pointer-events:auto;transition-delay:.5s}
+#avatars .fc .sheet{position:absolute;inset:14vh 4vw 6vh 40%;display:grid;grid-template-columns:1fr 1.15fr;grid-template-rows:auto 1fr;gap:28px 40px;row-gap:clamp(56px,11vh,96px);z-index:4;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,visibility 0s .4s}
+#avatars.open .fc.sel .sheet{opacity:1;visibility:visible;pointer-events:auto;transition-delay:.5s}
 #avatars .sheet h3{grid-column:1/-1;font-size:min(12vw,190px);line-height:.75}
 #avatars .fc .sheet .info{border-radius:22px;padding:22px 24px;align-self:start;position:relative;width:auto;right:auto;top:auto;bottom:auto;display:block}
 #avatars .sheet dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;font-size:14px}

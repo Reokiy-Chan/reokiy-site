@@ -94,7 +94,7 @@ export default function Raffles() {
         </h2>
         <div className="prize glass">
           <span className="kick">{none ? 'next one soon' : 'now running'}</span>
-          <h4>{none ? 'Nothing running right now' : raffle.prize}</h4>
+          <h4 aria-level={3}>{none ? 'Nothing running right now' : raffle.prize}</h4>
           <div className="cd" id="cd">
             {[['days', 0], ['hours', 1], ['min', 2], ['sec', 3]].map(([label, i]) => (
               <span key={label}>

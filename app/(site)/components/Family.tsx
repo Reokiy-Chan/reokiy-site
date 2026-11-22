@@ -42,7 +42,6 @@ export default function Family() {
             onKeyDown={(e) => key(e, i)}
             role="button"
             tabIndex={open ? -1 : 0}
-            aria-label={`${m.name}, open her sheet`}
           >
             <span className="big">0{n}</span>
             <span className="nm">{m.name}</span>
@@ -54,7 +53,7 @@ export default function Family() {
                 {m.name}
               </div>
             </div>
-            <div className="sheet">
+            <div className="sheet" aria-hidden={sel !== i} inert={sel !== i}>
               <button
                 className="x glass"
                 onClick={(e) => {
@@ -64,7 +63,7 @@ export default function Family() {
               >
                 close ✕
               </button>
-              <h3>{m.name}</h3>
+              <h3 aria-level={2}>{m.name}</h3>
               <div className="info glass">
                 <dl>
                   <dt>Height</dt>

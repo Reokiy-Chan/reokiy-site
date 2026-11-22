@@ -54,7 +54,7 @@ export default function Hero({ images, live, revealed, titleRef, panelRef, ref }
   // Discord avatar + status ring colour, same custom properties the mockup sets on :root
   useEffect(() => {
     const set = (u: string) => document.documentElement.style.setProperty('--pfp', `url(${u})`)
-    set('/images/logo-512.png')
+    set('/images/logo-1024.webp')
     if (!avatarUrl) return
     // only swap in the Discord avatar once it actually loads (CDN blocked/offline keeps the logo)
     const img = new Image()

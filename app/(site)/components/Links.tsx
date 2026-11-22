@@ -47,7 +47,7 @@ export default function Links({ live }: { live: HeroLive & { url?: string } }) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [mTop, setMTop] = useState('40vh')
   const [cap, setCap] = useState(MASCOT_IDLE)
-  const [pfp, setPfp] = useState('/images/logo-512.png')
+  const [pfp, setPfp] = useState('/images/logo-1024.webp')
   const [pa, setPa] = useState(0)
 
   const status = data?.discord_status
