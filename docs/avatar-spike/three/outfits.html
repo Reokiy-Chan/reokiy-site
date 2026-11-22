@@ -50,9 +50,9 @@ scene.background = new THREE.Color().setStyle(cam.clearColor, THREE.SRGBColorSpa
 const camera = new THREE.PerspectiveCamera(cam.verticalFovDeg, W / H, cam.near, cam.far);
 camera.position.set(...cam.position);
 if (qs.get("cam") === "hair") { camera.fov = 26; camera.aspect = 720 / 1040; camera.updateProjectionMatrix(); camera.position.set(0.55, 1.28, -0.8); camera.lookAt(0, 1.1, 0); }
-else camera.lookAt(...cam.lookAt);
-let controls = null;
-if (INSPECT) { controls = new OrbitControls(camera, renderer.domElement); controls.target.set(...cam.lookAt); controls.enableDamping = true; controls.minDistance = 0.3; controls.maxDistance = 6; controls.update(); }
+else { const dy = parseFloat(qs.get("ty") || "0"); camera.position.y += dy; camera.lookAt(cam.lookAt[0], cam.lookAt[1] + dy, cam.lookAt[2]); }
+let controls = null; window.__camera = camera;
+if (INSPECT) { controls = new OrbitControls(camera, renderer.domElement); controls.target.set(...cam.lookAt); controls.enableDamping = true; controls.minDistance = 0.3; controls.maxDistance = 6; controls.update(); window.__controls = controls; }
 
 // Key light: same direction as the Unity spike (x mirrored for glTF). Ambient flat 0.55 sRGB -> linear.
 const LIGHT_DIR = (qs.get("light") === "back" ? new THREE.Vector3(-0.8, -0.32, 0.5) : new THREE.Vector3(0.4, -0.72, -0.5)).normalize();
@@ -298,7 +298,10 @@ function makeMaterial(name, outline) {
   if (name.includes("crimson_galaxy")) defines.HAIR = "";
   if (/Body/.test(name)) defines.SKIN = "";
   if (qs.has("dbgshadow")) defines.DBGSHADOW = "";
-  const transparent = sh.includes("Transparent");
+  // lilToon "Transparent" with ZWrite on and a 0/255 alpha texture (Santa boots) is really a cutout: blending it unsorted gives faceted patches.
+  const zCutout = sh.includes("Transparent") && !sh.includes("TwoPass") && (P._ZWrite ?? 0) > 0.5;
+  if (zCutout) { defines.CUTOUT = ""; P._Cutoff = 0.5; }
+  const transparent = sh.includes("Transparent") && !zCutout;
   const u = THREE.UniformsUtils.merge([THREE.UniformsLib.lights, {
     tMain: { value: tex(P._MainTex, true) }, tShadowStrength: { value: tex(P._ShadowStrengthMask, false) },
     tShadowBorder: { value: tex(P._ShadowBorderMask, false) }, tMatCap: { value: tex(P._MatCapTex, true) },

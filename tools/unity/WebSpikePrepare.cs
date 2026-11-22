@@ -94,6 +94,21 @@ public static class WebSpikePrepare
                 if (w > 0 || kw) bs.Add(n + "=" + w.ToString("0"));
             }
             Debug.Log("WebSpike: FEET " + tag + " " + x.name + " blendshapes(" + mesh.blendShapeCount + ") active/kw: " + string.Join(", ", bs));
+            if (tag == "PRE" && (x.name.EndsWith("|Serene_tights") || x.name.EndsWith("base|Body all")))
+                for (int bi = 0; bi < mesh.blendShapeCount; bi++)
+                {
+                    var bn = mesh.GetBlendShapeName(bi);
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(bn, "heel|toe|foot|ankle", System.Text.RegularExpressions.RegexOptions.IgnoreCase) || bn.StartsWith("Toenail")) continue;
+                    var dv = new Vector3[mesh.vertexCount]; mesh.GetBlendShapeFrameVertices(bi, mesh.GetBlendShapeFrameCount(bi) - 1, dv, null, null);
+                    var vs0 = mesh.vertices; float toeDy = 0, heelDy = 0; int tn = 0, hn = 0;
+                    for (int vi = 0; vi < vs0.Length; vi++)
+                    {
+                        var wp = x.transform.TransformPoint(vs0[vi]); if (wp.y > 0.12f) continue;
+                        var wd = x.transform.TransformVector(dv[vi]);
+                        if (wp.z > 0.06f) { toeDy += wd.y; tn++; } else if (wp.z < 0f) { heelDy += wd.y; hn++; }
+                    }
+                    Debug.Log("WebSpike: FEET SHAPE " + x.name + " '" + bn + "' toe dy=" + (tn > 0 ? toeDy / tn : 0).ToString("0.000") + " (n=" + tn + ") heel dy=" + (hn > 0 ? heelDy / hn : 0).ToString("0.000") + " (n=" + hn + ")");
+                }
             var tmpM = new Mesh(); x.BakeMesh(tmpM, true); var vs = tmpM.vertices; float minY = 1e9f; var m = Matrix4x4.TRS(x.transform.position, x.transform.rotation, Vector3.one);
             foreach (var v in vs) minY = Mathf.Min(minY, m.MultiplyPoint3x4(v).y);
             Debug.Log("WebSpike: FEET " + tag + " " + x.name + " lowestY=" + minY.ToString("0.0000") + " verts=" + vs.Length);
@@ -140,14 +155,18 @@ public static class WebSpikePrepare
         }
         // Heeled footwear (Santa boots) is modelled for the "High heels_ON" foot pose: the avatar's heel toggle sets that blendshape on the
         // body, and the outfits' Blendshape Sync / Shape Changer assume it. The FX toggle clips do not carry it, so apply it here (before the NDMF bake).
-        if (Slug == "santa")
+        if (Slug == "santa" || Slug == "serene")
             foreach (var smr in avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 var mesh = smr.sharedMesh; if (!mesh) continue;
+                // santa: heeled boots -> ON=100. serene: platform sandals with a flat footbed -> the foot must be flat: ON=0, OFF=100 (OFF lifts the toes 3.3 cm).
+                bool on = Slug == "santa";
                 int hi = mesh.GetBlendShapeIndex("High heels_ON");
-                if (hi >= 0) { smr.SetBlendShapeWeight(hi, 100f); Debug.Log("WebSpike: OUTFIT heels ON on " + smr.name); }
+                if (hi >= 0) { smr.SetBlendShapeWeight(hi, on ? 100f : 0f); Debug.Log("WebSpike: OUTFIT heels_ON=" + (on ? 100 : 0) + " on " + smr.name); }
                 int ho = mesh.GetBlendShapeIndex("High heels_OFF");
-                if (ho >= 0) smr.SetBlendShapeWeight(ho, 0f);
+                if (ho >= 0) { smr.SetBlendShapeWeight(ho, on ? 0f : 100f); Debug.Log("WebSpike: OUTFIT heels_OFF=" + (on ? 0 : 100) + " on " + smr.name); }
+                int ht = mesh.GetBlendShapeIndex("High heels_Toe");
+                if (ht >= 0) { smr.SetBlendShapeWeight(ht, 0f); Debug.Log("WebSpike: OUTFIT heels_Toe=0 on " + smr.name); }
             }
         TagAndActivate(avatar);
     }
@@ -205,7 +224,7 @@ public static class WebSpikePrepare
         if (Slug != null) SetupOutfit(clone); else if (AllMode) TagAndActivate(clone);
         var preTagged = new HashSet<string>(clone.GetComponentsInChildren<Renderer>(true).Where(x => x.name.Contains("|")).Select(x => x.name));
 
-        if (AllMode) DiagFeet(clone, "PRE");
+        if (AllMode) { DiagFeet(clone, "PRE"); var an0 = clone.GetComponent<Animator>(); if (an0 && an0.avatar && an0.avatar.isHuman) foreach (var hb in new[] { HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes, HumanBodyBones.LeftLowerLeg }) { var ft = an0.GetBoneTransform(hb); if (ft) Debug.Log("WebSpike: FEET BONE " + hb + " pos=" + ft.position.ToString("0.000") + " euler=" + ft.rotation.eulerAngles.ToString("0.0")); } }
         // 2. bake (NDMF / Modular Avatar)
         string bake = "none";
         try
@@ -686,9 +705,10 @@ public static class WebSpikePrepare
     // Footwear fixes applied in the exporter (world Y, metres).
     // serene: platform sandals with a flat footbed at y~0.059 (sole 0.025-0.059); the flat foot's lowest vertex is at 0.019, so the whole avatar except the shoes
     // is raised by 4 cm (the "High heels_ON" pose points the foot down through the sole, so it is not used here).
-    static float FootRaise(string name) { return Slug == "serene" && !name.Contains("Serene_Shoes") ? 0.040f : 0f; }
-    // santa: the stocking mesh has a flat foot that is wider than the heeled boot and shows through its upper; the boot covers everything below ~0.21 m.
-    static float ClipBelowY(string name) { return Slug == "santa" && name.EndsWith("|Stocking1") ? 0.21f : -1e9f; }
+    static float sereneRaise;
+    static float FootRaise(string name) { return Slug == "serene" && !name.Contains("Serene_Shoes") ? sereneRaise : 0f; }
+    // santa: the stocking mesh has a flat foot that is wider than the heeled boot and shows through its upper; the boot shaft (upper to 0.236, fur trim to 0.28) covers everything below ~0.275 m; the cut must clear the rim or the stocking z-fights with the leather.
+    static float ClipBelowY(string name) { return Slug == "santa" && name.EndsWith("|Stocking1") ? 0.275f : -1e9f; }
 
     static void ExportGlbInner()
     {
@@ -714,6 +734,12 @@ public static class WebSpikePrepare
         Func<float[], byte[]> Bytes = a => { var b = new byte[a.Length * 4]; Buffer.BlockCopy(a, 0, b, 0, b.Length); return b; };
         Func<int[], byte[]> BytesI = a => { var b = new byte[a.Length * 4]; Buffer.BlockCopy(a, 0, b, 0, b.Length); return b; };
 
+        if (Slug == "serene")
+        {
+            // raise = footbed top (0.059) - lowest vertex of the baked tights foot
+            var tights = root.GetComponentsInChildren<SkinnedMeshRenderer>(false).FirstOrDefault(x => x.name.EndsWith("|Serene_tights"));
+            if (tights) { var tm = new Mesh(); tights.BakeMesh(tm, true); float mY = 1e9f; var tw = Matrix4x4.TRS(tights.transform.position, tights.transform.rotation, Vector3.one); foreach (var v in tm.vertices) mY = Mathf.Min(mY, tw.MultiplyPoint3x4(v).y); sereneRaise = 0.059f - mY; Debug.Log("WebSpike: FEET serene tights lowestY=" + mY.ToString("0.0000") + " raise=" + sereneRaise.ToString("0.0000")); UnityEngine.Object.DestroyImmediate(tm); }
+        }
         var matIndex = new Dictionary<Material, int>(); var matList = new List<Material>();
         var meshesJson = new List<string>(); var nodesJson = new List<string>();
         int totalTris = 0, totalVerts = 0;
