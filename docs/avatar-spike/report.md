@@ -49,6 +49,18 @@ Las tres capturas usan el mismo encuadre: la cámara de `camera.json`, FOV 20, 7
 - **No portado:** normal maps, reflejos, glitter, backlight, PCSS real, blendshapes, física y pose.
 - **Luz:** PCSS4lilToon pone a 0 cualquier luz direccional normal y multiplica ×100 la luz de intensidad ≤ 0,01, que trata como luz principal del avatar. Con una direccional añadida el Editor sale oscuro; sin ella sale a plena luz. **Cuál de los dos es el aspecto de VRChat hay que decidirlo mirando a Airi en VRChat.**
 
+### Referencia real (capturas de VRChat del usuario, 2026-11-22)
+- **three.js se parece más que Unity.** Los cuernos son negros y la ropa negra u oscura. El jersey blanco y los cuernos lavanda de Unity son fallos del render en Unity.
+- **Lo que define el look, por orden de importancia:**
+  1. Sombras PCSS suaves que el pelo proyecta sobre la cara y el cuello. Es lo más característico y no está portado.
+  2. Pelo carmesí con brillo especular en bandas.
+  3. Piel pálida, algo desaturada, con pecas y rubor rojo bajo los ojos.
+  4. Outline fino y oscuro en pelo y dedos.
+  5. Ojos rojos con mucho detalle, brillos y una cruz.
+  6. Ropa negra con hebillas metálicas, que necesita normal maps y matcap metálico.
+- **El outfit de VRChat no es el de la escena exportada.** En VRChat lleva body negro, cinturones, medias altas con liga y guantes; en la escena, jersey y shorts. Al exportar hay que activar el outfit correcto.
+- **La luz de VRChat depende del mundo**, aquí uno oscuro con bombillas cálidas. En la web definimos nuestra propia luz: tenue, con una principal suave y PCSS.
+
 ## Problemas
 
 1. **El SDK de VRChat no compila para WebGL.** Da el error CS0433 por la clase `Logger` duplicada. La solución fue:
