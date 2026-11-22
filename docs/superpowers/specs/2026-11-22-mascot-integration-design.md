@@ -78,10 +78,10 @@ Esta fase pone a **Airi en 3D, con su aspecto de VRChat**, en esos huecos. **Tod
 - Nueva exportación **con esqueleto y blendshapes**. El GLB actual es una malla fija.
   - Se amplía `tools/unity/WebSpikePrepare.cs` (o un `ExportGlbSkinned`) para escribir los huesos humanoides, la piel y los blendshapes de la cara (parpadeo y los que existan).
   - Se mantiene el bake por outfit, que ya funciona.
-- Los parámetros de material (hoy en `mats-<slug>.json`) van **dentro del GLB** (`extras`), para servir un solo archivo.
+- Los parámetros de material van en un `mats.json` junto al GLB, y las texturas extra de lilToon (máscaras de sombra, matcap, etc., que UniGLTF no exporta) como WebP en `tex/`. Todo vive en `public/mascot/<outfit>/` y cuenta dentro del presupuesto. *(Ajuste al escribir el plan: meterlas en el GLB obligaría a reescribir el binario, y servirlas sueltas cuesta lo mismo.)*
 - Optimización con `npx @gltf-transform/cli`, solo como herramienta y no como dependencia: texturas a WebP o KTX2, mallas con meshopt, y resize a 1024 como máximo.
   - Presupuesto: **≤ 8 MB** por outfit transferido.
-  - Un comando nuevo, `python tools/avatar.py publish --outfit <slug>`, deja `public/mascot/airi-<slug>.glb`.
+  - Un comando nuevo, `python tools/avatar.py publish --outfit <slug>`, deja `public/mascot/<slug>/airi.glb`, `mats.json` y `tex/*.webp`.
 - El shader del visor (`docs/avatar-spike/three/outfits.html`) pasa a un módulo TypeScript del sitio, `app/(site)/mascot/`, con el material tipo lilToon, el PCSS y el outline.
 
 ### Luz y tema
