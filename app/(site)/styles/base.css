@@ -15,6 +15,7 @@
   --ink:#fde8ef;             /* text: burgundy pushed toward black */
   --glass:rgba(24,4,16,.45);--glass-line:rgba(240,160,184,.2);
   --fd:var(--font-gabarito),'Gabarito',sans-serif;--fb:var(--font-onest),'Onest',sans-serif;
+  --pfp:url(/images/logo.png);  /* Discord avatar; Hero overrides it once Lanyard answers */
   --expo:cubic-bezier(.16,1,.3,1);--back:cubic-bezier(.34,1.56,.64,1);--inout:cubic-bezier(.76,0,.24,1);
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -23,7 +24,7 @@ body.locked{overflow:hidden}
 h1,h2,h3,.g{font-family:var(--fd),sans-serif;font-weight:900;letter-spacing:-.055em}
 h2{color:var(--pink)}
 section{position:relative;min-height:100vh}
-.glass{background:var(--glass);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);border:1px solid var(--glass-line);box-shadow:0 1px 0 rgba(255,220,232,.12) inset,0 20px 50px rgba(0,0,0,.35)}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);border:1px solid var(--glass-line);box-shadow:0 1px 0 rgba(255,220,232,.12) inset,0 20px 50px rgba(0,0,0,.35)}
 .m{position:absolute;z-index:8;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
 .m .body{width:var(--w,140px);height:var(--h,280px);border-radius:46% 46% 22px 22px;background:repeating-linear-gradient(135deg,oklch(0.21 0.03 15 / .12) 0 8px,transparent 8px 16px);border:2px dashed var(--ink);display:grid;place-items:center;text-align:center;font:600 12px/1.3 var(--fb);padding:8px}
 .m .act{max-width:240px;background:var(--ink);color:var(--milk);font:500 12px/1.4 var(--fb);padding:8px 10px;border-radius:10px}

@@ -1,13 +1,13 @@
 'use client'
 import { useLayoutEffect, useRef, useState } from 'react'
 import AgeGate, { ageRemembered } from './components/AgeGate'
+import Hero, { type HeroLive } from './components/Hero'
 import Loader from './components/Loader'
 import Nav from './components/Nav'
 import './styles/base.css'
 
-/** Section shells carry the mockup's heights; later tasks fill them in. */
+/** Section shells carry the mockup's heights; later tasks fill them in (home is the real Hero). */
 const SECTIONS: [string, string, string?][] = [
-  ['home', '100vh'],
   ['avatars', '100vh'],
   ['journey', '700vh'],
   ['collabs', '420vh'],
@@ -20,12 +20,11 @@ const SECTIONS: [string, string, string?][] = [
 
 type Phase = 'gate' | 'loader' | 'done'
 
-export default function Portfolio({ gated }: { gated: boolean }) {
+export default function Portfolio({ gated, images, live }: { gated: boolean; images: string[]; live: HeroLive }) {
   const [phase, setPhase] = useState<Phase>(gated ? 'gate' : 'loader')
   const [gateOpen, setGateOpen] = useState(gated)
-  const home = useRef<HTMLElement>(null)
-  // Task 4 points this at #htitle; until then the loader fades its word out instead.
-  const heroTitle = useRef<HTMLElement>(null)
+  const heroTitle = useRef<HTMLHeadingElement>(null)
+  const heroPanel = useRef<HTMLDivElement>(null)
 
   // The page starts locked (loader state). The client also honours a remembered age and ?gate.
   useLayoutEffect(() => {
@@ -48,10 +47,11 @@ export default function Portfolio({ gated }: { gated: boolean }) {
   return (
     <>
       <Nav />
+      <Hero images={images} live={live} revealed={phase === 'done'} titleRef={heroTitle} panelRef={heroPanel} />
       {SECTIONS.map(([id, h, min]) => (
-        <section key={id} id={id} ref={id === 'home' ? home : undefined} style={{ height: h, minHeight: min }} />
+        <section key={id} id={id} style={{ height: h, minHeight: min }} />
       ))}
-      {phase === 'loader' && <Loader onDone={unlock} heroTitle={heroTitle} heroPanel={home} />}
+      {phase === 'loader' && <Loader onDone={unlock} heroTitle={heroTitle} heroPanel={heroPanel} />}
       {gateOpen && <AgeGate onPass={() => setPhase('loader')} />}
     </>
   )

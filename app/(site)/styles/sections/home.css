@@ -1,0 +1,57 @@
+/* Hero. Ported from docs/mockups/v11.html: CSS HERO, v7 HERO extras, v11 Discord pfp / pfbig, headpats.
+   The mockup appends .hand and .heart to document.body; here they live inside #home with fixed
+   positioning (same viewport-relative result), so every rule stays scoped under #home. */
+#home{height:100vh;overflow:hidden;background:var(--dusk)}
+#home .kb{position:absolute;inset:0}
+#home .kb i{position:absolute;inset:-4%;background-size:cover;background-position:center;opacity:0;transition:opacity 1.8s ease;animation:home-kb 14s linear infinite alternate;animation-play-state:paused}
+#home .kb i.on{opacity:1;animation-play-state:running}
+@keyframes home-kb{from{transform:scale(1) translate(0,0)}to{transform:scale(1.12) translate(-2%,-1%)}}
+#home .tint{position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,0,16,.35),rgba(58,10,30,.72))}
+#home:where([data-theme=light] *) .tint{background:linear-gradient(180deg,rgba(234,210,230,.35),rgba(240,160,184,.6))}
+#home .hero-panel{position:absolute;left:50%;top:54%;translate:-50% -50%;width:min(1100px,88vw);height:58vh;border-radius:48px;display:flex;flex-direction:column;justify-content:flex-end;padding:3vw 3.4vw;z-index:4}
+#home .hero-panel h1{font-size:clamp(120px,17vw,290px);line-height:.74;opacity:0}
+#home .hero-panel h1.show{opacity:1}
+#home .hero-meta{display:flex;justify-content:space-between;align-items:flex-end;margin-top:2.2vw;font:500 15px/1.4 var(--fb);opacity:0;transform:translateY(16px);transition:opacity .6s,transform .8s var(--expo)}
+#home .hero-meta.show{opacity:1;transform:none}
+#home .chip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font:600 13px var(--fb)}
+#home .chip .dot{width:8px;height:8px;border-radius:50%;background:var(--cherry);box-shadow:0 0 0 4px oklch(0.6 0.17 18 / .2)}
+
+/* v7: HERO extras */
+#home .hero-panel:before{content:'';position:absolute;inset:0;border-radius:inherit;background:radial-gradient(380px circle at var(--mx,70%) var(--my,20%),oklch(1 0 0 / .6),transparent 65%);pointer-events:none;mix-blend-mode:soft-light}
+#home #kb{transition:transform .9s var(--expo)}
+#home #htitle .jl{display:inline-block;transform-origin:50% 100%}
+#home #htitle .jl.wob{animation:home-wob .8s var(--back)}
+@keyframes home-wob{0%{transform:none}20%{transform:scale(1.28,.7)}45%{transform:scale(.84,1.22) translateY(-14%)}70%{transform:scale(1.06,.94)}100%{transform:none}}
+#home .stk{position:absolute;left:0;top:0;z-index:7;width:78px;height:78px;border-radius:50%;display:grid;place-items:center;cursor:grab;touch-action:none;user-select:none;background:#2a0a1c;box-shadow:0 10px 24px rgba(0,0,0,.4)}
+#home .stk svg{width:40px;height:40px;fill:var(--pink)!important}
+#home:where([data-theme=light] *) .stk{background:#fef0f4;box-shadow:0 10px 24px rgba(43,6,19,.18)}
+#home:where([data-theme=light] *) .stk svg{fill:var(--cherry)!important}
+#home .stk:active{cursor:grabbing}
+#home #hm{left:0;top:0}
+#home #hm .body{transform-origin:50% 100%}
+#home .story{position:absolute;left:3vw;bottom:3vh;z-index:9;display:flex;gap:4px;padding:5px;border-radius:999px;cursor:pointer}
+#home .story span{font:600 11px var(--fb);padding:6px 11px;border-radius:999px;opacity:.5;transition:opacity .3s,background .3s,color .3s}
+#home .story span.on{opacity:1;background:var(--ink);color:var(--milk)}
+#home .hint2{position:absolute;right:3vw;bottom:3.4vh;z-index:9;font:600 12px var(--fb);padding:8px 12px;border-radius:999px}
+
+/* v11: Discord pfp behind the name (.pfbig) + headpats */
+#home #htitle .pfbig{cursor:none}
+#home .hand{position:fixed;z-index:200;width:64px;height:64px;pointer-events:none;translate:-50% -85%;opacity:0;transition:opacity .2s}
+#home .hand.on{opacity:1}
+#home .hand svg{width:100%;height:100%;fill:#fbe3ea;stroke:#2b0613;stroke-width:1.4;transform-origin:50% 90%;transition:transform .12s}
+#home .hand.pat svg{transform:translateY(10px) scale(1.05,.9)}
+#home #htitle .pfbig.squish{animation:home-squish .28s var(--back)}
+@keyframes home-squish{40%{scale:1.1 .86}}
+#home .patc{position:absolute;right:-.1em;top:-.18em;z-index:2;font:700 13px var(--fb);letter-spacing:0;padding:6px 10px;border-radius:999px;background:var(--cherry);color:#fde8ef;white-space:nowrap;opacity:0;transform:scale(.6);transition:.35s var(--back);pointer-events:none}
+#home .patc.on{opacity:1;transform:none}
+#home .heart{position:fixed;z-index:199;pointer-events:none;font-size:20px;color:var(--cherry)}
+/* v11b: pfp sits behind the name, rises and grows on hover */
+#home #htitle{position:relative;isolation:isolate}
+#home #htitle .jl{position:relative;z-index:1}
+/* The mockup sets left in px from the "o" offset measured at script time (before the web font swaps in), which works out to .857em of the title size at every viewport; kept as a constant so the pfp lands exactly where the approved mockup puts it. */
+#home #htitle .pfbig{position:absolute;left:.857em;bottom:.38em;width:.95em;height:.95em;border-radius:50%;z-index:0;background:var(--pfp) center/cover,var(--rose);box-shadow:0 0 0 .04em var(--milk),0 0 0 .075em var(--pst,#3ba55d),0 .1em .3em rgba(0,0,0,.35);transition:transform .7s var(--back);cursor:pointer}
+#home #htitle .pfbig b{position:absolute;right:.02em;bottom:.02em;width:.22em;height:.22em;border-radius:50%;background:url(/images/logo.png) center 55%/120%,var(--night);box-shadow:0 0 0 .03em var(--milk)}
+#home #htitle .pfbig:hover{transform:translateY(-34%) scale(1.12) rotate(-6deg)}
+
+/* Below 768px: no mascot (spec), so no story bar either */
+@media (max-width:767px){#home #hm,#home .story{display:none}}
