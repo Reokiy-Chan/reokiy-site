@@ -206,6 +206,21 @@ def serve(args):
     http.server.ThreadingHTTPServer(("127.0.0.1", args.port), WebGLHandler).serve_forever()
 
 
+def lab(args):
+    """Copy the outfit viewer + exported outfits into public/lab/airi (gitignored) for the /lab sandbox."""
+    src, dst = pathlib.Path("docs/avatar-spike/three"), pathlib.Path("public/lab/airi")
+    if dst.exists():
+        shutil.rmtree(dst)
+    dst.mkdir(parents=True)
+    files = ["outfits.html", "outfits.json", "camera.json", *(p.name for p in src.glob("airi-*.glb")), *(p.name for p in src.glob("mats-*.json") if p.name != "mats-all.json")]
+    for f in files:
+        shutil.copy2(src / f, dst / f)
+    if (src / "tex").is_dir():
+        shutil.copytree(src / "tex", dst / "tex")
+    total = sum(p.stat().st_size for p in dst.rglob("*") if p.is_file())
+    print(f"copied {len(files)} files + tex/ to {dst} ({total / 2**20:.1f} MB). Open http://localhost:3474/lab with `npm run dev -- -p 3474`.")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -223,6 +238,8 @@ def main():
     p.add_argument("project"); p.add_argument("--unity", required=True); p.add_argument("--scene", required=True)
     p.add_argument("--out", required=True); p.add_argument("--force", action="store_true")
     p.set_defaults(fn=build_webgl)
+    p = sub.add_parser("lab", help="copy exported outfits into public/lab/airi for the /lab sandbox")
+    p.set_defaults(fn=lab)
     p = sub.add_parser("serve", help="serve a WebGL build with br/gz headers")
     p.add_argument("dir"); p.add_argument("--port", type=int, default=3482); p.add_argument("--cache", action="store_true", help="send max-age (needed to measure warm loads)")
     p.set_defaults(fn=serve)

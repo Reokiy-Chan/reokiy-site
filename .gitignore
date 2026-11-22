@@ -29,3 +29,6 @@ docs/mockups/*
 
 docs/avatar-spike/*
 !docs/avatar-spike/report.md
+
+# avatar sandbox (paid/licensed assets, never commit)
+public/lab/
