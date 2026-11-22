@@ -1,0 +1,58 @@
+'use client'
+import { useEffect, useRef, useState } from 'react'
+
+function hasWebGL() {
+  try {
+    const c = document.createElement('canvas')
+    const gl = c.getContext('webgl2') || c.getContext('webgl')
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    return !!gl
+  } catch {
+    return false
+  }
+}
+
+/** One fixed canvas that draws 3D Airi over the most visible MascotSlot. Desktop + WebGL only; fails silently. */
+export default function MascotLayer({ ready }: { ready: boolean }) {
+  const [show, setShow] = useState(false)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const failed = useRef(false)
+
+  useEffect(() => {
+    if (!ready) return
+    const mq = window.matchMedia('(min-width:768px)')
+    const evaluate = () => setShow(!failed.current && mq.matches && hasWebGL())
+    evaluate()
+    mq.addEventListener('change', evaluate)
+    return () => mq.removeEventListener('change', evaluate)
+  }, [ready])
+
+  useEffect(() => {
+    if (!show || !canvas.current) return
+    const el = canvas.current
+    let cancelled = false
+    let dispose: (() => void) | undefined
+    let idle = 0
+    const run = () => {
+      if (cancelled) return
+      import('../mascot/stage')
+        .then((m) => m.startStage(el, { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }))
+        .then((d) => (cancelled ? d() : (dispose = d)))
+        .catch(() => {
+          failed.current = true
+          if (!cancelled) setShow(false)
+        })
+    }
+    const ric = window.requestIdleCallback as typeof window.requestIdleCallback | undefined
+    if (ric) idle = ric(run)
+    else idle = window.setTimeout(run, 1)
+    return () => {
+      cancelled = true
+      if (ric) window.cancelIdleCallback(idle)
+      else clearTimeout(idle)
+      dispose?.()
+    }
+  }, [show])
+
+  return show ? <canvas id="mascot3d" ref={canvas} aria-hidden="true" /> : null
+}

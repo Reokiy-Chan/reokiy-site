@@ -60,3 +60,7 @@ section{position:relative;min-height:100vh}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-property:opacity,background-color,color,border-color,visibility!important;transition-duration:.15s!important;transition-delay:0s!important}.split .ch i{transform:none}}
 body.locked #nav{transform:translateY(-140%);opacity:0}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+/* shared 3D mascot: one fixed canvas below the nav (z 90); dialogs sit in the top layer */
+#mascot3d{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:89}
+.m.has-3d .body{visibility:hidden}
+@media (prefers-reduced-motion:reduce){#mascot3d{transition:none!important}}

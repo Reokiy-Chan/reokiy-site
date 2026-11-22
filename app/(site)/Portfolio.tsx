@@ -10,6 +10,7 @@ import Links from './components/Links'
 import Music from './components/Music'
 import Hero, { type HeroLive } from './components/Hero'
 import Loader from './components/Loader'
+import MascotLayer from './components/MascotLayer'
 import Nav from './components/Nav'
 import Raffles from './components/Raffles'
 import RhythmBreakers from './components/RhythmBreakers'
@@ -63,6 +64,7 @@ export default function Portfolio({ gated, images, live }: { gated: boolean; ima
           <Links live={live} discord={discord} />
         </main>
       </div>
+      <MascotLayer ready={phase === 'done'} />
       <RhythmBreakers />
       {phase === 'loader' && <Loader onDone={unlock} heroTitle={heroTitle} heroPanel={heroPanel} />}
       {gateOpen && <AgeGate onPass={() => setPhase('loader')} />}
