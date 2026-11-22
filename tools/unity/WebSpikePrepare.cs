@@ -653,6 +653,8 @@ public static class WebSpikePrepare
             if (AllMode && !r.name.Contains("|")) continue;
             // tail_B is the alternative "tail curled up in front of the face" variant of the Succubus tail (tail_A hangs behind): not exported
             if (Slug == "succubus" && r.name.EndsWith("|tail_B")) continue;
+            // Sailor_Skirt_A/B are alternatives (B has an MA ObjectToggle that switches A off; both are off by default in the scene): export A only
+            if (Slug == "succubus" && r.name.EndsWith("|Sailor_Skirt_B")) continue;
             Mesh mesh; Matrix4x4 toWorld; Mesh tmp = null;
             if (r is SkinnedMeshRenderer smr)
             {
