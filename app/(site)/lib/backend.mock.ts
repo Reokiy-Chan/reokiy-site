@@ -43,7 +43,7 @@ export const mockBackend: Backend = {
   async submitCommission() {
     requests += 1
     queued += 1
-    return { ok: true, number: requests + 1, position: 5 }
+    return { ok: true, number: requests, position: 5 }
   },
   async joinWaitlist() {
     return { ok: true }
