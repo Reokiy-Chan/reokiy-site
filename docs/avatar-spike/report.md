@@ -115,3 +115,29 @@ Las tres capturas usan el mismo encuadre: la cámara de `camera.json`, FOV 20, 7
 
   Los que usen Poiyomi o Standard necesitan su propio port de material (ver `inventory.md`).
 - **Si se elige Unity WebGL:** arreglar el límite de 16 texturas y el outline, y medir en un móvil real.
+
+## Outfits
+
+La primera exportacion borro 77 objetos inactivos, y con ellos todos los outfits apagados. Ahora `WebSpikePrepare.PrepareAll` activa y etiqueta cada prenda antes del bake NDMF, y `ExportAll` escribe un GLB con un nodo por prenda (`<grupo>|<nombre>` en `extras`). El inventario completo del avatar (`lilToon_Airi`, el unico root del escenario) esta en `docs/avatar-spike/outfits-inventory.json`, y la agrupacion en `outfits.json`.
+
+- **GLB:** `three/airi-all.glb`, 23 MB, 76 mallas, 62 materiales (`three/mats-all.json`). Cabe en un solo archivo, no hizo falta dividirlo.
+- **Visor:** `three/outfits.html`, con desplegable de outfit y casillas por prenda. Acepta `?outfit=<slug>` y `&nopanel`. Capturas con `docs/avatar-spike/shoot-outfits.mjs`.
+- **Base** (siempre visible, 10 nodos): cuerpo, pelo, cuernos, orejas y pendientes. El cuerpo base va desnudo.
+- **Los outfits se muestran de uno en uno**, sin mezclar.
+
+| Outfit | Prendas | Tienda / carpeta | En VRChat | Captura | Notas |
+|---|---:|---|---|---|---|
+| Neko (Nya Tech Black) | 12 | Eliya Workshop / Nya_Tech_Airi | candidato principal | `outfit-neko.png` | Arnes, cinturones de pierna, bolsa, medias y chaqueta. Es el preset `Neko_Preset`. |
+| Serene (Black Red) | 8 | !Macro_shop_Marine_Serene | candidato parcial | `outfit-serene.png` | Body negro, guantes largos, medias y ligas con volante. Las ligas con volante coinciden con la descripcion; los cinturones y la bolsa no. |
+| Comfy (jersey y shorts) | 4 | Hansori / 13 | no | `outfit-comfy.png` | Es el outfit de la primera exportacion. |
+| Succubus (Devicute) | 25 | _Velvet Sky / Devicute | no | `outfit-succubus.png` | Faltan `Sailor_Skirt_A` y `tail_A` (el bake los elimino). Solo sale una media. |
+| Santa (Starlight Velvet) | 8 | @Mint rollrin / Starlight Velvet Santa | no | `outfit-santa.png` | El pelaje (`lilToonFur`) se pinta como lilToon normal. |
+| Peinado Lazy Hair | 7 | #LookVook / Lazy_Hair | no | `outfit-peinado-lazy-hair.png` | Sustituye al pelo base. |
+| Halo | 1 | ミヴョル様ヘイロー | no | `outfit-halo.png` | Accesorio. |
+| Wholesome Lollipop | 1 | !Wholesome / Lollipop | no | `outfit-wholesome-lollipop.png` | Accesorio explicito (18+), apagado por defecto. |
+
+Captura del cuerpo base: `outfit-base.png`.
+
+- **El outfit de VRChat no se pudo identificar con seguridad.** Neko tiene los cinturones y la bolsa; Serene tiene las ligas con volante y los guantes largos. Hay que mirar las dos capturas y confirmar cual es.
+- **Camara y luz** iguales que en la primera pasada. Se ven los mismos fallos del port: blancos quemados en las medias y sin PCSS.
+- **Metodo:** los objetos de los outfits se activan antes del bake, y las variantes `lilToonMulti` se cambian a `lilToon`. El viewer lee `origShader` para conservar el cutout.

@@ -28,6 +28,39 @@ public static class WebSpikePrepare
 
     static string Path_(Transform t) { var s = t.name; while (t.parent) { t = t.parent; s = t.name + "/" + s; } return s; }
 
+    // All-outfits mode: every clothing/accessory renderer is activated before the NDMF bake and tagged "<group>|<name>" so the exporter
+    // can emit one node per item (inactive ones included). Output: Assets/WebSpike/SpikeAll.unity, three/airi-all.glb, three/mats-all.json.
+    static bool AllMode;
+    static readonly string[] OutfitRoots = { "Gradation 2", "Black", "Airi_Black", "Black_Red", "5.Black", "Red", "Wholesome Lollipop" };
+    static readonly Dictionary<string, string> BaseNames = new Dictionary<string, string> {
+        {"earrings","base"},{"ELF EARS","base"},{"Dragon_horns","base"},{"back","base"},{"back side","base"},{"flont","base"},{"side","base"},{"side low","base"},{"Body","base"},{"Body all","base"},{"Plane","Halo"} };
+    static readonly Dictionary<Material, string> OrigShader = new Dictionary<Material, string>();
+    static string ActiveSpike { get { return AllMode ? "Assets/WebSpike/SpikeAll.unity" : SpikeScene; } }
+
+    public static void PrepareAll() { AllMode = true; Run(); }
+    public static void ExportAll() { AllMode = true; ExportGlb(); }
+
+    static void TagAndActivate(GameObject avatar)
+    {
+        int tagged = 0;
+        foreach (var rd in avatar.GetComponentsInChildren<Renderer>(true))
+        {
+            var rel = RelPath(avatar.transform, rd.transform);
+            var top = rel.Contains("/") ? rel.Substring(0, rel.IndexOf('/')) : rel;
+            string group = null;
+            if (Array.IndexOf(OutfitRoots, top) >= 0) group = top;
+            else if ((top == "Body" || top == "Body all" || top == "Armature") && BaseNames.ContainsKey(rd.name)
+                     && !(top == "Armature" && !rel.Contains("/Head/")) && !rel.Contains("RealKiss") && !rel.Contains("Nameplate")) group = BaseNames[rd.name];
+            if (group == null) continue;
+            if (rd is ParticleSystemRenderer || rd is TrailRenderer || rd is LineRenderer) continue;
+            for (var t = rd.transform; t && t != avatar.transform; t = t.parent) t.gameObject.SetActive(true);
+            rd.enabled = true;
+            rd.gameObject.name = group + "|" + rd.name;
+            tagged++;
+        }
+        Debug.Log("WebSpike: ALL tagged+activated " + tagged + " renderers");
+    }
+
     public static void Run()
     {
         try { RunInner(); EditorApplication.Exit(0); }
@@ -53,6 +86,7 @@ public static class WebSpikePrepare
         clone.name = "Airi_Baked";
         clone.SetActive(true);
         clone.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        if (AllMode) TagAndActivate(clone);
 
         // 2. bake (NDMF / Modular Avatar)
         string bake = "none";
@@ -104,7 +138,8 @@ public static class WebSpikePrepare
         var dropNames = new HashSet<string> { "Dildo", "Nameplate lil Fury", "UI" };
         foreach (var r in clone.GetComponentsInChildren<Renderer>(true))
         {
-            bool drop = r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer || dropNames.Contains(r.name);
+            var rn = r.name.Contains("|") ? r.name.Substring(r.name.IndexOf('|') + 1) : r.name;
+            bool drop = r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer || dropNames.Contains(rn);
             foreach (var mt in r.sharedMaterials)
                 if (mt && mt.shader && (mt.shader.name == "Standard" || mt.shader.name.Contains("Particles") || mt.shader.name == "VRChat/Mobile/Toon Standard")) drop = true;
             if (!drop) continue;
@@ -127,8 +162,15 @@ public static class WebSpikePrepare
         var mats = new List<Material>();
         foreach (var r in clone.GetComponentsInChildren<Renderer>(true))
             foreach (var mat in r.sharedMaterials) if (mat && !mats.Contains(mat)) mats.Add(mat);
+        foreach (var mat in mats) OrigShader[mat] = mat.shader ? mat.shader.name : "";
         foreach (var mat in mats)
         {
+            if (AllMode && mat.shader && mat.shader.name.EndsWith("lilToonMulti"))
+            {
+                var to = Shader.Find("lilToon");
+                Debug.Log("WebSpike: swap Multi '" + mat.name + "' " + mat.shader.name + " -> " + (to ? to.name : "(not found)"));
+                if (to) { mat.shader = to; swaps++; }
+            }
             if (mat.shader && mat.shader.name.Contains("Tessellation"))
             {
                 var to = Shader.Find(mat.shader.name.Replace("Tessellation/", "").Replace("Tessellation", ""));
@@ -141,7 +183,7 @@ public static class WebSpikePrepare
         foreach (var g in census) Debug.Log($"WebSpike: shader census {g.Count()} x {g.Key}");
 
         // 6. materials.json
-        DumpMaterials(clone, mats, null, "materials.json");
+        DumpMaterials(clone, mats, null, AllMode ? "materials-all.json" : "materials.json");
 
         // 4. scene
         AssetDatabase.SaveAssets();
@@ -171,7 +213,7 @@ public static class WebSpikePrepare
         camGo.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
         camGo.tag = "MainCamera";
         var p = camGo.transform.position; var q = camGo.transform.rotation; var eul = q.eulerAngles;
-        File.WriteAllText(Path.Combine(OutDir(), "camera.json"),
+        if (!AllMode) File.WriteAllText(Path.Combine(OutDir(), "camera.json"),
             "{\n" +
             $"  \"position\": [{F(p.x)}, {F(p.y)}, {F(p.z)}],\n" +
             $"  \"rotationEuler\": [{F(eul.x)}, {F(eul.y)}, {F(eul.z)}],\n" +
@@ -186,8 +228,8 @@ public static class WebSpikePrepare
         clone.AddComponent<Turntable>();
 
         Directory.CreateDirectory("Assets/WebSpike");
-        EditorSceneManager.SaveScene(spike, SpikeScene);
-        Debug.Log("WebSpike: saved " + SpikeScene);
+        EditorSceneManager.SaveScene(spike, ActiveSpike);
+        Debug.Log("WebSpike: saved " + ActiveSpike);
     }
 
     static string F(float v) => v.ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture);
@@ -206,7 +248,7 @@ public static class WebSpikePrepare
             if (!firstM) sb.Append(",\n");
             firstM = false;
             var sh = m.shader;
-            sb.Append("{\"name\":" + J(m.name) + ",\"shader\":" + J(sh ? sh.name : "") + ",\"renderQueue\":" + m.renderQueue +
+            sb.Append("{\"name\":" + J(m.name) + ",\"shader\":" + J(sh ? sh.name : "") + ",\"origShader\":" + J(OrigShader.ContainsKey(m) ? OrigShader[m] : (sh ? sh.name : "")) + ",\"renderQueue\":" + m.renderQueue +
                       ",\"keywords\":[" + string.Join(",", m.shaderKeywords.Select(J)) + "],\"renderers\":[" +
                       string.Join(",", (users.ContainsKey(m) ? users[m] : new List<string>()).Distinct().Select(J)) + "],\"props\":{");
             if (sh)
@@ -235,6 +277,154 @@ public static class WebSpikePrepare
         sb.Append("\n]\n");
         File.WriteAllText(Path.Combine(OutDir(), fileName), sb.ToString());
         Debug.Log("WebSpike: " + fileName + " written, " + mats.Count + " materials");
+    }
+
+    // ---------------- outfit inventory (batchmode entry: WebSpikePrepare.Inventory) ----------------
+    [Serializable] class InvRenderer { public string path, mesh, prefabNearest, prefabOutermost, childOfRoot; public bool activeSelf, activeInHierarchy, enabled, skinned; public string[] materials; public string[] shaders; }
+    [Serializable] class InvChild { public string name, prefab; public bool activeSelf; public int renderers; public int descendants; }
+    [Serializable] class InvToggle { public string source, layer, clip, path, value; }
+    [Serializable] class InvRaw { public string component, onObject; public string[] kv; }
+    [Serializable] class InvMenu { public string menu, name, type, parameter, subMenu; }
+    [Serializable] class InvRoot { public string name, path; public bool active; public List<InvChild> children = new List<InvChild>(); public List<InvRenderer> renderers = new List<InvRenderer>(); public List<InvToggle> fxToggles = new List<InvToggle>(); public List<InvMenu> menus = new List<InvMenu>(); public List<InvRaw> vrcfuryMa = new List<InvRaw>(); }
+    [Serializable] class InvAll { public List<InvRoot> roots = new List<InvRoot>(); }
+
+    public static void Inventory()
+    {
+        try { InventoryInner(); EditorApplication.Exit(0); }
+        catch (Exception e) { Debug.LogError("WebSpike Inventory failed: " + e); EditorApplication.Exit(1); }
+    }
+
+    static string PrefabPath(GameObject go, bool outermost)
+    {
+        var r = outermost ? PrefabUtility.GetOutermostPrefabInstanceRoot(go) : PrefabUtility.GetNearestPrefabInstanceRoot(go);
+        if (!r) return "";
+        var src = PrefabUtility.GetCorrespondingObjectFromSource(r);
+        return src ? AssetDatabase.GetAssetPath(src) : "";
+    }
+
+    static string RelPath(Transform root, Transform t)
+    {
+        if (t == root) return "";
+        var s = t.name; t = t.parent;
+        while (t && t != root) { s = t.name + "/" + s; t = t.parent; }
+        return s;
+    }
+
+    static void CollectMenu(UnityEngine.Object menu, InvRoot r, HashSet<UnityEngine.Object> seen, int depth)
+    {
+        if (!menu || !seen.Add(menu) || depth > 6) return;
+        var so = new SerializedObject(menu);
+        var ctrls = so.FindProperty("controls");
+        if (ctrls == null) return;
+        for (int i = 0; i < ctrls.arraySize; i++)
+        {
+            var c = ctrls.GetArrayElementAtIndex(i);
+            var sub = c.FindPropertyRelative("subMenu");
+            var par = c.FindPropertyRelative("parameter");
+            var ty = c.FindPropertyRelative("type");
+            r.menus.Add(new InvMenu { menu = menu.name, name = c.FindPropertyRelative("name").stringValue, type = ty.enumDisplayNames[ty.enumValueIndex],
+                parameter = par != null ? par.FindPropertyRelative("name").stringValue : "", subMenu = sub != null && sub.objectReferenceValue ? sub.objectReferenceValue.name : "" });
+            if (sub != null && sub.objectReferenceValue) CollectMenu(sub.objectReferenceValue, r, seen, depth + 1);
+        }
+    }
+
+    static void CollectClips(UnityEngine.Object ctrl, InvRoot r)
+    {
+        var clips = new HashSet<AnimationClip>();
+        foreach (var o in AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(ctrl)))
+        {
+            if (o is AnimationClip ac) clips.Add(ac);
+            else if (o != null && o.GetType().Name == "AnimatorState")
+            {
+                var m = new SerializedObject(o).FindProperty("m_Motion");
+                if (m != null && m.objectReferenceValue is AnimationClip c2) clips.Add(c2);
+            }
+            else if (o != null && o.GetType().Name == "BlendTree")
+            {
+                var cp = new SerializedObject(o).FindProperty("m_Childs");
+                for (int i = 0; cp != null && i < cp.arraySize; i++)
+                    if (cp.GetArrayElementAtIndex(i).FindPropertyRelative("m_Motion").objectReferenceValue is AnimationClip c3) clips.Add(c3);
+            }
+        }
+        foreach (var clip in clips)
+            foreach (var b in AnimationUtility.GetCurveBindings(clip))
+                if (b.propertyName == "m_IsActive" && b.type == typeof(GameObject))
+                {
+                    var curve = AnimationUtility.GetEditorCurve(clip, b);
+                    float v = curve != null && curve.length > 0 ? curve.keys[curve.length - 1].value : -1;
+                    r.fxToggles.Add(new InvToggle { source = "FX", layer = ctrl.name, clip = clip.name, path = b.path, value = v.ToString() });
+                }
+    }
+
+    static void InventoryInner()
+    {
+        var scene = EditorSceneManager.OpenScene("Assets/scene.unity", OpenSceneMode.Single);
+        var all = new InvAll();
+        var found = new List<GameObject>();
+        foreach (var root in scene.GetRootGameObjects())
+            foreach (var mb in root.GetComponentsInChildren<MonoBehaviour>(true))
+                if (mb != null && mb.GetType().Name == "VRCAvatarDescriptor") found.Add(mb.gameObject);
+        foreach (var av in found)
+        {
+            var r = new InvRoot { name = av.name, path = Path_(av.transform), active = av.activeInHierarchy };
+            Debug.Log("WebSpike: INV avatar '" + av.name + "' active=" + av.activeInHierarchy + " path=" + r.path);
+            foreach (Transform ch in av.transform)
+            {
+                var rs = ch.GetComponentsInChildren<Renderer>(true);
+                r.children.Add(new InvChild { name = ch.name, activeSelf = ch.gameObject.activeSelf, renderers = rs.Length, descendants = ch.GetComponentsInChildren<Transform>(true).Length - 1, prefab = PrefabPath(ch.gameObject, true) });
+            }
+            foreach (var rd in av.GetComponentsInChildren<Renderer>(true))
+            {
+                string mesh = "";
+                if (rd is SkinnedMeshRenderer s && s.sharedMesh) mesh = s.sharedMesh.name; else { var mf = rd.GetComponent<MeshFilter>(); if (mf && mf.sharedMesh) mesh = mf.sharedMesh.name; }
+                var rel = RelPath(av.transform, rd.transform);
+                r.renderers.Add(new InvRenderer { path = rel, mesh = mesh, activeSelf = rd.gameObject.activeSelf, activeInHierarchy = rd.gameObject.activeInHierarchy, enabled = rd.enabled, skinned = rd is SkinnedMeshRenderer,
+                    prefabNearest = PrefabPath(rd.gameObject, false), prefabOutermost = PrefabPath(rd.gameObject, true),
+                    materials = rd.sharedMaterials.Select(m => m ? m.name : "").ToArray(), shaders = rd.sharedMaterials.Select(m => m && m.shader ? m.shader.name : "").ToArray(),
+                    childOfRoot = rel.Contains("/") ? rel.Substring(0, rel.IndexOf('/')) : rel });
+            }
+            foreach (var d in av.GetComponents<MonoBehaviour>().Where(m => m && m.GetType().Name == "VRCAvatarDescriptor"))
+            {
+                var so = new SerializedObject(d);
+                var layers = so.FindProperty("baseAnimationLayers");
+                if (layers != null)
+                    for (int i = 0; i < layers.arraySize; i++)
+                    {
+                        var ctrl = layers.GetArrayElementAtIndex(i).FindPropertyRelative("animatorController").objectReferenceValue;
+                        if (ctrl) { Debug.Log("WebSpike: INV layer controller " + ctrl.name); CollectClips(ctrl, r); }
+                    }
+                var menu = so.FindProperty("expressionsMenu");
+                if (menu != null && menu.objectReferenceValue) CollectMenu(menu.objectReferenceValue, r, new HashSet<UnityEngine.Object>(), 0);
+            }
+            foreach (var mb in av.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (!mb) continue;
+                var tn = mb.GetType().FullName;
+                if (!(tn.Contains("VRCFury") || tn.StartsWith("VF.") || tn.Contains("ModularAvatar"))) continue;
+                var kv = new List<string>();
+                try
+                {
+                    var so = new SerializedObject(mb); var it = so.GetIterator();
+                    while (it.Next(true))
+                    {
+                        if (it.propertyType == SerializedPropertyType.String && !string.IsNullOrEmpty(it.stringValue)) kv.Add(it.propertyPath + "=" + it.stringValue);
+                        else if (it.propertyType == SerializedPropertyType.ObjectReference && it.objectReferenceValue)
+                        {
+                            var o = it.objectReferenceValue; string v = o.name;
+                            if (o is GameObject g && g.scene.IsValid()) v = "GO:" + RelPath(av.transform, g.transform);
+                            else if (o is Component cc && cc.gameObject.scene.IsValid()) v = "GO:" + RelPath(av.transform, cc.transform);
+                            kv.Add(it.propertyPath + "->" + v);
+                        }
+                        else if (it.propertyType == SerializedPropertyType.ManagedReference && !string.IsNullOrEmpty(it.managedReferenceFullTypename)) kv.Add(it.propertyPath + ":" + it.managedReferenceFullTypename);
+                    }
+                }
+                catch (Exception e) { kv.Add("ERR " + e.Message); }
+                if (kv.Count > 0) r.vrcfuryMa.Add(new InvRaw { component = tn, onObject = RelPath(av.transform, mb.transform), kv = kv.ToArray() });
+            }
+            all.roots.Add(r);
+        }
+        File.WriteAllText(Path.Combine(OutDir(), "outfits-inventory.json"), JsonUtility.ToJson(all, true));
+        Debug.Log("WebSpike: outfits-inventory.json written, roots=" + all.roots.Count);
     }
 
     // ---- minimal GLB exporter (no UniGLTF / FBX Exporter in the project). Rest pose, static, world space, x mirrored for glTF. ----
@@ -269,7 +459,7 @@ public static class WebSpikePrepare
 
     static void ExportGlbInner()
     {
-        EditorSceneManager.OpenScene(SpikeScene, OpenSceneMode.Single);
+        EditorSceneManager.OpenScene(ActiveSpike, OpenSceneMode.Single);
         var root = GameObject.Find("Airi_Baked");
         var outDir = Path.Combine(OutDir(), "three"); var texDir = Path.Combine(outDir, "tex");
         Directory.CreateDirectory(texDir);
@@ -298,6 +488,7 @@ public static class WebSpikePrepare
         foreach (var r in root.GetComponentsInChildren<Renderer>(false))
         {
             if (!r.enabled) continue;
+            if (AllMode && !r.name.Contains("|")) continue;
             Mesh mesh; Matrix4x4 toWorld; Mesh tmp = null;
             if (r is SkinnedMeshRenderer smr)
             {
@@ -340,7 +531,11 @@ public static class WebSpikePrepare
             if (tmp) UnityEngine.Object.DestroyImmediate(tmp);
             if (prims.Count == 0) continue;
             totalVerts += vc;
-            nodesJson.Add("{\"mesh\":" + meshesJson.Count + ",\"name\":" + J(r.name) + "}");
+            {
+                string extras = "";
+                if (r.name.Contains("|")) { var ix = r.name.IndexOf('|'); extras = ",\"extras\":{\"group\":" + J(r.name.Substring(0, ix)) + ",\"item\":" + J(r.name.Substring(ix + 1)) + ",\"id\":" + J(r.name) + "}"; }
+                nodesJson.Add("{\"mesh\":" + meshesJson.Count + ",\"name\":" + J(r.name) + extras + "}");
+            }
             meshesJson.Add("{\"name\":" + J(r.name) + ",\"primitives\":[" + string.Join(",", prims) + "]}");
         }
         while (bin.Length % 4 != 0) bw.Write((byte)0);
@@ -352,7 +547,7 @@ public static class WebSpikePrepare
         var jb = Encoding.UTF8.GetBytes(json);
         int jpad = (4 - jb.Length % 4) % 4;
         var binBytes = bin.ToArray();
-        using (var fs = File.Create(Path.Combine(outDir, "airi.glb")))
+        using (var fs = File.Create(Path.Combine(outDir, AllMode ? "airi-all.glb" : "airi.glb")))
         using (var w = new BinaryWriter(fs))
         {
             w.Write(0x46546C67); w.Write(2); w.Write(12 + 8 + jb.Length + jpad + 8 + binBytes.Length);
@@ -363,12 +558,12 @@ public static class WebSpikePrepare
 
         // dependency closure of the spike scene, for `avatar.py extract` (the VRChat SDK cannot be built for WebGL, so the WebGL build
         // happens in a clean project that only contains what the scene needs)
-        var deps = AssetDatabase.GetDependencies(SpikeScene, true).Where(d => !d.EndsWith(".cs")).ToArray();
-        File.WriteAllLines(Path.Combine(OutDir(), "deps.txt"), deps);
+        var deps = AssetDatabase.GetDependencies(ActiveSpike, true).Where(d => !d.EndsWith(".cs")).ToArray();
+        if (!AllMode) File.WriteAllLines(Path.Combine(OutDir(), "deps.txt"), deps);
         Debug.Log("WebSpike: deps.txt " + deps.Length + " assets");
 
         // lilToon props + exported textures for the three.js material
-        DumpMaterials(root, matList, t => ExportTex(t, texDir), Path.Combine("three", "mats.json"));
+        DumpMaterials(root, matList, t => ExportTex(t, texDir), Path.Combine("three", AllMode ? "mats-all.json" : "mats.json"));
     }
 }
 #endif
