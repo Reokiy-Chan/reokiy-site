@@ -34,4 +34,12 @@ const liveBackend: Backend = {
     fetch('/api/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }),
 }
 
-export const backend: Backend = process.env.NEXT_PUBLIC_BACKEND === 'live' ? liveBackend : mockBackend
+/** Raffles and commissions stay on the mock until the real backend ships; redeem always hits the real API
+ *  (mock redeem only with an explicit NEXT_PUBLIC_BACKEND=mock). */
+const base: Backend = mockBackend
+export const backend: Backend =
+  process.env.NEXT_PUBLIC_BACKEND === 'live'
+    ? liveBackend
+    : process.env.NEXT_PUBLIC_BACKEND === 'mock'
+      ? mockBackend
+      : { ...base, redeem: liveBackend.redeem }

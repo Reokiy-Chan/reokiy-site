@@ -92,6 +92,9 @@ async function openPage(browser, url, cp, [w, h], theme) {
     ...(reduced ? { reducedMotion: 'reduce' } : {}),
     ...(mobile ? { isMobile: true, hasTouch: true } : {}),
   });
+  // the app calls the real /api/redeem; stub it so the popup-redeem checkpoint is deterministic
+  await ctx.route(/\/api\/redeem$/, (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rewardType: 'image', rewardContent: '/images/journey/s_bg3.jpg', rewardTitle: 'Exclusive photo ♡', giftAnimation: true, scratchCard: false, maxUses: 1, useCount: 1 }) }));
   if (offline) await ctx.route(/^https?:\/\/(api\.lanyard\.rest|cdn\.discordapp\.com)\//, (r) => r.abort());
   await ctx.addInitScript(([gate, th]) => {
     try {
