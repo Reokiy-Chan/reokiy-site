@@ -12,6 +12,8 @@
   {"checkpoint": "stats@0.1", "pattern": "x \"3D mascot\"", "viewport": "1280x720"},
   {"checkpoint": "stats@0.35", "pattern": "x \"3D mascot\"", "viewport": "1440x900"},
   {"checkpoint": "stats@0.35", "pattern": "x \"3D mascot\"", "viewport": "1280x720"},
+  {"checkpoint": "stats@0.6", "pattern": "x \"3D mascot\"", "viewport": "1440x900"},
+  {"checkpoint": "stats@0.6", "pattern": "x \"3D mascot\"", "viewport": "1280x720"},
   {"checkpoint": "stats@0.85", "pattern": "x \"3D mascot\"", "viewport": "1440x900"},
   {"checkpoint": "stats@0.85", "pattern": "x \"3D mascot\"", "viewport": "1280x720"},
   {"checkpoint": "stats@navjump", "pattern": "x \"3D mascot\"", "viewport": "1440x900"},

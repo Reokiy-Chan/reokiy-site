@@ -1,0 +1,43 @@
+/* ================= #stats: pinned timeline, several numbers per step, angry throw ================= */
+#stats{height:560vh}
+#stats .pin{position:sticky;top:0;height:100vh;overflow:hidden;background:var(--sbg,var(--straw));transition:background .7s ease}
+#stats .tilt{position:absolute;inset:-20vh -10vw;rotate:-7deg;display:flex;flex-direction:column;justify-content:center;gap:16px}
+#stats .mrow{display:flex;gap:16px;width:max-content;animation:stats-mq var(--s,60s) linear infinite}
+#stats .mrow.rev{animation-direction:reverse}
+#stats .mrow i{flex:0 0 auto;width:210px;height:150px;border-radius:20px;background-size:cover}
+@keyframes stats-mq{to{transform:translateX(-50%)}}
+#stats .wash{position:absolute;inset:0;background:var(--sbg,var(--straw));opacity:.68;transition:background .7s ease;z-index:1}
+#stats .st-top{position:absolute;left:3vw;right:3vw;top:11vh;z-index:5;display:flex;justify-content:space-between;align-items:center}
+#stats .st-top h2{font-size:5vw;line-height:.8}
+#stats .stepname{padding:12px 20px;border-radius:999px;font:600 18px var(--fb)}
+#stats .stepname .tl{display:block;overflow:hidden;height:1.3em}
+#stats .stepname .tl>span{display:block;transition:transform .7s var(--expo)}
+#stats .stepname .tl b{display:block;height:1.3em;font-weight:600}
+#stats .step{position:absolute;left:3vw;right:3vw;top:24vh;bottom:16vh;z-index:4;display:flex;gap:2vw;align-items:flex-end;justify-content:space-between;transform:translateY(120%);transition:transform .9s var(--back)}
+#stats .step.on{transform:none}
+#stats .step.past{transform:translateY(-140%);transition:transform .7s var(--inout)}
+#stats .sv{position:relative;display:flex;flex-direction:column;gap:1.2vh}
+#stats .sv .plat{align-self:flex-start;font:900 15px var(--fd);letter-spacing:-.02em;padding:6px 12px;border-radius:999px;background:var(--ink);color:var(--milk)}
+#stats .sv .dl{position:absolute;right:0;top:0;font:700 13px var(--fb);padding:5px 10px;border-radius:999px;background:var(--milk);color:var(--ink)}
+#stats .sv .dl.down{background:var(--cherry);color:var(--milk)}
+#stats .odo{display:flex;align-items:flex-start;font:900 15vw/1 var(--fd);letter-spacing:-.07em;color:var(--ink)}
+#stats .step.big .odo{font-size:27vw}
+#stats .odo .col{height:1em;overflow:hidden}
+#stats .odo .col>span{display:block;transition:transform .8s var(--expo)}
+#stats .odo .col b{display:block;height:1em;font-weight:900}
+#stats .odo .st{display:block}
+#stats .odo .suf{font-size:.42em;letter-spacing:-.03em;align-self:flex-end;margin:0 0 .22em .06em}
+#stats .sv.angry{animation:stats-angry .07s linear 12}
+@keyframes stats-angry{0%,100%{transform:none}25%{transform:translate(-6px,3px) rotate(-2deg)}50%{transform:translate(5px,-3px) rotate(2deg)}75%{transform:translate(-3px,-2px) rotate(-1deg)}}
+#stats .sv .gone{position:absolute;inset:0;display:grid;place-items:center;border:3px dashed rgba(240,160,184,.4);border-radius:30px;font:600 14px var(--fb);opacity:0;transition:opacity .5s}
+#stats .sv.thrown .gone{opacity:1}
+#stats .sv.thrown .odo,#stats .sv.thrown .dl,#stats .sv.thrown .plat{visibility:hidden}
+#stats .track{position:absolute;left:3vw;right:3vw;bottom:6vh;height:4px;border-radius:2px;background:rgba(240,160,184,.18);z-index:5}
+#stats .track i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--ink)}
+#stats .track span{position:absolute;top:-6px;width:16px;height:16px;border-radius:50%;background:var(--milk);border:3px solid var(--ink);translate:-50% 0}
+#stats #sm{z-index:7;bottom:9vh}
+#stats .flyer{position:fixed;z-index:120;pointer-events:none;margin:0}
+#stats:is([data-theme=light] *) .track{background:rgba(43,6,19,.15)}
+#stats:is([data-theme=light] *) .sv .gone{border-color:rgba(43,6,19,.35)}
+/* no mascot below 768px: hide her (the throw gag needs her too) */
+@media (max-width:767px){#stats #sm{display:none}}
