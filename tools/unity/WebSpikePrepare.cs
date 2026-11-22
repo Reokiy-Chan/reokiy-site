@@ -708,7 +708,14 @@ public static class WebSpikePrepare
     static float sereneRaise;
     static float FootRaise(string name) { return Slug == "serene" && !name.Contains("Serene_Shoes") ? sereneRaise : 0f; }
     // santa: the stocking mesh has a flat foot that is wider than the heeled boot and shows through its upper; the boot shaft (upper to 0.236, fur trim to 0.28) covers everything below ~0.275 m; the cut must clear the rim or the stocking z-fights with the leather.
-    static float ClipBelowY(string name) { return Slug == "santa" && name.EndsWith("|Stocking1") ? 0.275f : -1e9f; }
+    static float ClipBelowY(string name)
+    {
+        if (Slug != "santa") return -1e9f;
+        if (name.EndsWith("|Stocking1")) return 0.275f;
+        // leftover Body-all leg triangles (the Shape Changer deletes by blendshape, so jagged remnants survive) poke through the stocking as white patches
+        if (name == "base|Body all") return 0.50f;
+        return -1e9f;
+    }
 
     static void ExportGlbInner()
     {

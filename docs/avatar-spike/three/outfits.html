@@ -283,6 +283,9 @@ void main(){
   #ifdef DBGSHADOW
   col = vec3(shadow);
   #endif
+  #ifdef FORCE_OPAQUE
+  alpha = 1.0;
+  #endif
   gl_FragColor = vec4(col, alpha);
   #include <colorspace_fragment>
 }
@@ -301,7 +304,10 @@ function makeMaterial(name, outline, nodeId = "") {
   // lilToon "Transparent" with ZWrite on and a 0/255 alpha texture (Santa boots) is really a cutout: blending it unsorted gives faceted patches.
   const zCutout = /Boots1$/.test(nodeId) && sh.includes("Transparent") && !sh.includes("TwoPass") && (P._ZWrite ?? 0) > 0.5;
   if (zCutout) { defines.CUTOUT = ""; P._Cutoff = 0.5; }
-  const transparent = sh.includes("Transparent") && !zCutout;
+  // Santa Stocking1 uses the shared UV3 atlas whose alpha is 0 outside the boots' UVs; in VRChat it reads solid, so its alpha is ignored (opaque).
+  const forceOpaque = /Stocking1$/.test(nodeId);
+  if (forceOpaque) defines.FORCE_OPAQUE = "";
+  const transparent = sh.includes("Transparent") && !zCutout && !forceOpaque;
   const u = THREE.UniformsUtils.merge([THREE.UniformsLib.lights, {
     tMain: { value: tex(P._MainTex, true) }, tShadowStrength: { value: tex(P._ShadowStrengthMask, false) },
     tShadowBorder: { value: tex(P._ShadowBorderMask, false) }, tMatCap: { value: tex(P._MatCapTex, true) },
