@@ -1,6 +1,7 @@
 [
   {"checkpoint": "home@end-of-story", "pattern": "OVER \"y\" x \"3D mascot\"", "viewport": "1280x720"},
   {"checkpoint": "avatars@sheet1", "pattern": "OVER \"Mira\" x \"z\"", "viewport": "1280x720"},
+  {"checkpoint": "avatars@sheet1", "pattern": "OVER \"Mira\" x \"z\"", "viewport": "1440x900"},
   {"checkpoint": "avatars@sheet2", "pattern": "OVER \"Noa\" x \"✦ ✧ ✦\"", "viewport": "1440x900"},
   {"checkpoint": "avatars@sheet2", "pattern": "OVER \"Noa\" x \"✦ ✧ ✦\"", "viewport": "1280x720"},
   {"checkpoint": "avatars@sheet2", "pattern": "OVER \"✦ ✧ ✦\" x \"mini Noa\"", "viewport": "1440x900"},

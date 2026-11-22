@@ -42,7 +42,7 @@ const sc = (sel, f) => ['scroll', sel, f];
 const CP = [];
 const add = (id, steps, opts = {}) => CP.push({ id, section: id.split('@')[0], steps, ...opts });
 add('home@end-of-story', [['wait', 16000]]);
-add('avatars@closed', [sc('#avatars', 0), ['wait', 1200]]);
+add('avatars@closed', [['unlock'], sc('#avatars', 0), ['wait', 1200]]);
 for (let n = 0; n <= 5; n++) {
   add(`avatars@sheet${n}`, [sc('#avatars', 0), ['wait', 1000], ['click', `#avatars .fc:nth-of-type(${n + 1})`], ['wait', 2400]]);
 }

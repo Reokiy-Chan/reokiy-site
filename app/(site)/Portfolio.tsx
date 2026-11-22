@@ -1,6 +1,7 @@
 'use client'
 import { useLayoutEffect, useRef, useState } from 'react'
 import AgeGate, { ageRemembered } from './components/AgeGate'
+import Family from './components/Family'
 import Hero, { type HeroLive } from './components/Hero'
 import Loader from './components/Loader'
 import Nav from './components/Nav'
@@ -8,7 +9,6 @@ import './styles/base.css'
 
 /** Section shells carry the mockup's heights; later tasks fill them in (home is the real Hero). */
 const SECTIONS: [string, string, string?][] = [
-  ['avatars', '100vh'],
   ['journey', '700vh'],
   ['collabs', '420vh'],
   ['stats', '560vh'],
@@ -48,6 +48,7 @@ export default function Portfolio({ gated, images, live }: { gated: boolean; ima
     <>
       <Nav />
       <Hero images={images} live={live} revealed={phase === 'done'} titleRef={heroTitle} panelRef={heroPanel} />
+      <Family />
       {SECTIONS.map(([id, h, min]) => (
         <section key={id} id={id} style={{ height: h, minHeight: min }} />
       ))}
