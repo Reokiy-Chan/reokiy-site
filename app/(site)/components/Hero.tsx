@@ -6,7 +6,7 @@ import MascotSlot from './MascotSlot'
 import '../styles/sections/home.css'
 
 export type HeroHandle = { start: () => Promise<void> }
-export type HeroLive = { isLive: boolean; title: string }
+export type HeroLive = { isLive: boolean; title: string; url?: string }
 
 type Props = {
   images: string[]
