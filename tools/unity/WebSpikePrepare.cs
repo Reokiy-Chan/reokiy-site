@@ -59,6 +59,48 @@ public static class WebSpikePrepare
         catch (Exception e) { Debug.LogError("WebSpike Outfit failed: " + e); EditorApplication.Exit(1); }
     }
 
+
+    // Foot diagnostic: components (MA/AAO/VRCFury) on the foot-related meshes and their parents, blendshapes with weights, lowest world Y.
+    static void DiagFeet(GameObject clone, string tag)
+    {
+        string[] want = { "|Serene_Shoes", "|Serene_tights", "|Boots1", "|Stocking1", "base|Body all" };
+        foreach (var x in clone.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(x => want.Any(w => x.name.EndsWith(w) || x.name == w.TrimStart('|'))))
+        {
+            var comps = new List<string>();
+            for (var t = x.transform; t && t != clone.transform.parent; t = t.parent)
+                foreach (var c in t.GetComponents<Component>())
+                    if (c && !(c is Transform) && !(c is SkinnedMeshRenderer) && !(c is MeshFilter) && (c.GetType().Namespace ?? "").Length > 0 && !(c.GetType().Namespace ?? "").StartsWith("UnityEngine") && !c.GetType().Name.StartsWith("VRCPhysBone") && !c.GetType().Name.StartsWith("PortableDynamic") && !c.GetType().Name.StartsWith("VRCContact"))
+                        comps.Add(t.name + ":" + c.GetType().Name);
+            Debug.Log("WebSpike: FEET " + tag + " " + x.name + " comps=[" + string.Join(", ", comps.Distinct()) + "]");
+            if (tag == "PRE")
+                foreach (var mb in x.GetComponents<MonoBehaviour>().Where(m => m && (m.GetType().Name == "ModularAvatarShapeChanger" || m.GetType().Name == "ModularAvatarBlendshapeSync")))
+                {
+                    var kv = new List<string>(); var it = new SerializedObject(mb).GetIterator();
+                    while (it.Next(true))
+                    {
+                        if (it.propertyType == SerializedPropertyType.String && !string.IsNullOrEmpty(it.stringValue)) kv.Add(it.propertyPath + "=" + it.stringValue);
+                        else if (it.propertyType == SerializedPropertyType.Float) kv.Add(it.propertyPath + "=" + it.floatValue);
+                        else if (it.propertyType == SerializedPropertyType.Enum) kv.Add(it.propertyPath + "=" + it.enumDisplayNames[it.enumValueIndex]);
+                        else if (it.propertyType == SerializedPropertyType.ObjectReference && it.objectReferenceValue) kv.Add(it.propertyPath + "->" + it.objectReferenceValue.name);
+                    }
+                    Debug.Log("WebSpike: FEET PRE " + mb.GetType().Name + " on " + x.name + ": " + string.Join(" ; ", kv));
+                }
+            var mesh = x.sharedMesh; if (!mesh) continue;
+            var bs = new List<string>();
+            for (int i = 0; i < mesh.blendShapeCount; i++)
+            {
+                var n = mesh.GetBlendShapeName(i); float w = x.GetBlendShapeWeight(i);
+                bool kw = System.Text.RegularExpressions.Regex.IsMatch(n, "heel|shoe|boot|foot|feet|shrink|toe|leg|ヒール|靴|足|ハイヒール|hide|delete", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (w > 0 || kw) bs.Add(n + "=" + w.ToString("0"));
+            }
+            Debug.Log("WebSpike: FEET " + tag + " " + x.name + " blendshapes(" + mesh.blendShapeCount + ") active/kw: " + string.Join(", ", bs));
+            var tmpM = new Mesh(); x.BakeMesh(tmpM, true); var vs = tmpM.vertices; float minY = 1e9f; var m = Matrix4x4.TRS(x.transform.position, x.transform.rotation, Vector3.one);
+            foreach (var v in vs) minY = Mathf.Min(minY, m.MultiplyPoint3x4(v).y);
+            Debug.Log("WebSpike: FEET " + tag + " " + x.name + " lowestY=" + minY.ToString("0.0000") + " verts=" + vs.Length);
+            UnityEngine.Object.DestroyImmediate(tmpM);
+        }
+    }
+
     static void SetupOutfit(GameObject avatar)
     {
         var keep = SlugRoot[Slug];
@@ -96,6 +138,17 @@ public static class WebSpikePrepare
                     else if (t.GetComponent<Renderer>()) Debug.Log("WebSpike: OUTFIT no Toggled clip for " + t.name);
                 }
         }
+        // Heeled footwear (Santa boots) is modelled for the "High heels_ON" foot pose: the avatar's heel toggle sets that blendshape on the
+        // body, and the outfits' Blendshape Sync / Shape Changer assume it. The FX toggle clips do not carry it, so apply it here (before the NDMF bake).
+        if (Slug == "santa")
+            foreach (var smr in avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var mesh = smr.sharedMesh; if (!mesh) continue;
+                int hi = mesh.GetBlendShapeIndex("High heels_ON");
+                if (hi >= 0) { smr.SetBlendShapeWeight(hi, 100f); Debug.Log("WebSpike: OUTFIT heels ON on " + smr.name); }
+                int ho = mesh.GetBlendShapeIndex("High heels_OFF");
+                if (ho >= 0) smr.SetBlendShapeWeight(ho, 0f);
+            }
         TagAndActivate(avatar);
     }
 
@@ -152,6 +205,7 @@ public static class WebSpikePrepare
         if (Slug != null) SetupOutfit(clone); else if (AllMode) TagAndActivate(clone);
         var preTagged = new HashSet<string>(clone.GetComponentsInChildren<Renderer>(true).Where(x => x.name.Contains("|")).Select(x => x.name));
 
+        if (AllMode) DiagFeet(clone, "PRE");
         // 2. bake (NDMF / Modular Avatar)
         string bake = "none";
         try
@@ -178,6 +232,7 @@ public static class WebSpikePrepare
             foreach (var x in now.Keys) if (!preTagged.Contains(x)) Debug.Log("WebSpike: FATE new after bake: " + x);
         }
 
+        if (AllMode) DiagFeet(clone, "POST");
         if (AllMode)
         {
             // The bake leaves some alternative items inactive (Succubus Sailor_Skirt_A and tail_A), and the step below deletes inactive objects.
@@ -396,6 +451,15 @@ public static class WebSpikePrepare
 
     static string F(float v) => v.ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture);
 
+    // Several shop materials share a name ("Red_clone" x4 with different shaders): the GLB and mats json must key them uniquely.
+    static readonly Dictionary<Material, string> UniqueName = new Dictionary<Material, string>();
+    static string UName(Material m) { string n; return UniqueName.TryGetValue(m, out n) ? n : m.name; }
+    static void AssignUniqueNames(IEnumerable<Material> ms)
+    {
+        var used = new HashSet<string>();
+        foreach (var m in ms) { var n = m.name; int k = 2; while (!used.Add(n)) n = m.name + "#" + k++; UniqueName[m] = n; }
+    }
+
     static string J(string s) => "\"" + (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", " ") + "\"";
 
     static void DumpMaterials(GameObject root, List<Material> mats, Func<Texture, string> texMap, string fileName)
@@ -410,7 +474,7 @@ public static class WebSpikePrepare
             if (!firstM) sb.Append(",\n");
             firstM = false;
             var sh = m.shader;
-            sb.Append("{\"name\":" + J(m.name) + ",\"shader\":" + J(sh ? sh.name : "") + ",\"origShader\":" + J(OrigShader.ContainsKey(m) ? OrigShader[m] : (sh ? sh.name : "")) + ",\"renderQueue\":" + m.renderQueue +
+            sb.Append("{\"name\":" + J(UName(m)) + ",\"shader\":" + J(sh ? sh.name : "") + ",\"origShader\":" + J(OrigShader.ContainsKey(m) ? OrigShader[m] : (sh ? sh.name : "")) + ",\"renderQueue\":" + m.renderQueue +
                       ",\"keywords\":[" + string.Join(",", m.shaderKeywords.Select(J)) + "],\"renderers\":[" +
                       string.Join(",", (users.ContainsKey(m) ? users[m] : new List<string>()).Distinct().Select(J)) + "],\"props\":{");
             if (sh)
@@ -619,6 +683,13 @@ public static class WebSpikePrepare
         return "tex/" + name;
     }
 
+    // Footwear fixes applied in the exporter (world Y, metres).
+    // serene: platform sandals with a flat footbed at y~0.059 (sole 0.025-0.059); the flat foot's lowest vertex is at 0.019, so the whole avatar except the shoes
+    // is raised by 4 cm (the "High heels_ON" pose points the foot down through the sole, so it is not used here).
+    static float FootRaise(string name) { return Slug == "serene" && !name.Contains("Serene_Shoes") ? 0.040f : 0f; }
+    // santa: the stocking mesh has a flat foot that is wider than the heeled boot and shows through its upper; the boot covers everything below ~0.21 m.
+    static float ClipBelowY(string name) { return Slug == "santa" && name.EndsWith("|Stocking1") ? 0.21f : -1e9f; }
+
     static void ExportGlbInner()
     {
         EditorSceneManager.OpenScene(ActiveSpike, OpenSceneMode.Single);
@@ -678,11 +749,13 @@ public static class WebSpikePrepare
             }
             int vc = mesh.vertexCount; if (vc == 0) continue;
             var vs = mesh.vertices; var ns = mesh.normals; var uv = mesh.uv;
+            float raiseY = FootRaise(r.name), clipY = ClipBelowY(r.name);
             var pos = new float[vc * 3]; var nor = new float[vc * 3]; var uvs = new float[vc * 2];
             Vector3 mn = new Vector3(1e9f, 1e9f, 1e9f), mx = -mn;
             for (int i = 0; i < vc; i++)
             {
                 var w = toWorld.MultiplyPoint3x4(vs[i]); w.x = -w.x;
+                w.y += raiseY;
                 pos[i * 3] = w.x; pos[i * 3 + 1] = w.y; pos[i * 3 + 2] = w.z;
                 mn = Vector3.Min(mn, w); mx = Vector3.Max(mx, w);
                 if (ns.Length == vc) { var nw = toWorld.MultiplyVector(ns[i]).normalized; nor[i * 3] = -nw.x; nor[i * 3 + 1] = nw.y; nor[i * 3 + 2] = nw.z; }
@@ -698,6 +771,13 @@ public static class WebSpikePrepare
                 if (!mats[sm] || mesh.GetTopology(sm) != MeshTopology.Triangles) continue;
                 var idx = mesh.GetIndices(sm);
                 for (int i = 0; i + 2 < idx.Length; i += 3) { var t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
+                if (clipY > -1e8f)
+                {
+                    var keep = new List<int>();
+                    for (int i = 0; i + 2 < idx.Length; i += 3)
+                        if ((pos[idx[i] * 3 + 1] + pos[idx[i + 1] * 3 + 1] + pos[idx[i + 2] * 3 + 1]) / 3f >= clipY) { keep.Add(idx[i]); keep.Add(idx[i + 1]); keep.Add(idx[i + 2]); }
+                    idx = keep.ToArray(); if (idx.Length == 0) continue;
+                }
                 if (!matIndex.ContainsKey(mats[sm])) { matIndex[mats[sm]] = matList.Count; matList.Add(mats[sm]); }
                 int vi = Acc(View(BytesI(idx), 34963), 5125, idx.Length, "SCALAR", "");
                 prims.Add("{\"attributes\":{\"POSITION\":" + vPos + ",\"NORMAL\":" + vNor + ",\"TEXCOORD_0\":" + vUv + "},\"indices\":" + vi + ",\"material\":" + matIndex[mats[sm]] + "}");
@@ -715,9 +795,10 @@ public static class WebSpikePrepare
         }
         while (bin.Length % 4 != 0) bw.Write((byte)0);
 
+        AssignUniqueNames(matList);
         var json = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"WebSpikePrepare\"},\"scene\":0,\"scenes\":[{\"nodes\":[" +
             string.Join(",", Enumerable.Range(0, nodesJson.Count).Select(i => i.ToString()).ToArray()) + "]}],\"nodes\":[" + string.Join(",", nodesJson) +
-            "],\"meshes\":[" + string.Join(",", meshesJson) + "],\"materials\":[" + string.Join(",", matList.Select(m => "{\"name\":" + J(m.name) + "}").ToArray()) +
+            "],\"meshes\":[" + string.Join(",", meshesJson) + "],\"materials\":[" + string.Join(",", matList.Select(m => "{\"name\":" + J(UName(m)) + "}").ToArray()) +
             "],\"accessors\":[" + string.Join(",", accs) + "],\"bufferViews\":[" + string.Join(",", views) + "],\"buffers\":[{\"byteLength\":" + bin.Length + "}]}";
         var jb = Encoding.UTF8.GetBytes(json);
         int jpad = (4 - jb.Length % 4) % 4;
