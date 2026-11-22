@@ -160,6 +160,28 @@ export default function Stats() {
 
   return (
     <section id="stats" ref={root}>
+      <div className="stlist">
+        <h2 className="sh2">{STAT_TITLE}</h2>
+        {STAT_STEPS.map((st) => (
+          <div className={st.big ? 'stb big' : 'stb'} key={st.name} style={{ '--sbg': `var(${st.bg})` } as CSSProperties}>
+            <span className="stb-name">{st.name}</span>
+            {st.items.map((it) => {
+              const d = delta(it)
+              const text = it.value.toLocaleString('en-US', { minimumFractionDigits: it.decimals ?? 0, maximumFractionDigits: it.decimals ?? 0 })
+              return (
+                <div className="sv" key={it.label}>
+                  <span className="plat">{it.label}</span>
+                  {d && <span className={it.deltaPct < 0 ? 'dl down' : 'dl'}>{d}</span>}
+                  <span className="num">
+                    {text}
+                    {it.suffix && <span className="suf">{it.suffix}</span>}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        ))}
+      </div>
       <div className="pin" id="spin" ref={pin} style={{ '--sbg': `var(${STAT_STEPS[k].bg})` } as CSSProperties}>
         <div className="tilt" id="tilt" aria-hidden="true">
           {ROWS.map((row, r) => (

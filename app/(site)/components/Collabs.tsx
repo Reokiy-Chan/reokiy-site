@@ -143,6 +143,23 @@ export default function Collabs() {
 
   return (
     <section id="collabs" ref={root}>
+      <div className="clist">
+        <h2 className="sh2">collabs</h2>
+        <ul>
+          {COLLABORATORS.map((m, i) => (
+            <li key={m.handle}>
+              <i className="cl-av" style={{ backgroundImage: `url(${m.avatar})`, backgroundPosition: `${(i * 29) % 100}% ${(i * 41) % 100}%` }} />
+              <b>{m.name}</b>
+              <small>{m.kind}</small>
+              <span className="soc">
+                {m.links.map((l) => (
+                  <span key={l.label}>{l.label}</span>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
       <div className="pin" id="cpin" ref={pin}>
         <h2 className={split ? 'split in' : 'split'} ref={head} aria-label="collabs">
           {[...'collabs'].map((ch, i) => (

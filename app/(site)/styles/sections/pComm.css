@@ -21,3 +21,4 @@
 #pComm .staple.hit{animation:pComm-staple .35s cubic-bezier(.5,0,.9,.5) forwards}
 @keyframes pComm-staple{to{transform:none;opacity:1}}
 @media (max-width:600px){#pComm .two{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){#pComm .staple.hit{transform:none;opacity:1}}

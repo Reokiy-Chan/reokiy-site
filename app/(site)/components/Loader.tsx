@@ -90,7 +90,7 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
   }, [heroPanel, heroTitle])
 
   return (
-    <div id="loader" ref={root}>
+    <div id="loader" className="loader" ref={root}>
       <div className="sheetbg" ref={sheet} />
       <div className="word" id="lword" ref={word}>
         {[...'reokiy'].map((c, i) => <span key={i}>{c}</span>)}

@@ -32,3 +32,18 @@
 #collabs:is([data-theme=light] *) .thought{background:var(--milk)}
 /* no mascot below 768px: hide her and the thoughts that come out of her head */
 @media (max-width:767px){#collabs #cm,#collabs .thought{display:none}}
+/* unpinned: below 768px and for reduced motion the cloud becomes a grid of friends */
+#collabs .clist{display:none}
+@media (max-width:767px),(prefers-reduced-motion:reduce){
+#collabs{height:auto;background:var(--lilac)}
+#collabs .pin{display:none}
+#collabs .clist{display:block;max-width:900px;margin:0 auto;padding:96px 16px 56px}
+#collabs .clist .sh2{position:static;font-size:clamp(48px,15vw,110px);line-height:.8;margin-bottom:24px}
+#collabs .clist ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+#collabs .clist li{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px;border-radius:18px;background:var(--milk);color:var(--ink)}
+#collabs .cl-av{width:64px;height:64px;border-radius:50%;background-size:cover;margin-bottom:8px;box-shadow:0 0 0 3px var(--pink)}
+#collabs .clist b{font:900 18px/1.1 var(--fd);letter-spacing:-.03em}
+#collabs .clist small{font:500 12px var(--fb);opacity:.7;margin-bottom:6px}
+#collabs .clist .soc{display:flex;flex-wrap:wrap;gap:5px}
+#collabs .clist .soc span{font:600 11px var(--fb);padding:4px 9px;border-radius:999px;background:var(--ink);color:var(--milk)}
+}

@@ -41,3 +41,18 @@
 #stats:is([data-theme=light] *) .sv .gone{border-color:rgba(43,6,19,.35)}
 /* no mascot below 768px: hide her (the throw gag needs her too) */
 @media (max-width:767px){#stats #sm{display:none}}
+/* unpinned: below 768px and for reduced motion each step is a coloured block with its numbers at their final values */
+#stats .stlist{display:none}
+@media (max-width:767px),(prefers-reduced-motion:reduce){
+#stats{height:auto;background:var(--straw)}
+#stats .pin{display:none}
+#stats .stlist{display:block;padding-top:96px}
+#stats .stlist .sh2{font-size:clamp(48px,15vw,110px);padding:0 16px 24px;max-width:752px;margin:0 auto}
+#stats .stb{display:grid;gap:20px;padding:28px max(16px,calc((100% - 720px)/2)) 32px;background:var(--sbg);color:var(--ink)}
+#stats .stb-name{font:700 12px var(--fb);letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+#stats .stlist .sv{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 12px}
+#stats .stlist .sv .dl{position:static;justify-self:start}
+#stats .stlist .sv .num{grid-column:1/-1;display:flex;align-items:flex-start;font:900 clamp(56px,20vw,120px)/1 var(--fd);letter-spacing:-.07em;color:var(--ink)}
+#stats .stb.big .num{font-size:clamp(72px,29vw,200px)}
+#stats .stlist .num .suf{font-size:.42em;letter-spacing:-.03em;align-self:flex-end;margin:0 0 .22em .06em}
+}

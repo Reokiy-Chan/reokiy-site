@@ -7,3 +7,11 @@
 #nav .themebtn{border:0;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;cursor:pointer;background:transparent;color:var(--ink);margin-left:4px;transition:transform .5s var(--back)}
 #nav .themebtn:hover{transform:rotate(-25deg) scale(1.1)}
 #nav .themebtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+/* mobile: the pill scrolls sideways instead of overflowing the screen */
+@media (max-width:767px){
+#nav{top:10px;max-width:calc(100vw - 20px);overflow-x:auto;scrollbar-width:none}
+#nav::-webkit-scrollbar{display:none}
+#nav .logo,#nav a,#nav .themebtn{flex:0 0 auto}
+#nav .logo{padding:0 8px 0 8px;font-size:16px}
+#nav a{padding:8px 11px}
+}

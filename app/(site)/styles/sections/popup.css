@@ -17,6 +17,10 @@
 @media (max-width:600px){#pRaffle,#pRedeem,#pComm{padding:30px 20px 22px}
 #pRaffle .pin3,#pRedeem .pin3,#pComm .pin3{display:none}
 }
+@media (max-width:767px){#pRaffle,#pRedeem,#pComm{width:calc(100vw - 32px);max-width:none;max-height:calc(100dvh - 32px);overflow-y:auto}
+#pRaffle h3,#pRedeem h3,#pComm h3{padding-right:36px}
+#pRaffle .pin3,#pRedeem .pin3,#pComm .pin3{display:none}
+}
 @media (prefers-reduced-motion:reduce){#pRaffle .pm,#pRedeem .pm,#pComm .pm{animation:none}
 #pRaffle .pst.on,#pRedeem .pst.on,#pComm .pst.on{animation:none}
 }

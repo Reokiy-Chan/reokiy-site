@@ -68,7 +68,7 @@ export function glideTo(target: HTMLElement): void {
     scrollTo(0, y0 + d * eio(k))
     if (k < 1) requestAnimationFrame(f)
     else {
-      const h = target.querySelector('h2,h1')
+      const h = [...target.querySelectorAll<HTMLElement>('h2,h1')].find((x) => x.offsetParent)
       h?.animate(
         [{ transform: 'none' }, { transform: 'scale(1.06,.9) translateY(6px)' }, { transform: 'scale(.97,1.05)' }, { transform: 'none' }],
         { duration: 700, easing: 'cubic-bezier(.34,1.56,.64,1)' },

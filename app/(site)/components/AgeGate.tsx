@@ -64,7 +64,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
 
   if (gone) return null
   return (
-    <div id="gate" className={out ? 'out' : undefined}>
+    <div id="gate" className={out ? 'gate out' : 'gate'}>
       <span className="g18">18+</span>
       <div className="gwrap">
         <div className="m gm" id="gm" style={{ '--w': '120px', '--h': '230px', position: 'relative' } as CSSProperties}>

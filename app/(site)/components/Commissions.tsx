@@ -72,9 +72,11 @@ export default function Commissions() {
 
   // The receipt prints itself when the shop comes into view.
   useEffect(() => {
-    const el = root.current
+    // desktop: the section is one screen tall; on small screens it is taller than the viewport, so watch the register instead
+    const small = matchMedia('(max-width:767px)').matches
+    const el = small ? rcpt.current?.parentElement : root.current
     if (!el) return
-    const io = new IntersectionObserver((es) => es[0].isIntersecting && rcpt.current?.classList.add('on'), { threshold: 0.45 })
+    const io = new IntersectionObserver((es) => es[0].isIntersecting && rcpt.current?.classList.add('on'), { threshold: small ? 0.3 : 0.45 })
     io.observe(el)
     return () => io.disconnect()
   }, [])

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { CORRUPT_CAPTIONS, CORRUPT_ERROR, SAVES, TIPS } from '../content/journey'
 import { anim, reducedMotion, wait } from '../lib/motion'
 import { useScrollProgress } from '../lib/useScrollProgress'
+import { useUnpinned } from '../lib/useUnpinned'
 import MascotSlot from './MascotSlot'
 import '../styles/sections/journey.css'
 
@@ -20,6 +21,7 @@ export default function Journey() {
   const tok = useRef(0)
   const glide = useRef(0)
   const p = useScrollProgress(root)
+  const unpinned = useUnpinned()
   const idx = Math.min(N - 1, Math.floor(p * N))
 
   const [loading, setLoading] = useState(false)
@@ -37,6 +39,7 @@ export default function Journey() {
   useEffect(() => {
     const t = ++tok.current
     const live = () => t === tok.current
+    if (unpinned) return // the list shows every save; nothing loads
     const s = SAVES[idx]
     setTip(idx % TIPS.length)
     setGlitch(false)
@@ -97,7 +100,7 @@ export default function Journey() {
       setErr(false)
       setCap(CORRUPT_CAPTIONS.fixed)
     })()
-  }, [idx])
+  }, [idx, unpinned])
 
   useEffect(() => () => void tok.current++, [])
 
@@ -140,6 +143,37 @@ export default function Journey() {
 
   return (
     <section id="journey" ref={root}>
+      <div className="jlist">
+        <span className="kick">how she got here</span>
+        <h2 className="sh2">journey</h2>
+        <ol>
+          {SAVES.map((s, i) => (
+            <li key={s.title} className={s.corrupted ? 'jc bad' : 'jc'}>
+              <div className="jc-img" style={{ backgroundImage: `url(${s.image})` }} role="img" aria-label={s.title} />
+              <div className="jc-top">
+                <b>
+                  {label(i)} · {s.title}
+                </b>
+                <span className="lv">Lv {s.level}</span>
+              </div>
+              <small>{s.date}</small>
+              <div className="jc-st">
+                {s.stats.map(([v, l]) => (
+                  <span key={l}>
+                    <b>{v}</b>
+                    <small>{l}</small>
+                  </span>
+                ))}
+              </div>
+              <div className="jc-ach">
+                {s.achievements.map((a) => (
+                  <span key={a}>{a}</span>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
       <div className="pin" id="jpin">
         <div className="scan" />
         <div className="jtop">

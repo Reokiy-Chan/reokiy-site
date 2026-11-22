@@ -50,8 +50,8 @@
 #home #htitle .jl{position:relative;z-index:1}
 /* The mockup sets left in px from the "o" offset measured at script time (before the web font swaps in), which works out to .857em of the title size at every viewport; kept as a constant so the pfp lands exactly where the approved mockup puts it. */
 #home #htitle .pfbig{position:absolute;left:.857em;bottom:.38em;width:.95em;height:.95em;border-radius:50%;z-index:0;background:var(--pfp) center/cover,var(--rose);box-shadow:0 0 0 .04em var(--milk),0 0 0 .075em var(--pst,#3ba55d),0 .1em .3em rgba(0,0,0,.35);transition:transform .7s var(--back);cursor:pointer}
-#home #htitle .pfbig b{position:absolute;right:.02em;bottom:.02em;width:.22em;height:.22em;border-radius:50%;background:url(/images/logo.png) center 55%/120%,var(--night);box-shadow:0 0 0 .03em var(--milk)}
+#home #htitle .pfbig b{position:absolute;right:.02em;bottom:.02em;width:.22em;height:.22em;border-radius:50%;background:url(/images/logo-512.png) center 55%/120%,var(--night);box-shadow:0 0 0 .03em var(--milk)}
 #home #htitle .pfbig:hover{transform:translateY(-34%) scale(1.12) rotate(-6deg)}
 
 /* Below 768px: no mascot (spec), so no story bar either */
-@media (max-width:767px){#home #hm,#home .story{display:none}}
+@media (max-width:767px){#home #hm,#home .story,#home .hint2{display:none}}

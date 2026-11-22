@@ -13,7 +13,7 @@ export interface FamilyMember {
   habit: string
 }
 
-const PHOTOS = ['/images/bg/bg5.png', '/images/bg/bg6.png', '/images/bg/bg3.png', '/images/bg/bg4.png']
+const PHOTOS = ['/images/journey/bg5.jpg', '/images/journey/bg6.jpg', '/images/journey/bg3.jpg', '/images/journey/bg4.jpg']
 const STORY = 'Her story goes here. A few lines of lore, who she is and how she joined the family.'
 const base = { height: '158 cm', age: '??', likes: 'night walks', story: STORY, photos: PHOTOS }
 

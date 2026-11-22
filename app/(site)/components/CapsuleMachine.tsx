@@ -291,7 +291,8 @@ export default function CapsuleMachine({ host, entries, onEntries, onCaption, re
       const sm = document.createElement('small')
       sm.textContent = `entry #${n} · good luck`
       tk.append("You're in! ♡", sm)
-      tk.style.left = x0 - 300 + 'px'
+      // desktop: the ticket pops out to the left of the chute; small screens centre it on the machine
+      tk.style.left = small() ? Math.max(8, (sr.width - 260) / 2) + 'px' : x0 - 300 + 'px'
       tk.style.top = y0 - 90 + 'px'
       if (given == null) cb.current.onEntries(n)
       if (!calm) {

@@ -54,7 +54,7 @@ export default function Hero({ images, live, revealed, titleRef, panelRef, ref }
   // Discord avatar + status ring colour, same custom properties the mockup sets on :root
   useEffect(() => {
     const set = (u: string) => document.documentElement.style.setProperty('--pfp', `url(${u})`)
-    set('/images/logo.png')
+    set('/images/logo-512.png')
     if (!avatarUrl) return
     // only swap in the Discord avatar once it actually loads (CDN blocked/offline keeps the logo)
     const img = new Image()
@@ -89,7 +89,7 @@ export default function Hero({ images, live, revealed, titleRef, panelRef, ref }
       const r = P.getBoundingClientRect()
       P.style.setProperty('--mx', e.clientX - r.left + 'px')
       P.style.setProperty('--my', e.clientY - r.top + 'px')
-      K.style.transform = `translate(${(e.clientX / innerWidth - 0.5) * -30}px,${(e.clientY / innerHeight - 0.5) * -20}px)`
+      if (!reducedMotion()) K.style.transform = `translate(${(e.clientX / innerWidth - 0.5) * -30}px,${(e.clientY / innerHeight - 0.5) * -20}px)`
     }
     H.addEventListener('pointermove', move)
     return () => H.removeEventListener('pointermove', move)
@@ -219,6 +219,7 @@ export default function Hero({ images, live, revealed, titleRef, panelRef, ref }
       hd.classList.add('pat')
       setTimeout(() => hd.classList.remove('pat'), 120)
       pb.classList.remove('squish'); void pb.offsetWidth; pb.classList.add('squish')
+      if (reducedMotion()) return // no floating hearts
       const h = document.createElement('span')
       h.className = 'heart'; h.textContent = '♥'; h.style.left = x + 'px'; h.style.top = y - 30 + 'px'
       H.appendChild(h)

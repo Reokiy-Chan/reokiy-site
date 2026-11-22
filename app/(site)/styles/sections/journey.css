@@ -52,3 +52,27 @@
 @media (max-width:767px){#journey #jm,#journey .beam{display:none}}
 /* reduced motion: the global rule kills animations, so achievements must not wait on one */
 @media (prefers-reduced-motion:reduce){#journey .ach span{opacity:1;transform:none}}
+/* unpinned: below 768px and for reduced motion every save is a card in a vertical list (spec 10.3, 10.4) */
+#journey .jlist{display:none}
+@media (max-width:767px),(prefers-reduced-motion:reduce){
+#journey{height:auto;background:var(--night)}
+#journey .pin{display:none}
+#journey .jlist{display:block;max-width:720px;margin:0 auto;padding:96px 16px 56px}
+#journey .jlist .sh2{font-size:clamp(48px,15vw,110px);margin:4px 0 24px}
+#journey .jlist ol{list-style:none;display:grid;gap:14px}
+#journey .jc{display:grid;gap:8px;padding:8px 8px 14px;border-radius:18px;border:1.5px solid rgba(240,160,184,.18)}
+#journey .jc>*:not(.jc-img){margin:0 6px}
+#journey .jc-img{aspect-ratio:16/9;border-radius:12px;background-size:cover;background-position:center}
+#journey .jc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-top:4px}
+#journey .jc-top b{font:900 20px/1.05 var(--fd);letter-spacing:-.02em}
+#journey .jc.bad .jc-top b{color:var(--cherry)}
+#journey .jc .lv{flex:0 0 auto;font:900 13px var(--fd);padding:5px 9px;border-radius:8px;background:rgba(240,160,184,.14);color:var(--pink)}
+#journey .jc>small{font:500 12px var(--fb);opacity:.6}
+#journey .jc-st{display:flex;gap:20px;margin-top:4px}
+#journey .jc-st span{display:grid}
+#journey .jc-st b{font:900 24px/1 var(--fd);font-variant-numeric:tabular-nums}
+#journey .jc-st small{font:600 11px var(--fb);letter-spacing:.12em;text-transform:uppercase;opacity:.55}
+#journey .jc-ach{display:flex;flex-wrap:wrap;gap:8px}
+#journey .jc-ach span{font:600 12px var(--fb);padding:7px 11px;border-radius:10px;background:rgba(240,160,184,.12);border:1px solid rgba(240,160,184,.25)}
+#journey .jc-ach span:before{content:'🏆 '}
+}

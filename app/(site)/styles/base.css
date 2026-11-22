@@ -16,7 +16,7 @@
   --ink:#fde8ef;             /* text: burgundy pushed toward black */
   --glass:rgba(24,4,16,.45);--glass-line:rgba(240,160,184,.2);
   --fd:var(--font-gabarito),'Gabarito',sans-serif;--fb:var(--font-onest),'Onest',sans-serif;
-  --pfp:url(/images/logo.png);  /* Discord avatar; Hero overrides it once Lanyard answers */
+  --pfp:url(/images/logo-512.png);  /* Discord avatar; Hero overrides it once Lanyard answers */
   --expo:cubic-bezier(.16,1,.3,1);--back:cubic-bezier(.34,1.56,.64,1);--inout:cubic-bezier(.76,0,.24,1);
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -56,6 +56,7 @@ section{position:relative;min-height:100vh}
 .wcap:before{content:'';position:absolute;inset:0;border-radius:50%;background:linear-gradient(var(--cc) 0 50%,var(--ink) 50%);box-shadow:inset 0 -6px 0 rgba(0,0,0,.12)}
 .wcap span{position:absolute;left:50%;bottom:100%;translate:-50% -4px;white-space:nowrap;font:600 12px var(--fb);padding:6px 10px;border-radius:10px;background:var(--night);color:var(--ink);opacity:0;transition:.3s}
 .wcap:hover span{opacity:1}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.split .ch i{transform:none}}
+/* reduced motion: no keyframes, and transitions shrink to short fades (spec 10.4) */
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-property:opacity,background-color,color,border-color,visibility!important;transition-duration:.15s!important;transition-delay:0s!important}.split .ch i{transform:none}}
 body.locked #nav{transform:translateY(-140%);opacity:0}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}

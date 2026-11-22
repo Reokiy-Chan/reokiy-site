@@ -17,6 +17,10 @@ export default function Nav() {
       raf = 0
       const c = scrollY + innerHeight / 2
       secs.forEach(([a, s]) => s && a.classList.toggle('on', c >= s.offsetTop && c < s.offsetTop + s.offsetHeight))
+      // narrow screens: the pill scrolls sideways, keep the current link in view
+      const nav = ref.current!
+      const cur = links.find((a) => a.classList.contains('on'))
+      if (cur && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2 })
     }
     const req = () => { if (!raf) raf = requestAnimationFrame(upd) }
     upd()

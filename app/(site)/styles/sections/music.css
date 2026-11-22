@@ -68,3 +68,23 @@
 #music:where([data-theme=light] *) .prog i{background:rgba(43,6,19,.12)}
 /* no mascot or climb gag on small screens */
 @media (max-width:767px){#music .m,#music #climb{display:none}}
+/* mobile: the turntable, its panel and the crate in one column */
+@media (max-width:767px){
+#music{height:auto;min-height:0;padding:96px 16px 40px;display:flex;flex-direction:column}
+#music .floor{display:none}
+#music .mu-head{position:static;text-align:left;margin-bottom:24px}
+#music .mu-head h2{font-size:18vw}
+#music .tt{position:relative;left:auto;top:auto;translate:none;width:100%;height:auto;display:flex;flex-direction:column;align-items:center;gap:22px;padding:28px 20px 30px}
+#music .platter{position:relative;left:auto;top:auto;translate:none;width:min(260px,70vw);margin-right:8%}
+#music .tarm{left:100%}
+#music .info{position:relative;right:auto;top:auto;bottom:auto;width:100%;align-self:stretch}
+#music .info h3{font-size:32px}
+#music #viz{flex:none;height:96px}
+#music .crate{position:static;width:auto;height:auto;display:flex;gap:16px;overflow-x:auto;margin:36px -16px 0;padding:6px 16px 14px;pointer-events:auto}
+#music .sleeve{position:relative;left:auto;bottom:auto!important;flex:0 0 132px;width:132px;height:132px;transform:none!important}
+#music .sleeve:hover{transform:none!important}
+#music .sleeve:hover .disc{transform:none}
+#music .sleeve .tag{display:none}
+}
+/* reduced motion: sleeves do not slide out on hover */
+@media (prefers-reduced-motion:reduce){#music .sleeve:hover{transform:none!important}#music .sleeve:hover .disc{transform:none}}
