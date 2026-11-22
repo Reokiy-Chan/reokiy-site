@@ -14,8 +14,15 @@ export default function Visualizer({ an }: { an: RefObject<AnalyserNode | null> 
     let buf: Uint8Array<ArrayBuffer> | null = null
     let wbuf: Uint8Array<ArrayBuffer> | null = null
     let raf = 0
+    let seen = true
+    let lastDraw = 0
     const draw = (now: number) => {
+      raf = 0
+      if (!seen) return
       raf = requestAnimationFrame(draw)
+      // no analyser yet (nothing has played): the idle ripple is ~2px, so 20 fps looks identical
+      if (!an.current && now - lastDraw < 50) return
+      lastDraw = now
       const W = c.width
       const Hh = c.height
       const a = an.current
@@ -49,8 +56,13 @@ export default function Visualizer({ an }: { an: RefObject<AnalyserNode | null> 
       }
       cx.stroke()
     }
+    const io = new IntersectionObserver((es) => {
+      seen = es[0].isIntersecting
+      if (seen && !raf) raf = requestAnimationFrame(draw)
+    })
+    io.observe(c)
     raf = requestAnimationFrame(draw)
-    return () => cancelAnimationFrame(raf)
+    return () => { io.disconnect(); cancelAnimationFrame(raf) }
   }, [an])
 
   return <canvas id="viz" width={640} height={260} ref={cv} />

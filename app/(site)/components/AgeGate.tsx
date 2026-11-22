@@ -19,9 +19,13 @@ export function ageRemembered(): boolean {
   }
 }
 
+export function setAgeCookie() {
+  try { document.cookie = 'rk_age=1; max-age=' + 30 * 86400 + '; path=/; SameSite=Lax' } catch {}
+}
+
 function remember() {
   try { localStorage.setItem('rk-age', String(Date.now())) } catch {}
-  try { document.cookie = 'rk_age=1; max-age=' + 30 * 86400 + '; path=/; SameSite=Lax' } catch {}
+  setAgeCookie()
 }
 
 export default function AgeGate({ onPass }: { onPass: () => void }) {
@@ -31,10 +35,13 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
   const [denied, setDenied] = useState(false)
   const [gone, setGone] = useState(false)
   const alive = useRef(true)
+  const used = useRef(false)
+  const yesBtn = useRef<HTMLButtonElement>(null)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
 
   useEffect(() => {
     alive.current = true
+    yesBtn.current?.focus({ preventScroll: true })
     return () => {
       alive.current = false
       timers.current.forEach(clearTimeout)
@@ -42,6 +49,8 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
   }, [])
 
   const yes = async () => {
+    if (used.current) return
+    used.current = true
     remember()
     if (!reducedMotion()) {
       await anim(sign.current!, [{ transform: 'none' }, { transform: 'translate(60vw,-60vh) rotate(160deg)' }], { duration: 700, easing: 'cubic-bezier(.5,-0.4,.7,.6)' })
@@ -64,7 +73,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
 
   if (gone) return null
   return (
-    <div id="gate" className={out ? 'gate out' : 'gate'}>
+    <div id="gate" className={out ? 'gate out' : 'gate'} role="dialog" aria-modal="true" aria-label="Age check">
       <span className="g18">18+</span>
       <div className="gwrap">
         <div className="m gm" id="gm" style={{ '--w': '120px', '--h': '230px', position: 'relative' } as CSSProperties}>
@@ -82,7 +91,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
               <h3>This place is<br />18+ only.</h3>
               <p>Lewd elf content ahead. Are you old enough to come in?</p>
               <div className="gbtns">
-                <button className="btnp" id="gyes" onClick={yes}>yes, I’m 18+ ♡</button>
+                <button className="btnp" id="gyes" ref={yesBtn} onClick={yes}>yes, I’m 18+ ♡</button>
                 <button className="gno" id="gno" onClick={no}>no, get me out</button>
               </div>
               <small>We’ll remember your answer on this device for 30 days.</small>

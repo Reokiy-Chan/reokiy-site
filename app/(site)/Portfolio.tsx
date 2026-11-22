@@ -1,6 +1,6 @@
 'use client'
 import { useLayoutEffect, useRef, useState } from 'react'
-import AgeGate, { ageRemembered } from './components/AgeGate'
+import AgeGate, { ageRemembered, setAgeCookie } from './components/AgeGate'
 import Collabs from './components/Collabs'
 import Commissions from './components/Commissions'
 import Family from './components/Family'
@@ -13,6 +13,8 @@ import Loader from './components/Loader'
 import Nav from './components/Nav'
 import Raffles from './components/Raffles'
 import RhythmBreakers from './components/RhythmBreakers'
+import TrackingBeacon from '../components/TrackingBeacon'
+import { useDiscord } from '../hooks/useDiscord'
 import { RedeemProvider } from './components/RedeemPopup'
 import './styles/base.css'
 
@@ -23,6 +25,7 @@ export default function Portfolio({ gated, images, live }: { gated: boolean; ima
   const [gateOpen, setGateOpen] = useState(gated)
   const heroTitle = useRef<HTMLHeadingElement>(null)
   const heroPanel = useRef<HTMLDivElement>(null)
+  const discord = useDiscord() // one Lanyard socket for Hero and Links
 
   // The page starts locked (loader state). The client also honours a remembered age and ?gate.
   useLayoutEffect(() => {
@@ -33,6 +36,7 @@ export default function Portfolio({ gated, images, live }: { gated: boolean; ima
     } else if (gated && ageRemembered()) {
       setPhase('loader')
       setGateOpen(false)
+      setAgeCookie() // localStorage said yes but the cookie is gone: restore it so the server skips the gate next time
     }
     return () => document.body.classList.remove('locked')
   }, [gated])
@@ -44,16 +48,21 @@ export default function Portfolio({ gated, images, live }: { gated: boolean; ima
 
   return (
     <RedeemProvider>
-      <Nav />
-      <Hero images={images} live={live} revealed={phase === 'done'} titleRef={heroTitle} panelRef={heroPanel} />
-      <Family />
-      <Journey />
-      <Collabs />
-      <Stats />
-      <Commissions />
-      <Raffles />
-      <Music />
-      <Links live={live} />
+      <TrackingBeacon />
+      <div inert={phase === 'gate'}>
+        <Nav />
+        <main>
+          <Hero images={images} live={live} discord={discord} revealed={phase === 'done'} titleRef={heroTitle} panelRef={heroPanel} />
+          <Family />
+          <Journey />
+          <Collabs />
+          <Stats />
+          <Commissions />
+          <Raffles />
+          <Music />
+          <Links live={live} discord={discord} />
+        </main>
+      </div>
       <RhythmBreakers />
       {phase === 'loader' && <Loader onDone={unlock} heroTitle={heroTitle} heroPanel={heroPanel} />}
       {gateOpen && <AgeGate onPass={() => setPhase('loader')} />}

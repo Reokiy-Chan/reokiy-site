@@ -11,5 +11,5 @@ export default async function Page() {
     const s = await readLive()
     live = { isLive: !!s.isLive, title: s.title, url: s.url }
   } catch {}
-  return <Portfolio gated={gated} images={getBackgroundImages()} live={live} />
+  return <Portfolio gated={gated} images={getBackgroundImages().filter((s) => !/\.png$/i.test(s))} live={live} />
 }

@@ -1,7 +1,8 @@
 'use client'
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { FALLBACK_ACTIVITIES, FANSLY_LIVE_URL, ICONS, LINKS, MASCOT_IDLE, MASCOT_LEAVE, MASCOT_LIVE, MASCOT_SIT, MASCOT_THANKS, SOCIALS } from '../content/links'
-import { useDiscord } from '../../hooks/useDiscord'
+import { trackLiveClick } from '../../components/FanslyLiveBanner'
+import type { useDiscord } from '../../hooks/useDiscord'
 import { anim, reducedMotion } from '../lib/motion'
 import { useMockupMode } from '../lib/useMockupMode'
 import type { HeroLive } from './Hero'
@@ -33,12 +34,12 @@ function lines(acts: { name: string; type: number; details?: string; state?: str
   return out
 }
 
-export default function Links({ live }: { live: HeroLive & { url?: string } }) {
+export default function Links({ live, discord }: { live: HeroLive & { url?: string }; discord: ReturnType<typeof useDiscord> }) {
   const root = useRef<HTMLElement>(null)
   const head = useRef<HTMLHeadingElement>(null)
   const redeem = useRedeem()
   const mockup = useMockupMode()
-  const { data, error, avatarUrl } = useDiscord()
+  const { data, error, avatarUrl } = discord
 
   const [split, setSplit] = useState(false)
   const [demoLive, setDemoLive] = useState<boolean | null>(null)
@@ -95,6 +96,9 @@ export default function Links({ live }: { live: HeroLive & { url?: string } }) {
     setCap(say)
   }
 
+  // Counts clicks that actually lead to the live stream (the real stream state, not the mockup demo toggle).
+  const countLive = (key: string) => { if (key === 'Fansly' && live.isLive) trackLiveClick(null) }
+
   const click = (e: MouseEvent<HTMLAnchorElement>, confirm?: string) => {
     if (confirm) {
       e.preventDefault()
@@ -132,7 +136,7 @@ export default function Links({ live }: { live: HeroLive & { url?: string } }) {
           </div>
         </div>
         <p className="bio">hey i&apos;m reokiy, your lewd dumb elf ♡<br />check out my links :3</p>
-        <a className="live" href={liveUrl} {...EXT}><span className="dot" />LIVE on Fansly right now · watch →</a>
+        <a className="live" href={liveUrl} onClick={() => { if (live.isLive) trackLiveClick(null) }} {...EXT}><span className="dot" />LIVE on Fansly right now · watch →</a>
         {showPresence && (
           <div className="presence">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.Discord} /></svg>
@@ -148,7 +152,7 @@ export default function Links({ live }: { live: HeroLive & { url?: string } }) {
         )}
         <div className="socials" id="socials">
           {SOCIALS.map((s) => (
-            <a key={s.key} className="glass" href={hrefOf(s.key, s.href)} title={s.label} aria-label={s.label} style={{ '--ac': s.color } as CSSProperties} {...EXT}>
+            <a key={s.key} className="glass" href={hrefOf(s.key, s.href)} title={s.label} aria-label={s.label} style={{ '--ac': s.color } as CSSProperties} onClick={() => countLive(s.key)} {...EXT}>
               <Icon k={s.key} />
             </a>
           ))}
@@ -169,7 +173,7 @@ export default function Links({ live }: { live: HeroLive & { url?: string } }) {
               aria-expanded={l.confirm ? confirmOpen : undefined}
               onMouseEnter={(e) => hover(e, l.mascot)}
               onFocus={(e) => hover(e, l.mascot)}
-              onClick={(e) => click(e, l.confirm)}
+              onClick={(e) => { countLive(l.key); click(e, l.confirm) }}
               {...EXT}
             >
               <span className="ic"><Icon k={l.key} /></span>
@@ -206,10 +210,10 @@ export default function Links({ live }: { live: HeroLive & { url?: string } }) {
         ))}
       </div>
       <div className="tickets">
-        <a className="tk red" href="#" role="button" onClick={(e) => { e.preventDefault(); redeem.open(e.currentTarget) }}>
+        <button className="tk red" type="button" onClick={(e) => redeem.open(e.currentTarget)}>
           <span>redeem<small>got a code?</small></span>
           <span className="n">✦</span>
-        </a>
+        </button>
       </div>
       <MascotSlot id="lm" w={80} h={150} label="mascot" caption={cap} style={{ left: 'calc(36vw - 40px)', top: mTop }} />
     </section>

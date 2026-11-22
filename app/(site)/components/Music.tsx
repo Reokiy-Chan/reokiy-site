@@ -356,7 +356,10 @@ export default function Music() {
     a.addEventListener('ended', onEnd)
     let last = performance.now()
     let raf = 0
+    let seen = true
     const rot = (now: number) => {
+      raf = 0
+      if (!seen) return
       raf = requestAnimationFrame(rot)
       const dt = Math.min(50, now - last)
       last = now
@@ -370,11 +373,18 @@ export default function Music() {
       if (tdur.current) tdur.current.textContent = fmt(a.duration)
       if (tbar.current) tbar.current.style.width = (a.duration ? (a.currentTime / a.duration) * 100 : 0) + '%'
     }
-    raf = requestAnimationFrame(rot)
     const el = root.current
+    // the loop only runs while the section is on screen; everything it draws is recomputed from the audio element
+    const io = new IntersectionObserver((es) => {
+      seen = es[0].isIntersecting
+      if (seen && !raf) { last = performance.now(); raf = requestAnimationFrame(rot) }
+    })
+    if (el) io.observe(el)
+    raf = requestAnimationFrame(rot)
     return () => {
       k.alive = false
       k.run++
+      io.disconnect()
       cancelAnimationFrame(raf)
       clearTimeout(k.timer)
       a.removeEventListener('ended', onEnd)

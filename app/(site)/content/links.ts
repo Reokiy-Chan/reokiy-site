@@ -1,4 +1,4 @@
-/** Links section data. Real URLs come from app/HomeClient.tsx. */
+/** Links section data. Real URLs carried over from the legacy home page. */
 export interface LinkItem {
   key: string
   label: string

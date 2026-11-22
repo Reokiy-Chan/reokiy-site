@@ -1,6 +1,6 @@
 'use client'
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObject } from 'react'
-import { useDiscord } from '../../hooks/useDiscord'
+import type { useDiscord } from '../../hooks/useDiscord'
 import { anim, dust, reducedMotion, wait } from '../lib/motion'
 import MascotSlot from './MascotSlot'
 import '../styles/sections/home.css'
@@ -11,6 +11,7 @@ export type HeroLive = { isLive: boolean; title: string; url?: string }
 type Props = {
   images: string[]
   live: HeroLive
+  discord: ReturnType<typeof useDiscord>
   /** Flips true when the loader hands over: title and meta fade in and the mascot story starts. */
   revealed: boolean
   titleRef: RefObject<HTMLHeadingElement | null>
@@ -35,7 +36,7 @@ const jelly = (s: Element) => {
   s.classList.add('wob')
 }
 
-export default function Hero({ images, live, revealed, titleRef, panelRef, ref }: Props) {
+export default function Hero({ images, live, discord, revealed, titleRef, panelRef, ref }: Props) {
   const home = useRef<HTMLElement>(null)
   const kb = useRef<HTMLDivElement>(null)
   const hmBody = useRef<HTMLDivElement>(null)
@@ -48,7 +49,7 @@ export default function Hero({ images, live, revealed, titleRef, panelRef, ref }
   const heroRun = useRef(0)
   const [ki, setKi] = useState(0)
   const [seen, setSeen] = useState<Set<number>>(() => new Set([0, 1]))
-  const { data, avatarUrl } = useDiscord()
+  const { data, avatarUrl } = discord
   const status = data?.discord_status
 
   // Discord avatar + status ring colour, same custom properties the mockup sets on :root

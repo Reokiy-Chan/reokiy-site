@@ -40,7 +40,7 @@ export default function Family() {
             style={{ '--c': `var(--${m.color})` } as CSSProperties}
             onClick={() => pick(i)}
             onKeyDown={(e) => key(e, i)}
-            role="button"
+            role={open ? undefined : 'button'}
             tabIndex={open ? -1 : 0}
           >
             <span className="big">0{n}</span>
