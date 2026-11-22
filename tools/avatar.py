@@ -237,12 +237,17 @@ def publish(args):
     for f in ("airi.glb", "mats.json"):
         if not (src / f).is_file():
             sys.exit(f"missing {src / f} (run the WebSpikePrepare.ExportSkinned batchmode export first)")
+    # build in a sibling temp dir; the committed folder is only replaced once everything (incl. the budget check) succeeded
+    final = dst
+    dst = final.parent / f".{args.outfit}.build"
     if dst.exists():
         shutil.rmtree(dst)
     (dst / "tex").mkdir(parents=True)
+    import atexit
+    atexit.register(shutil.rmtree, dst, True)
 
     npx = shutil.which("npx.cmd") or shutil.which("npx") or "npx"
-    cmd = [npx, "--yes", "@gltf-transform/cli", "optimize", str(src / "airi.glb"), str(dst / "airi.glb"),
+    cmd = [npx, "--yes", "@gltf-transform/cli@4.3.0", "optimize", str(src / "airi.glb"), str(dst / "airi.glb"),
            "--compress", "meshopt", "--texture-compress", "webp", "--texture-size", "1024",
            "--prune-attributes", "false", "--simplify", "false", "--join", "false", "--flatten", "false", "--palette", "false", "--instance", "false"]
     print(" ".join(cmd))
@@ -276,9 +281,12 @@ def publish(args):
     total = sum(p.stat().st_size for p in files)
     for p in files:
         print(f"  {p.stat().st_size / 2**20:8.3f} MB  {p.relative_to(dst).as_posix()}")
-    print(f"total {total / 2**20:.2f} MB in {len(files)} files ({n} textures) -> {dst}  (budget {MASCOT_BUDGET / 2**20:.0f} MB)")
+    print(f"total {total / 2**20:.2f} MB in {len(files)} files ({n} textures) -> {final}  (budget {MASCOT_BUDGET / 2**20:.0f} MB)")
     if total > MASCOT_BUDGET:
         sys.exit(1)
+    if final.exists():
+        shutil.rmtree(final)
+    dst.replace(final)
 
 
 def main():
