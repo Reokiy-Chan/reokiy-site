@@ -26,3 +26,6 @@ docs/mockups/*
 !docs/mockups/hero-b.jpg
 !docs/mockups/logo.png
 !docs/mockups/audio/
+
+docs/avatar-spike/*
+!docs/avatar-spike/report.md
