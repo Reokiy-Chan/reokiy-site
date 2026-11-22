@@ -1,0 +1,14 @@
+[
+  { "checkpoint": "home@end-of-story", "pattern": "OVER \"y\" x \"3D mascot\"" },
+  { "checkpoint": "avatars@sheet1", "pattern": "OVER \"Mira\" x \"z\"" },
+  { "checkpoint": "avatars@sheet2", "pattern": "OVER \"Noa\" x \"✦ ✧ ✦\"" },
+  { "checkpoint": "avatars@sheet2", "pattern": "OVER \"✦ ✧ ✦\" x \"mini Noa\"" },
+  { "checkpoint": "collabs@0.95", "pattern": "OVER \"3D mascot\" x \"✦\"" },
+  { "checkpoint": "stats@0.1", "pattern": "x \"3D mascot\"" },
+  { "checkpoint": "stats@0.35", "pattern": "x \"3D mascot\"" },
+  { "checkpoint": "stats@0.85", "pattern": "x \"3D mascot\"" },
+  { "checkpoint": "stats@navjump", "pattern": "x \"3D mascot\"" },
+  { "checkpoint": "raffles@popup-confirm", "pattern": "OVER \"✕\" x \"enter the raffle\"" },
+  { "checkpoint": "popup-redeem@gift", "pattern": "OVER \"✕\" x \"got a code?\"" },
+  { "checkpoint": "popup-comm@form", "pattern": "OVER \"✕\" x \"request a slot · 2 of 5 left\"" }
+]
