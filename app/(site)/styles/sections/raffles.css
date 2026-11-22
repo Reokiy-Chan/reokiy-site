@@ -36,3 +36,5 @@
 #raffles .spill{position:absolute;z-index:9;width:54px;height:54px;border-radius:50%;background:linear-gradient(var(--cc) 0 50%,var(--ink) 50%);pointer-events:none}
 #raffles #rm{right:calc(12vw + min(380px,30vw) - 40px);bottom:0;z-index:5}
 @media (max-width:767px){#raffles #rm{display:none}}
+#raffles .confetti{position:absolute;z-index:20;width:8px;height:12px;border-radius:2px;pointer-events:none}
+@media (prefers-reduced-motion:reduce){#raffles .confetti{display:none}}

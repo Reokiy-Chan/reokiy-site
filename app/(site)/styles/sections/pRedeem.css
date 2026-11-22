@@ -14,3 +14,5 @@
 #pRedeem .gift.open .rib{opacity:0}
 #pRedeem .rimg{height:200px;border-radius:16px;background:center/cover}
 #pRedeem .rtxt{padding:14px 16px;border-radius:14px;background:rgba(127,127,127,.1);border:2px dashed var(--pink);font:600 15px/1.5 'Courier New',monospace;white-space:pre-wrap;word-break:break-word}
+#pRedeem .confetti{position:absolute;z-index:20;width:8px;height:12px;border-radius:2px;pointer-events:none}
+@media (prefers-reduced-motion:reduce){#pRedeem .confetti{display:none}}

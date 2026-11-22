@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { DISCORD_INVITE } from '../content/raffles'
+import { DEFAULT_RAFFLE, DISCORD_INVITE } from '../content/raffles'
 import { backend, type RaffleSession } from '../lib/backend'
 import { confetti, reducedMotion } from '../lib/motion'
 import { useMockupMode } from '../lib/useMockupMode'
@@ -199,7 +199,7 @@ export default function RafflePopup({ open, onClose, origin, raffleId, prize, en
         <h3>Ready to drop your capsule?</h3>
         <ul className="facts">
           <li>
-            <b>Prize</b> {prize.charAt(0).toLowerCase() + prize.slice(1)}
+            <b>Prize</b> {prize === DEFAULT_RAFFLE.prize ? 'custom photo set + Discord role' : prize.charAt(0).toLowerCase() + prize.slice(1)}
           </li>
           <li>
             <b>Ends</b> {endsIn(endsAt)}
