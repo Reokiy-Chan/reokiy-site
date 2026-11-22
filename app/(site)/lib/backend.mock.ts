@@ -17,7 +17,12 @@ export const mockBackend: Backend = {
       prize: 'Custom photo set + a Discord role',
       endsAt: new Date(Date.now() + ENDS_IN_MS).toISOString(),
       entries,
-      winners: [],
+      winners: [
+        { name: '@lunaVR', prize: 'photo set', month: 'Oct' },
+        { name: '@kitsu', prize: 'avatar edit', month: 'Sep' },
+        { name: '@mochi', prize: 'video', month: 'Aug' },
+        { name: '@nyx', prize: 'Discord role', month: 'Jul' },
+      ],
     }
   },
   discordLoginUrl: (returnTo) => `#discord-login?returnTo=${encodeURIComponent(returnTo)}`,
@@ -48,8 +53,20 @@ export const mockBackend: Backend = {
   async joinWaitlist() {
     return { ok: true }
   },
+  /** Shaped like the real POST /api/redeem success and error responses. */
   redeem: async (code) =>
     code.trim().length >= 4
-      ? new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      ? new Response(
+          JSON.stringify({
+            rewardType: 'image',
+            rewardContent: '/images/journey/s_bg3.jpg',
+            rewardTitle: 'Exclusive photo ♡',
+            giftAnimation: true,
+            scratchCard: false,
+            maxUses: 1,
+            useCount: 1,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
       : new Response(JSON.stringify({ error: 'Invalid code' }), { status: 404, headers: { 'Content-Type': 'application/json' } }),
 }

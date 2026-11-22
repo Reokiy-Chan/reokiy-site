@@ -9,11 +9,12 @@ import Journey from './components/Journey'
 import Hero, { type HeroLive } from './components/Hero'
 import Loader from './components/Loader'
 import Nav from './components/Nav'
+import Raffles from './components/Raffles'
+import { RedeemProvider } from './components/RedeemPopup'
 import './styles/base.css'
 
 /** Section shells carry the mockup's heights; later tasks fill them in (home is the real Hero). */
 const SECTIONS: [string, string, string?][] = [
-  ['raffles', '100vh', '760px'],
   ['music', '100vh', '760px'],
   ['links', '100vh'],
 ]
@@ -45,7 +46,7 @@ export default function Portfolio({ gated, images, live }: { gated: boolean; ima
   }
 
   return (
-    <>
+    <RedeemProvider>
       <Nav />
       <Hero images={images} live={live} revealed={phase === 'done'} titleRef={heroTitle} panelRef={heroPanel} />
       <Family />
@@ -53,11 +54,12 @@ export default function Portfolio({ gated, images, live }: { gated: boolean; ima
       <Collabs />
       <Stats />
       <Commissions />
+      <Raffles />
       {SECTIONS.map(([id, h, min]) => (
         <section key={id} id={id} style={{ height: h, minHeight: min }} />
       ))}
       {phase === 'loader' && <Loader onDone={unlock} heroTitle={heroTitle} heroPanel={heroPanel} />}
       {gateOpen && <AgeGate onPass={() => setPhase('loader')} />}
-    </>
+    </RedeemProvider>
   )
 }
