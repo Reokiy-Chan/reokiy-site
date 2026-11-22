@@ -8,6 +8,7 @@ const nextConfig = {
     minimumCacheTTL: 86400,
   },
   experimental: {
+    globalNotFound: true,
     optimizePackageImports: ['recharts', 'd3-geo', 'topojson-client'],
   },
 }
