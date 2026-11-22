@@ -24,7 +24,9 @@ public static class WebSpikePrepare
         for (int i = 0; i < a.Length - 1; i++) if (a[i] == name) return a[i + 1];
         return def;
     }
-    public static string OutDir() { var d = Arg("-spikeOut", "E:/linktree/docs/avatar-spike"); Directory.CreateDirectory(d); return d; }
+    static string outDirOverride;
+    static readonly Dictionary<string, string> HumanMap = new Dictionary<string, string>();
+    public static string OutDir() { var d = outDirOverride ?? Arg("-spikeOut", "E:/linktree/docs/avatar-spike"); Directory.CreateDirectory(d); return d; }
 
     static string Path_(Transform t) { var s = t.name; while (t.parent) { t = t.parent; s = t.name + "/" + s; } return s; }
 
@@ -342,6 +344,9 @@ public static class WebSpikePrepare
         var anim = clone.GetComponent<Animator>();
         if (anim && anim.avatar && anim.avatar.isHuman)
         {
+            // Unity humanoid bone -> transform name (the avatar's own names, e.g. "Left arm"), for the skinned export's scene extras
+            HumanMap.Clear();
+            for (int hb = 0; hb < (int)HumanBodyBones.LastBone; hb++) { var ht = anim.GetBoneTransform((HumanBodyBones)hb); if (ht) HumanMap[((HumanBodyBones)hb).ToString()] = ht.name; }
             var head = anim.GetBoneTransform(HumanBodyBones.Head); var knee = anim.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
             if (head) headTop = head.position.y + 0.22f;
             if (knee) kneeY = knee.position.y;
@@ -493,7 +498,7 @@ public static class WebSpikePrepare
             if (!firstM) sb.Append(",\n");
             firstM = false;
             var sh = m.shader;
-            sb.Append("{\"name\":" + J(UName(m)) + ",\"shader\":" + J(sh ? sh.name : "") + ",\"origShader\":" + J(OrigShader.ContainsKey(m) ? OrigShader[m] : (sh ? sh.name : "")) + ",\"renderQueue\":" + m.renderQueue +
+            sb.Append("{\"name\":" + J(UName(m)) + ",\"shader\":" + J(sh ? sh.name : "") + ",\"origShader\":" + J(OrigShader.ContainsKey(m) ? OrigShader[m] : (sh ? sh.name : "")) + ",\"renderQueue\":" + m.renderQueue + ",\"queue\":" + m.renderQueue +
                       ",\"keywords\":[" + string.Join(",", m.shaderKeywords.Select(J)) + "],\"renderers\":[" +
                       string.Join(",", (users.ContainsKey(m) ? users[m] : new List<string>()).Distinct().Select(J)) + "],\"props\":{");
             if (sh)
@@ -866,6 +871,225 @@ public static class WebSpikePrepare
 
         // lilToon props + exported textures for the three.js material
         DumpMaterials(root, matList, t => ExportTex(t, texDir), Path.Combine("three", AllMode ? "mats-" + Suffix + ".json" : "mats.json"));
+    }
+
+    // ---------------- skinned export (batchmode entry: WebSpikePrepare.ExportSkinned -outfit <slug> -out <dir>) ----------------
+    // Same per-outfit bake as Outfit() (NDMF, strip, unique material names, serene foot fixes), but the avatar stays skinned: UniGLTF exports the
+    // SkinnedMeshRenderers, the bone hierarchy (Unity names) and the blendshapes. The GLB carries no textures: every texture (incl. main and normal)
+    // goes to <out>/tex/*.png and is referenced from <out>/mats.json, which is what the three.js lilToon material reads.
+    public static void ExportSkinned()
+    {
+        try
+        {
+            Slug = Arg("-outfit", null); if (Slug == null || !SlugRoot.ContainsKey(Slug)) throw new Exception("bad -outfit " + Slug);
+            var outDir = Arg("-out", null); if (outDir == null) throw new Exception("missing -out <dir>");
+            Directory.CreateDirectory(outDir);
+            outDirOverride = Path.Combine(outDir, "_bake"); // RunInner's materials-<slug>.json diagnostics land here, not in docs/avatar-spike
+            AllMode = true;
+            RunInner();
+            ExportSkinnedInner(outDir);
+            EditorApplication.Exit(0);
+        }
+        catch (Exception e) { Debug.LogError("WebSpike ExportSkinned failed: " + e); EditorApplication.Exit(1); }
+    }
+
+    // Bakes the current blendshape weights into a copy of the bind-pose mesh and drops those shapes (the pose bake used to do this for every mesh).
+    // Returns the copy (or null when nothing is active).
+    static Mesh BakeActiveShapes(SkinnedMeshRenderer smr)
+    {
+        var src = smr.sharedMesh; if (!src || src.blendShapeCount == 0) return null;
+        var baked = new HashSet<int>();
+        for (int i = 0; i < src.blendShapeCount; i++) if (Mathf.Abs(smr.GetBlendShapeWeight(i)) > 0.001f) baked.Add(i);
+        if (baked.Count == 0) return null;
+        var m = UnityEngine.Object.Instantiate(src); m.name = src.name;
+        int vc = src.vertexCount; var vs = src.vertices; var ns = src.normals; bool hasN = ns.Length == vc;
+        var dv = new Vector3[vc]; var dn = new Vector3[vc]; var dt = new Vector3[vc];
+        foreach (var i in baked)
+        {
+            float w = smr.GetBlendShapeWeight(i); int fc = src.GetBlendShapeFrameCount(i);
+            // frame weights are ascending; find the segment containing w (extrapolate past the last frame)
+            int hi = 0; while (hi < fc - 1 && src.GetBlendShapeFrameWeight(i, hi) < w) hi++;
+            float wHi = src.GetBlendShapeFrameWeight(i, hi), wLo = hi > 0 ? src.GetBlendShapeFrameWeight(i, hi - 1) : 0f;
+            src.GetBlendShapeFrameVertices(i, hi, dv, dn, dt);
+            var lv = new Vector3[vc]; var ln = new Vector3[vc];
+            if (hi > 0) src.GetBlendShapeFrameVertices(i, hi - 1, lv, ln, new Vector3[vc]);
+            float t = wHi > wLo ? (w - wLo) / (wHi - wLo) : 1f;
+            for (int k = 0; k < vc; k++) { vs[k] += Vector3.LerpUnclamped(lv[k], dv[k], t); if (hasN) ns[k] += Vector3.LerpUnclamped(ln[k], dn[k], t); }
+            Debug.Log("WebSpike: SKIN baked shape '" + src.GetBlendShapeName(i) + "'=" + w.ToString("0.#") + " into " + smr.name);
+        }
+        m.vertices = vs; if (hasN) m.normals = ns;
+        m.ClearBlendShapes();
+        for (int i = 0; i < src.blendShapeCount; i++)
+        {
+            if (baked.Contains(i)) continue;
+            for (int f = 0; f < src.GetBlendShapeFrameCount(i); f++)
+            {
+                src.GetBlendShapeFrameVertices(i, f, dv, dn, dt);
+                m.AddBlendShapeFrame(src.GetBlendShapeName(i), src.GetBlendShapeFrameWeight(i, f), dv, dn, dt);
+            }
+        }
+        return m;
+    }
+
+    // Mesh-bind-space delta that moves vertex i by a world-space delta, using its dominant bone (the posed vertex is S * v_bind).
+    static Vector3 BindDelta(SkinnedMeshRenderer smr, BoneWeight[] bw, Matrix4x4[] bp, int i, Vector3 dWorld)
+    {
+        var bones = smr.bones; int b = bw[i].boneIndex0;
+        if (bones == null || b < 0 || b >= bones.Length || !bones[b]) return smr.transform.InverseTransformVector(dWorld);
+        var S = smr.transform.worldToLocalMatrix * bones[b].localToWorldMatrix * bp[b];
+        return S.inverse.MultiplyVector(smr.transform.InverseTransformVector(dWorld));
+    }
+
+    static Mesh Instantiate_(Mesh m) { var c = UnityEngine.Object.Instantiate(m); c.name = m.name; return c; }
+
+    // glTF materials carry only the unique name; shading comes from mats.json (lilToon props + tex/).
+    class NameOnlyMaterialExporter : UniGLTF.IMaterialExporter
+    {
+        public UniGLTF.glTFMaterial ExportMaterial(Material m, UniGLTF.ITextureExporter te, UniGLTF.GltfExportSettings s)
+        {
+            // extras.name keeps gltf-transform's dedup from merging these otherwise identical empty materials
+            var dst = new UniGLTF.glTFMaterial { name = m.name, pbrMetallicRoughness = new UniGLTF.glTFPbrMetallicRoughness() };
+            UniGLTF.glTFExtensionExport.GetOrCreate(ref dst.extras).Add("name", new ArraySegment<byte>(Encoding.UTF8.GetBytes(J(m.name))));
+            return dst;
+        }
+    }
+
+    static void ExportSkinnedInner(string outDir)
+    {
+        var root = GameObject.Find("Airi_Baked"); if (!root) throw new Exception("Airi_Baked not found in the active scene");
+        var texDir = Path.Combine(outDir, "tex"); Directory.CreateDirectory(texDir);
+        foreach (var f in Directory.GetFiles(texDir)) File.Delete(f);
+
+        // keep only what is exported: tagged "<group>|<name>" renderers (drop the same alternates as the static export)
+        foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+        {
+            bool drop = !r.name.Contains("|") || (Slug == "succubus" && (r.name.EndsWith("|tail_B") || r.name.EndsWith("|Sailor_Skirt_B")));
+            if (!drop) continue;
+            var go = r.gameObject; UnityEngine.Object.DestroyImmediate(r);
+            var mf = go.GetComponent<MeshFilter>(); if (mf) UnityEngine.Object.DestroyImmediate(mf);
+        }
+        var smrs = root.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(x => x.sharedMesh).ToList();
+        foreach (var r in root.GetComponentsInChildren<Renderer>(true)) if (!(r is SkinnedMeshRenderer)) Debug.Log("WebSpike: SKIN static renderer " + Path_(r.transform) + " (" + r.GetType().Name + ")");
+
+        // 1. bake active blendshape weights (e.g. serene High heels_OFF=100) into bind-pose copies, so they survive skinning
+        foreach (var smr in smrs)
+        {
+            var m = BakeActiveShapes(smr); if (!m) continue;
+            smr.sharedMesh = m;
+            for (int i = 0; i < m.blendShapeCount; i++) smr.SetBlendShapeWeight(i, 0f);
+        }
+
+        // 2. serene foot fixes on the bind-pose vertices (the static exporter did this in world space after BakeMesh)
+        if (Slug == "serene")
+        {
+            var tights = smrs.FirstOrDefault(x => x.name.EndsWith("|Serene_tights"));
+            var shoes = smrs.FirstOrDefault(x => x.name.EndsWith("|Serene_Shoes"));
+            if (!tights) throw new Exception("serene: Serene_tights not found");
+            var tm = new Mesh(); tights.BakeMesh(tm, true);
+            var tw = Matrix4x4.TRS(tights.transform.position, tights.transform.rotation, Vector3.one);
+            var pv = tm.vertices; float mY = 1e9f;
+            foreach (var v in pv) mY = Mathf.Min(mY, tw.MultiplyPoint3x4(v).y);
+            sereneRaise = 0.059f - mY;
+            Debug.Log("WebSpike: FEET serene tights lowestY=" + mY.ToString("0.0000") + " raise=" + sereneRaise.ToString("0.0000") + " shoes=" + (shoes ? Path_(shoes.transform) : "(none)"));
+            // instep flatten: in the raised world pose, tights vertices in front of the ankle are squashed toward the footbed (0.059) with a ramp z 0.03..0.07
+            {
+                var mesh = Instantiate_(tights.sharedMesh); var vs = mesh.vertices; var bw = mesh.boneWeights; var bp = mesh.bindposes; int moved = 0;
+                if (vs.Length != pv.Length) throw new Exception("serene: tights vertex count mismatch");
+                for (int i = 0; i < vs.Length; i++)
+                {
+                    var w = tw.MultiplyPoint3x4(pv[i]); float wy = w.y + sereneRaise;
+                    if (!(w.z > 0.03f && wy < 0.2f)) continue;
+                    float k = Mathf.Clamp01((w.z - 0.03f) / 0.04f);
+                    float ny = 0.059f + (wy - 0.059f) * Mathf.Lerp(1f, 0.4f, k);
+                    vs[i] += BindDelta(tights, bw, bp, i, new Vector3(0f, ny - wy, 0f)); moved++;
+                }
+                mesh.vertices = vs; mesh.RecalculateBounds(); tights.sharedMesh = mesh;
+                Debug.Log("WebSpike: FEET serene instep flatten moved " + moved + " tights vertices");
+            }
+            UnityEngine.Object.DestroyImmediate(tm);
+            // platform raise: lift the skeleton (every skinned body/clothing mesh and bone-parented item rises with it) and push the shoes back down in bind space
+            if (shoes)
+            {
+                var mesh = Instantiate_(shoes.sharedMesh); var vs = mesh.vertices; var bw = mesh.boneWeights; var bp = mesh.bindposes;
+                for (int i = 0; i < vs.Length; i++) vs[i] += BindDelta(shoes, bw, bp, i, new Vector3(0f, -sereneRaise, 0f));
+                mesh.vertices = vs; mesh.RecalculateBounds(); shoes.sharedMesh = mesh;
+            }
+            var arm = root.transform.Find("Armature"); if (!arm) throw new Exception("serene: no Armature under Airi_Baked");
+            arm.position += new Vector3(0f, sereneRaise, 0f);
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                if (!(r is SkinnedMeshRenderer) && !r.transform.IsChildOf(arm) && !r.name.Contains("Serene_Shoes")) { r.transform.position += new Vector3(0f, sereneRaise, 0f); Debug.Log("WebSpike: FEET raised static " + r.name); }
+        }
+
+        // 3. unique material names via clones (never rename the project's materials), keyed identically in the GLB and mats.json
+        var origMats = new List<Material>();
+        foreach (var r in root.GetComponentsInChildren<Renderer>(true)) foreach (var m in r.sharedMaterials) if (m && !origMats.Contains(m)) origMats.Add(m);
+        AssignUniqueNames(origMats);
+        var cloneOf = new Dictionary<Material, Material>(); var clones = new List<Material>();
+        foreach (var m in origMats)
+        {
+            var c = new Material(m); c.name = UName(m); UniqueName[c] = c.name;
+            OrigShader[c] = OrigShader.ContainsKey(m) ? OrigShader[m] : (m.shader ? m.shader.name : "");
+            cloneOf[m] = c; clones.Add(c);
+        }
+        foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            r.sharedMaterials = r.sharedMaterials.Select(m => m ? cloneOf[m] : null).ToArray();
+        foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            var ms = smr.sharedMaterials;
+            if (ms.All(x => x) && ms.Length >= smr.sharedMesh.subMeshCount) continue;
+            Debug.LogWarning("WebSpike: SKIN renderer " + smr.name + " has " + ms.Count(x => !x) + " empty material slots of " + ms.Length + " (submeshes " + smr.sharedMesh.subMeshCount + ")");
+        }
+
+        // 4. all textures -> tex/*.png, mats.json (paths relative to <out>)
+        outDirOverride = outDir;
+        DumpMaterials(root, clones, t => ExportTex(t, texDir), "mats.json");
+
+        // 5. UniGLTF export
+        var settings = new UniGLTF.GltfExportSettings { InverseAxis = UniGLTF.Axes.X, UseSparseAccessorForMorphTarget = true, ExportOnlyBlendShapePosition = true };
+        var data = new UniGLTF.ExportingGltfData();
+        using (var exporter = new UniGLTF.gltfExporter(data, settings, materialExporter: new NameOnlyMaterialExporter()))
+        {
+            exporter.Prepare(root);
+            exporter.Export();
+        }
+        var gltf = data.Gltf;
+        // extras on the node (as in the spike) and its mesh: group / item / id = "<group>|<name>"
+        int tagged = 0;
+        foreach (var n in gltf.nodes)
+        {
+            if (n.mesh < 0 || !n.name.Contains("|")) continue;
+            var ix = n.name.IndexOf('|');
+            var ex = UniGLTF.glTFExtensionExport.GetOrCreate(ref n.extras);
+            ex.Add("group", new ArraySegment<byte>(Encoding.UTF8.GetBytes(J(n.name.Substring(0, ix)))));
+            ex.Add("item", new ArraySegment<byte>(Encoding.UTF8.GetBytes(J(n.name.Substring(ix + 1)))));
+            ex.Add("id", new ArraySegment<byte>(Encoding.UTF8.GetBytes(J(n.name))));
+            var mx = UniGLTF.glTFExtensionExport.GetOrCreate(ref gltf.meshes[n.mesh].extras);
+            mx.Add("id", new ArraySegment<byte>(Encoding.UTF8.GetBytes(J(n.name))));
+            tagged++;
+        }
+        // humanoid bone map (Unity HumanBodyBones name -> node name) on the scene, so the web side finds Hips/Head/arms whatever the rig calls them
+        {
+            var hx = UniGLTF.glTFExtensionExport.GetOrCreate(ref gltf.scenes[0].extras);
+            hx.Add("humanoid", new ArraySegment<byte>(Encoding.UTF8.GetBytes("{" + string.Join(",", HumanMap.Select(kv => J(kv.Key) + ":" + J(kv.Value)).ToArray()) + "}")));
+            Debug.Log("WebSpike: humanoid map " + HumanMap.Count + " bones");
+        }
+        var glbPath = Path.Combine(outDir, "airi.glb");
+        File.WriteAllBytes(glbPath, data.ToGlbBytes());
+        Debug.Log("WebSpike: airi.glb (skinned) written " + new FileInfo(glbPath).Length + " bytes, nodes=" + gltf.nodes.Count + " meshes=" + gltf.meshes.Count + " skins=" + gltf.skins.Count + " tagged=" + tagged + " materials=" + gltf.materials.Count);
+
+        // blink-like morph targets (informational)
+        var rx = new System.Text.RegularExpressions.Regex("blink|まばたき|eye_close|close", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        int blinkCount = 0, shapeCount = 0;
+        foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            shapeCount += smr.sharedMesh.blendShapeCount;
+            for (int i = 0; i < smr.sharedMesh.blendShapeCount; i++)
+            {
+                var bn = smr.sharedMesh.GetBlendShapeName(i);
+                if (rx.IsMatch(bn)) { Debug.Log("WebSpike: BLINK " + smr.name + " : " + bn); blinkCount++; }
+            }
+        }
+        Debug.Log("WebSpike: BLINK total " + blinkCount + " of " + shapeCount + " morph targets");
     }
 }
 #endif

@@ -5,11 +5,12 @@ Usage (PowerShell, from the repo root):
   python tools/avatar.py copy "D:/Reo1/Airi Crimson" "D:/Reo1-spike"
   python tools/avatar.py build-webgl "D:/Reo1-spike" --unity "C:/Program Files/Unity/Hub/Editor/2022.3.22f1/Editor/Unity.exe" --scene Assets/WebSpike/Spike.unity --out public/lab/webgl
   python tools/avatar.py serve public/lab/webgl --port 3482
+  python -P tools/avatar.py publish --outfit serene [--src docs/avatar-spike/export-serene]   (skinned export -> public/mascot/<slug>/, <= 8 MB)
 
 Rules: never touches the original project except to read it. `copy` skips top-level Library/Temp/Logs/.git only (nested folders named Library are real package code).
 `build-webgl` refuses to run on a folder that has a .git (the original projects are git repos), unless --force.
 """
-import argparse, collections, http.server, os, re, shutil, subprocess, sys, pathlib
+import argparse, collections, http.server, json, os, re, shutil, subprocess, sys, pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent
 SHADER_EXT = (".shader", ".lilcontainer", ".shadergraph", ".orlshader")
@@ -221,6 +222,65 @@ def lab(args):
     print(f"copied {len(files)} files + tex/ to {dst} ({total / 2**20:.1f} MB). Open http://localhost:3474/lab with `npm run dev -- -p 3474`.")
 
 
+MASCOT_BUDGET = 8 * 2**20  # bytes, GLB + mats.json + tex/ together (mascot phase 1 budget)
+
+
+def publish(args):
+    """Optimise the skinned export (docs/avatar-spike/export-<slug>/: airi.glb, mats.json, tex/*.png) into public/mascot/<slug>/.
+
+    GLB: gltf-transform optimize with meshopt (no join/simplify/flatten: node names, extras.id, skins and morph targets must survive).
+    Textures: PNG -> WebP (max 1024, quality 85) via Pillow; mats.json `tex` paths are rewritten to .webp. Exits 1 when the total is over 8 MB.
+    """
+    from PIL import Image  # Pillow; Pillow lives in the user site-packages, which `python -I` hides; use `python -P` (no script-dir on sys.path)
+    src = pathlib.Path(args.src or f"docs/avatar-spike/export-{args.outfit}")
+    dst = pathlib.Path("public/mascot") / args.outfit
+    for f in ("airi.glb", "mats.json"):
+        if not (src / f).is_file():
+            sys.exit(f"missing {src / f} (run the WebSpikePrepare.ExportSkinned batchmode export first)")
+    if dst.exists():
+        shutil.rmtree(dst)
+    (dst / "tex").mkdir(parents=True)
+
+    npx = shutil.which("npx.cmd") or shutil.which("npx") or "npx"
+    cmd = [npx, "--yes", "@gltf-transform/cli", "optimize", str(src / "airi.glb"), str(dst / "airi.glb"),
+           "--compress", "meshopt", "--texture-compress", "webp", "--texture-size", "1024",
+           "--prune-attributes", "false", "--simplify", "false", "--join", "false", "--flatten", "false", "--palette", "false", "--instance", "false"]
+    print(" ".join(cmd))
+    if subprocess.run(cmd).returncode != 0:
+        sys.exit("gltf-transform optimize failed")
+
+    n = 0
+    for png in sorted((src / "tex").glob("*.png")):
+        im = Image.open(png)
+        im.load()
+        if max(im.size) > 1024:
+            im.thumbnail((1024, 1024), Image.LANCZOS)
+        if im.mode not in ("RGB", "RGBA"):
+            im = im.convert("RGBA" if "A" in im.getbands() or "transparency" in im.info else "RGB")
+        im.save(dst / "tex" / (png.stem + ".webp"), "WEBP", quality=85, method=6)
+        n += 1
+
+    def fix(o):
+        if isinstance(o, dict):
+            return {k: (v[:-4] + ".webp" if k == "tex" and isinstance(v, str) and v.lower().endswith(".png") else fix(v)) for k, v in o.items()}
+        if isinstance(o, list):
+            return [fix(v) for v in o]
+        return o
+    mats = fix(json.loads((src / "mats.json").read_text(encoding="utf-8")))
+    (dst / "mats.json").write_text(json.dumps(mats, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    missing = sorted({t for t in re.findall(r'"tex":"([^"]+)"', json.dumps(mats, ensure_ascii=False)) if not (dst / t).is_file()})
+    if missing:
+        sys.exit(f"mats.json references {len(missing)} textures that were not written, e.g. {missing[:3]}")
+
+    files = sorted(p for p in dst.rglob("*") if p.is_file())
+    total = sum(p.stat().st_size for p in files)
+    for p in files:
+        print(f"  {p.stat().st_size / 2**20:8.3f} MB  {p.relative_to(dst).as_posix()}")
+    print(f"total {total / 2**20:.2f} MB in {len(files)} files ({n} textures) -> {dst}  (budget {MASCOT_BUDGET / 2**20:.0f} MB)")
+    if total > MASCOT_BUDGET:
+        sys.exit(1)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -240,6 +300,9 @@ def main():
     p.set_defaults(fn=build_webgl)
     p = sub.add_parser("lab", help="copy exported outfits into public/lab/airi for the /lab sandbox")
     p.set_defaults(fn=lab)
+    p = sub.add_parser("publish", help="optimise a skinned export into public/mascot/<outfit>/ (GLB meshopt + WebP textures, <= 8 MB)")
+    p.add_argument("--outfit", required=True); p.add_argument("--src", help="export dir (default docs/avatar-spike/export-<outfit>)")
+    p.set_defaults(fn=publish)
     p = sub.add_parser("serve", help="serve a WebGL build with br/gz headers")
     p.add_argument("dir"); p.add_argument("--port", type=int, default=3482); p.add_argument("--cache", action="store_true", help="send max-age (needed to measure warm loads)")
     p.set_defaults(fn=serve)

@@ -32,3 +32,6 @@ docs/avatar-spike/*
 
 # avatar sandbox (paid/licensed assets, never commit)
 public/lab/
+
+# the published mascot (skinned Airi, public/mascot/<outfit>/) IS committed; only public/lab/ above stays ignored
+!public/mascot/
