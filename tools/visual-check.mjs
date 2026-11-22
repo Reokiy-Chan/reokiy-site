@@ -76,6 +76,16 @@ const allowed = (cp, vp, page, issue) => allow.some((a) => (a.checkpoint === '*'
 const scanSrc = `(${scan.toString()})()`;
 const safe = (s) => s.replace(/[^\w.-]+/g, '_');
 
+// Loader / age gate must be gone (detached or hidden) and the body unlocked before any capture or click.
+const overlaysGone = () => {
+  const hidden = (el) => {
+    const s = getComputedStyle(el);
+    return s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0;
+  };
+  return !document.body.classList.contains('locked') && [...document.querySelectorAll('#loader,.loader,#gate,.gate')].every(hidden);
+};
+const settle = (page, cp) => (cp.gate ? Promise.resolve() : page.waitForFunction(overlaysGone, null, { timeout: 25000 }));
+
 async function openPage(browser, url, cp, [w, h], theme) {
   const ctx = await browser.newContext({
     viewport: { width: w, height: h },
@@ -106,12 +116,19 @@ async function openPage(browser, url, cp, [w, h], theme) {
           return true;
         }, [a, b]);
         if (!ok) problems.push(`MISSING ${a}`);
-      } else if (kind === 'click') await page.click(a, { timeout: 3000, force: true });
+      } else if (kind === 'click') {
+        await settle(page, cp);
+        await page.waitForSelector(a, { state: 'visible', timeout: 5000 });
+        // the nav slides in after unlock: wait until it is actually on screen
+        if (a.startsWith('.nav')) await page.waitForFunction((sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight; }, a, { timeout: 5000 });
+        await page.click(a, { timeout: 3000, force: true });
+      }
       else if (kind === 'fill') await page.fill(a, b, { timeout: 3000 });
     } catch (e) {
-      problems.push(`ACTION FAILED ${kind} ${a}`);
+      problems.push(`ACTION FAILED ${kind} ${a} (${String(e.message).slice(0, 90).replace(/\s+/g, ' ')})`);
     }
   }
+  try { await settle(page, cp); } catch (e) { problems.push('OVERLAY still covering the page (loader/gate)'); }
   return { ctx, page, problems };
 }
 
