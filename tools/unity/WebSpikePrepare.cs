@@ -33,9 +33,72 @@ public static class WebSpikePrepare
     static bool AllMode;
     static readonly string[] OutfitRoots = { "Gradation 2", "Black", "Airi_Black", "Black_Red", "5.Black", "Red", "Wholesome Lollipop" };
     static readonly Dictionary<string, string> BaseNames = new Dictionary<string, string> {
-        {"earrings","base"},{"ELF EARS","base"},{"Dragon_horns","base"},{"back","base"},{"back side","base"},{"flont","base"},{"side","base"},{"side low","base"},{"Body","base"},{"Body all","base"},{"Plane","Halo"} };
+        {"earrings","base"},{"ELF EARS","base"},{"Dragon_horns","base"},{"back","base"},{"back side","base"},{"flont","base"},{"side","base"},{"side low","base"},{"Body","base"},{"Body all","base"},{"Plane","base"} };
     static readonly Dictionary<Material, string> OrigShader = new Dictionary<Material, string>();
-    static string ActiveSpike { get { return AllMode ? "Assets/WebSpike/SpikeAll.unity" : SpikeScene; } }
+    static string Slug; // per-outfit mode: one bake and one GLB per outfit (-outfit <slug>)
+    static string Suffix { get { return Slug ?? "all"; } }
+    static string ActiveSpike { get { return Slug != null ? "Assets/WebSpike/Spike_" + Slug + ".unity" : AllMode ? "Assets/WebSpike/SpikeAll.unity" : SpikeScene; } }
+
+    // slug -> top-level object (child of the avatar root) that is kept; every other outfit root is DELETED before the bake.
+    // "base" keeps nothing; "halo" keeps the halo object under the head.
+    static readonly Dictionary<string, string> SlugRoot = new Dictionary<string, string> {
+        {"base",""},{"neko","Black"},{"comfy","Airi_Black"},{"serene","Black_Red"},{"succubus","5.Black"},{"santa","Red"},
+        };
+
+    // Batchmode entry: WebSpikePrepare.Outfit -outfit <slug>. Bake + strip + export one outfit on its own.
+    public static void Outfit()
+    {
+        try
+        {
+            Slug = Arg("-outfit", null); if (Slug == null || !SlugRoot.ContainsKey(Slug)) throw new Exception("bad -outfit " + Slug);
+            AllMode = true;
+            RunInner();
+            ExportGlbInner();
+            EditorApplication.Exit(0);
+        }
+        catch (Exception e) { Debug.LogError("WebSpike Outfit failed: " + e); EditorApplication.Exit(1); }
+    }
+
+    static void SetupOutfit(GameObject avatar)
+    {
+        var keep = SlugRoot[Slug];
+        // 1. delete (not deactivate) every other outfit, so none of their MA/AAO body-hiding components can run
+        foreach (var n in OutfitRoots)
+        {
+            if (n == keep) continue;
+            var t = avatar.transform.Find(n);
+            if (t) { Debug.Log("WebSpike: OUTFIT delete root " + n); UnityEngine.Object.DestroyImmediate(t.gameObject); }
+        }
+        // 2. "on" state as VRChat applies it: sample the "<item> Toggled" clip of every item of the kept outfit (object states + body blendshapes)
+        if (keep != "")
+        {
+            var clipByName = new Dictionary<string, AnimationClip>();
+            foreach (var g in AssetDatabase.FindAssets("t:AnimationClip Toggled"))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(g);
+                var c = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+                if (c && c.name.EndsWith(" Toggled") && !clipByName.ContainsKey(c.name)) clipByName[c.name] = c;
+            }
+            var root = avatar.transform.Find(keep);
+            if (root)
+                foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t == root) continue;
+                    AnimationClip c;
+                    if (clipByName.TryGetValue(t.name + " Toggled", out c))
+                    {
+                        // Sampling a clip that only toggles m_IsActive displaced the base meshes (SampleAnimation on the avatar root
+                        // resets the humanoid pose), and all objects of the outfit are activated below anyway. Sample only clips with other curves.
+                        if (AnimationUtility.GetCurveBindings(c).Any(x => x.propertyName != "m_IsActive")) c.SampleAnimation(avatar, 0f);
+                        var bs = AnimationUtility.GetCurveBindings(c).Select(b => b.propertyName + "@" + b.path).ToArray();
+                        Debug.Log("WebSpike: OUTFIT sampled '" + c.name + "' curves=" + string.Join(" ; ", bs));
+                    }
+                    else if (t.GetComponent<Renderer>()) Debug.Log("WebSpike: OUTFIT no Toggled clip for " + t.name);
+                }
+        }
+        TagAndActivate(avatar);
+    }
+
 
     public static void PrepareAll() { AllMode = true; Run(); }
     public static void ExportAll() { AllMode = true; ExportGlb(); }
@@ -86,7 +149,8 @@ public static class WebSpikePrepare
         clone.name = "Airi_Baked";
         clone.SetActive(true);
         clone.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-        if (AllMode) TagAndActivate(clone);
+        if (Slug != null) SetupOutfit(clone); else if (AllMode) TagAndActivate(clone);
+        var preTagged = new HashSet<string>(clone.GetComponentsInChildren<Renderer>(true).Where(x => x.name.Contains("|")).Select(x => x.name));
 
         // 2. bake (NDMF / Modular Avatar)
         string bake = "none";
@@ -100,6 +164,44 @@ public static class WebSpikePrepare
         }
         catch (Exception e) { Debug.LogError("WebSpike: NDMF bake failed: " + (e.InnerException ?? e)); }
         Debug.Log("WebSpike: bake method = " + bake);
+
+        if (AllMode)
+        {
+            var now = clone.GetComponentsInChildren<Renderer>(true).Where(x => x.name.Contains("|")).ToDictionary(x => x.name, x => x, StringComparer.Ordinal);
+            foreach (var n in preTagged)
+            {
+                Renderer rr;
+                if (!now.TryGetValue(n, out rr)) { Debug.Log("WebSpike: FATE missing after bake: " + n); continue; }
+                int vc = 0; var smr = rr as SkinnedMeshRenderer; if (smr && smr.sharedMesh) vc = smr.sharedMesh.vertexCount; else { var mf = rr.GetComponent<MeshFilter>(); if (mf && mf.sharedMesh) vc = mf.sharedMesh.vertexCount; }
+                Debug.Log("WebSpike: FATE " + n + " activeInHierarchy=" + rr.gameObject.activeInHierarchy + " enabled=" + rr.enabled + " verts=" + vc);
+            }
+            foreach (var x in now.Keys) if (!preTagged.Contains(x)) Debug.Log("WebSpike: FATE new after bake: " + x);
+        }
+
+        if (AllMode)
+        {
+            // The bake leaves some alternative items inactive (Succubus Sailor_Skirt_A and tail_A), and the step below deletes inactive objects.
+            foreach (var x in clone.GetComponentsInChildren<Renderer>(true).Where(x => x.name.Contains("|")))
+                for (var t = x.transform; t && t != clone.transform; t = t.parent) if (!t.gameObject.activeSelf) { Debug.Log("WebSpike: FATE reactivate " + t.name); t.gameObject.SetActive(true); }
+        }
+
+        if (AllMode)
+        {
+            // pose diagnostic: how far each bone is from its bind pose (large values = bone moved/mis-parented, mesh deforms)
+            foreach (var x in clone.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(x => x.name.Contains("|") && x.sharedMesh))
+            {
+                var bones = x.bones; var bp = x.sharedMesh.bindposes; var dev = new List<KeyValuePair<float, string>>();
+                for (int i = 0; i < bones.Length && i < bp.Length; i++)
+                {
+                    if (!bones[i]) { dev.Add(new KeyValuePair<float, string>(99f, "(null bone " + i + ")")); continue; }
+                    var m = x.transform.worldToLocalMatrix * bones[i].localToWorldMatrix * bp[i]; // identity when the bone is at its bind pose
+                    float d = (m.GetColumn(3) - new Vector4(0, 0, 0, 1)).magnitude + (m.GetColumn(0) - new Vector4(1, 0, 0, 0)).magnitude;
+                    if (d > 0.03f) dev.Add(new KeyValuePair<float, string>(d, Path_(bones[i]).Replace("Airi_Baked/", "") + "(" + bones[i].name + ")"));
+                }
+                dev.Sort((p1, p2) => p2.Key.CompareTo(p1.Key));
+                Debug.Log("WebSpike: POSE " + x.name + " bones=" + bones.Length + " moved=" + dev.Count + " rootBone=" + (x.rootBone ? x.rootBone.name : "null") + " top: " + string.Join(" | ", dev.Take(4).Select(k => k.Key.ToString("0.00") + " " + k.Value)));
+            }
+        }
 
         // humanoid reference points before stripping the Animator
         float headTop = 1.55f, kneeY = 0.5f;
@@ -183,7 +285,7 @@ public static class WebSpikePrepare
         foreach (var g in census) Debug.Log($"WebSpike: shader census {g.Count()} x {g.Key}");
 
         // 6. materials.json
-        DumpMaterials(clone, mats, null, AllMode ? "materials-all.json" : "materials.json");
+        DumpMaterials(clone, mats, null, AllMode ? "materials-" + Suffix + ".json" : "materials.json");
 
         // 4. scene
         AssetDatabase.SaveAssets();
@@ -442,7 +544,7 @@ public static class WebSpikePrepare
         var key = AssetDatabase.GetAssetPath(t) + "#" + t.name + "#" + t.GetInstanceID();
         if (texCache.TryGetValue(key, out var f)) return f;
         var safe = new string(t.name.Select(c => char.IsLetterOrDigit(c) && c < 128 ? c : '_').ToArray());
-        var name = safe + "_" + (t.GetInstanceID() & 0xFFFFF) + ".png";
+        var name = safe + "_" + ((AssetDatabase.GetAssetPath(t) + "#" + t.name + "#" + t.width + "x" + t.height).GetHashCode() & 0xFFFFFF).ToString("x") + ".png";
         int w = Mathf.Min(t.width, 1024), h = Mathf.Min(t.height, 1024);
         bool srgb = UnityEngine.Experimental.Rendering.GraphicsFormatUtility.IsSRGBFormat(t.graphicsFormat);
         var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, srgb ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear);
@@ -547,7 +649,7 @@ public static class WebSpikePrepare
         var jb = Encoding.UTF8.GetBytes(json);
         int jpad = (4 - jb.Length % 4) % 4;
         var binBytes = bin.ToArray();
-        using (var fs = File.Create(Path.Combine(outDir, AllMode ? "airi-all.glb" : "airi.glb")))
+        using (var fs = File.Create(Path.Combine(outDir, AllMode ? "airi-" + Suffix + ".glb" : "airi.glb")))
         using (var w = new BinaryWriter(fs))
         {
             w.Write(0x46546C67); w.Write(2); w.Write(12 + 8 + jb.Length + jpad + 8 + binBytes.Length);
@@ -563,7 +665,7 @@ public static class WebSpikePrepare
         Debug.Log("WebSpike: deps.txt " + deps.Length + " assets");
 
         // lilToon props + exported textures for the three.js material
-        DumpMaterials(root, matList, t => ExportTex(t, texDir), Path.Combine("three", AllMode ? "mats-all.json" : "mats.json"));
+        DumpMaterials(root, matList, t => ExportTex(t, texDir), Path.Combine("three", AllMode ? "mats-" + Suffix + ".json" : "mats.json"));
     }
 }
 #endif

@@ -118,26 +118,31 @@ Las tres capturas usan el mismo encuadre: la cámara de `camera.json`, FOV 20, 7
 
 ## Outfits
 
-La primera exportacion borro 77 objetos inactivos, y con ellos todos los outfits apagados. Ahora `WebSpikePrepare.PrepareAll` activa y etiqueta cada prenda antes del bake NDMF, y `ExportAll` escribe un GLB con un nodo por prenda (`<grupo>|<nombre>` en `extras`). El inventario completo del avatar (`lilToon_Airi`, el unico root del escenario) esta en `docs/avatar-spike/outfits-inventory.json`, y la agrupacion en `outfits.json`.
+Cada outfit se hornea y exporta por separado: `three/airi-<slug>.glb` + `three/mats-<slug>.json`, con `WebSpikePrepare.Outfit -outfit <slug>`. El inventario completo de `lilToon_Airi` (el unico root del escenario) esta en `outfits-inventory.json` y la agrupacion en `outfits.json`. Visor: `three/outfits.html` (desplegable de outfit, casillas por prenda, `?outfit=<slug>&nopanel`).
 
-- **GLB:** `three/airi-all.glb`, 23 MB, 76 mallas, 62 materiales (`three/mats-all.json`). Cabe en un solo archivo, no hizo falta dividirlo.
-- **Visor:** `three/outfits.html`, con desplegable de outfit y casillas por prenda. Acepta `?outfit=<slug>` y `&nopanel`. Capturas con `docs/avatar-spike/shoot-outfits.mjs`.
-- **Base** (siempre visible, 10 nodos): cuerpo, pelo, cuernos, orejas y pendientes. El cuerpo base va desnudo.
-- **Los outfits se muestran de uno en uno**, sin mezclar.
+- **Base** (en todos los outfits): cuerpo, pelo, cuernos, orejas, pendientes y halo. El cuerpo base va desnudo.
+- **Causa raiz de la exportacion rota (hornear todos a la vez):** al activar todos los outfits antes del bake, los componentes de ocultar cuerpo de los outfits con medias y guantes se aplicaban al cuerpo compartido. Ahora se **borran** los demas outfits antes del bake NDMF, y se activan todas las prendas del outfit elegido. No hubo que aplicar blendshapes: los clips `<prenda> Toggled` del FX solo tocan `m_IsActive`.
+- **Trampa encontrada:** `AnimationClip.SampleAnimation` sobre la raiz del avatar movio el cuerpo base unos 0,9 m hacia abajo. Se quito: solo se muestrean clips con curvas distintas de `m_IsActive` (ninguno).
+- **Succubus sin falda ni cola:** tras el bake, NDMF/MA deja `Sailor_Skirt_A` y `tail_A` inactivos y el paso de limpieza borraba los inactivos. Ahora se reactivan las prendas etiquetadas antes de limpiar (log `FATE reactivate`).
+- Comprobado en cada GLB: pies (`y` minimo cerca de 0) y manos (`x` hasta ±0,55) presentes.
 
 | Outfit | Prendas | Tienda / carpeta | En VRChat | Captura | Notas |
 |---|---:|---|---|---|---|
-| Neko (Nya Tech Black) | 12 | Eliya Workshop / Nya_Tech_Airi | candidato principal | `outfit-neko.png` | Arnes, cinturones de pierna, bolsa, medias y chaqueta. Es el preset `Neko_Preset`. |
-| Serene (Black Red) | 8 | !Macro_shop_Marine_Serene | candidato parcial | `outfit-serene.png` | Body negro, guantes largos, medias y ligas con volante. Las ligas con volante coinciden con la descripcion; los cinturones y la bolsa no. |
-| Comfy (jersey y shorts) | 4 | Hansori / 13 | no | `outfit-comfy.png` | Es el outfit de la primera exportacion. |
-| Succubus (Devicute) | 25 | _Velvet Sky / Devicute | no | `outfit-succubus.png` | Faltan `Sailor_Skirt_A` y `tail_A` (el bake los elimino). Solo sale una media. |
-| Santa (Starlight Velvet) | 8 | @Mint rollrin / Starlight Velvet Santa | no | `outfit-santa.png` | El pelaje (`lilToonFur`) se pinta como lilToon normal. |
-| Peinado Lazy Hair | 7 | #LookVook / Lazy_Hair | no | `outfit-peinado-lazy-hair.png` | Sustituye al pelo base. |
-| Halo | 1 | ミヴョル様ヘイロー | no | `outfit-halo.png` | Accesorio. |
-| Wholesome Lollipop | 1 | !Wholesome / Lollipop | no | `outfit-wholesome-lollipop.png` | Accesorio explicito (18+), apagado por defecto. |
+| Base | 11 | Airi | no | `outfit-base.png` | Cuerpo completo con piernas y manos. |
+| Neko (Nya Tech Black) | 12 | Eliya Workshop / Nya_Tech_Airi | candidato principal | `outfit-neko.png` | Arnes, cinturones de pierna, bolsa, medias y chaqueta. Preset `Neko_Preset`. |
+| Serene (Black Red) | 8 | !Macro_shop_Marine_Serene | candidato parcial | `outfit-serene.png` | Body negro, guantes largos, medias y ligas con volante. Sin cinturones ni bolsa. |
+| Comfy (jersey y shorts) | 4 | Hansori / 13 | no | `outfit-comfy.png` | El outfit de la primera exportacion. |
+| Succubus (Devicute) | 27 | _Velvet Sky / Devicute | no | `outfit-succubus.png` | Falda y cola presentes. La cola cae delante de la cara (ver abajo). Solo hay una media; el otro muslo lleva venda. |
+| Santa (Starlight Velvet) | 8 | @Mint rollrin / Starlight Velvet Santa | no | `outfit-santa.png` | El cuello de piel cruza la boca (ver abajo). Pelaje `lilToonFur` pintado como lilToon normal. |
 
-Captura del cuerpo base: `outfit-base.png`.
+Quitados por peticion: Lazy Hair y Wholesome Lollipop. El halo pasa a la base.
 
-- **El outfit de VRChat no se pudo identificar con seguridad.** Neko tiene los cinturones y la bolsa; Serene tiene las ligas con volante y los guantes largos. Hay que mirar las dos capturas y confirmar cual es.
-- **Camara y luz** iguales que en la primera pasada. Se ven los mismos fallos del port: blancos quemados en las medias y sin PCSS.
-- **Metodo:** los objetos de los outfits se activan antes del bake, y las variantes `lilToonMulti` se cambian a `lilToon`. El viewer lee `origShader` para conservar el cutout.
+**Lo que sigue mal**
+- **Santa, "los huesos se ven mal":** el diagnostico de pose (`POSE` en `outfit-santa.log`) muestra que `Cape1` y `Bikini1` tienen sus 311 huesos a mas de 1 unidad de su bindpose, y que la cadena `leg_ribbon_*_root` de Santa queda colgando de `Hips/Right leg`. El cuello de piel (`Cape1`) esta pensado para caer con PhysBones; sin fisica, en reposo queda subido hasta la boca. No se arreglo. Hace falta quitar o reposicionar esos huesos, o exportar con esqueleto y pose.
+- **Succubus:** `tail_A` cae delante de la cara por el mismo motivo (cadena de PhysBones en reposo).
+- **Halo:** sale como una fila de brillos desplazada a la derecha de los cuernos, no como aro.
+- **Medias blancas de Santa:** el textura es blanca de origen; el rim y el matcap ya no la queman, pero sigue viéndose blanco-gris plano.
+
+**Render (visor `outfits.html`)** respecto a la seccion "Referencia real":
+- Hecho: sombras suaves PCSS propias (busqueda de bloqueadores, penumbra segun distancia, PCF de 32 muestras), luz principal arriba-delante; el pelo proyecta sobre cuello y brazos; normal maps (`_BumpMap`) en tela; brillos anisotropos (Kajiya-Kay) en el pelo; carmesi que baja a rojo casi negro en sombra; outline del pelo mas oscuro; rim reducido en tela oscura y piel; piel algo desaturada; matcap en metal; reflejo especular por material; corte suave (soft knee) contra el quemado.
+- Sigue distinto: la sombra del pelo sobre la cara es muy tenue con esta luz y la cara se ve plana y blanca (en VRChat es lo mas caracteristico); los brillos del pelo son menos nitidos y bandeados que en VRChat; las hebillas metalicas no tienen reflejo de entorno, solo matcap, y la tela negra brilla menos que en VRChat; el rubor y las pecas salen, pero la piel queda mas blanca que en la referencia; los cuernos tienen un borde azulado del outline; no hay PCSS de varias luces, ni blendshapes, ni fisica.
