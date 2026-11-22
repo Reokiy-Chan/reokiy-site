@@ -11,3 +11,18 @@ data/presence.json
 data/users.json
 data/settings.json
 public/uploads/
+
+# claudechan (clon propio, se instala con tools/install.sh)
+/workflow/
+
+# portfolio redesign
+.superpowers/
+docs/visual-check/
+docs/mockups/*
+!docs/mockups/v11.html
+!docs/mockups/bg[1-7].jpg
+!docs/mockups/s_bg[1-7].jpg
+!docs/mockups/hero-a.jpg
+!docs/mockups/hero-b.jpg
+!docs/mockups/logo.png
+!docs/mockups/audio/

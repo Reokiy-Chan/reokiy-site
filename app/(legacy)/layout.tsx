@@ -1,14 +1,14 @@
 import type { Metadata } from 'next'
 import dynamic from 'next/dynamic'
-import './globals.css'
-import { ThemeProvider } from './components/ThemeProvider'
-import TypewriterTitle from './components/TypewriterTitle'
-import PageTransition from './components/PageTransition'
-import MusicPlayer from './components/MusicPlayerLazy'
-import { getBackgroundImages } from './lib/backgrounds'
+import '../globals.css'
+import { ThemeProvider } from '../components/ThemeProvider'
+import TypewriterTitle from '../components/TypewriterTitle'
+import PageTransition from '../components/PageTransition'
+import MusicPlayer from '../components/MusicPlayerLazy'
+import { getBackgroundImages } from '../lib/backgrounds'
 
-const TrackingBeacon = dynamic(() => import('./components/TrackingBeacon'))
-const CaptchaGate = dynamic(() => import('./components/CaptchaGate'))
+const TrackingBeacon = dynamic(() => import('../components/TrackingBeacon'))
+const CaptchaGate = dynamic(() => import('../components/CaptchaGate'))
 
 export const metadata: Metadata = {
   title: {

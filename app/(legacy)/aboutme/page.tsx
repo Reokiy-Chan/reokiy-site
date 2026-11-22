@@ -3,9 +3,9 @@
 import { useState, useEffect } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import ParticlesBg from '../components/ParticlesBg'
-import Carousel from '../components/Carousel'
-import { useDiscord } from '../hooks/useDiscord'
+import ParticlesBg from '@/app/components/ParticlesBg'
+import Carousel from '@/app/components/Carousel'
+import { useDiscord } from '@/app/hooks/useDiscord'
 
 /* ── Sticker component ── */
 const STICKER_ANIM = [
