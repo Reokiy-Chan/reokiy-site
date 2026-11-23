@@ -2,6 +2,7 @@ import { captchaRequired } from '@/app/lib/captcha'
 import { NextRequest, NextResponse } from 'next/server'
 import { addVisit, updateVisitDuration, parseUA, detectBot, pseudonymizeIp } from '@/app/lib/data'
 import { touchPresence, dropPresence } from '@/app/lib/presence'
+import { geoFromHeaders } from '@/app/lib/geo'
 import { readSettings, attackRateLimit, getTrueClientIp } from '@/app/lib/settings'
 
 export async function POST(request: NextRequest) {
@@ -49,14 +50,7 @@ export async function POST(request: NextRequest) {
     const { isBot, reason: botReason } = detectBot(ua, request.headers)
 
     // Geo comes from Vercel's own edge headers: the visitor IP never leaves our infra (no ip-api.com).
-    const h = request.headers
-    const countryCode = h.get('x-vercel-ip-country') ?? undefined
-    const cityRaw = h.get('x-vercel-ip-city')
-    const city = cityRaw ? decodeURIComponent(cityRaw) : undefined
-    const num = (v: string | null) => (v != null && v !== '' && !Number.isNaN(Number(v)) ? Number(v) : undefined)
-    const lat = num(h.get('x-vercel-ip-latitude')), lon = num(h.get('x-vercel-ip-longitude'))
-    let country: string | undefined
-    try { country = countryCode ? new Intl.DisplayNames(['en'], { type: 'region' }).of(countryCode) : undefined } catch {}
+    const { cc: countryCode, country, city, lat, lon } = geoFromHeaders(request.headers)
 
     // Determine if new visitor (no sessionId cookie means first time)
     const existingSession = request.cookies.get('visitor_session')?.value
