@@ -174,6 +174,8 @@ La guía irá desde **cero absoluto**: instalar, calibrar, grabar, limpiar, expo
 
 ## C. Panel de control y administración
 
+> **Actualización 23-11-2026:** la ronda de diseño del panel ya está hecha. Todo lo decidido (dirección E "broadcast console", secciones, requisitos de sorteos, recompensas, comisiones, calendario, alarmas y el orden de 7 proyectos) está en `docs/superpowers/specs/2026-11-23-admin-panel-design.md`. Varias preguntas de abajo ya tienen respuesta allí: estadísticas automáticas donde se pueda y a mano para X y Fansly con historial; avisos por Discord y push; admin con el diseño nuevo, en móvil y escritorio. Pendiente: aprobar los mockups y escribir la spec y el plan del proyecto 1.
+
 ### Objetivo
 Llevar al admin todo lo que el portfolio necesita como **datos reales**. Ahora mismo viene de archivos de contenido y de un backend simulado (`app/(site)/lib/backend.mock.ts`). El bloque construye el **backend real** detrás de la interfaz tipada `app/(site)/lib/backend.ts`.
 
