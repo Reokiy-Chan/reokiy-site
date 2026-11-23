@@ -31,9 +31,10 @@ export default function MascotLayer({ ready }: { ready: boolean }) {
     // 3D only on desktops: wide screen AND a real mouse. Tablets and landscape phones keep the capsules.
     const mq = window.matchMedia('(min-width:768px) and (hover:hover) and (pointer:fine)')
     const rm = window.matchMedia('(prefers-reduced-motion: reduce)')
-    // Reduced motion keeps today's intro (no 3D); so do mobile, no WebGL and a failed load.
+    // Reduced motion still gets the (calm) 3D; the intro reads `reduced` and falls back. Mobile, no WebGL and a failed load are 'off'.
     const evaluate = () => {
-      const on = !failed.current && !rm.matches && mq.matches && hasWebGL()
+      setLoad({ reduced: rm.matches })
+      const on = !failed.current && mq.matches && hasWebGL()
       if (!on) setLoad({ state: 'off' })
       setShow(on)
     }

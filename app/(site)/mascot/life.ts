@@ -1,11 +1,13 @@
 import * as THREE from 'three'
+import type { Pose } from './director'
 
-// Procedural "life" for the Airi mascot: arms-down rest pose, breathing, sway, blink, head/neck look-at.
+// Procedural "life" for the Airi mascot: arms-down rest pose, breathing, sway, blink, head/neck look-at,
+// and named intro poses (holdSign, leanIn, tapGlass, flail, kickLegs).
 // Bones are resolved through the Unity-humanoid map in scene.userData.humanoid (the rig's own bone names differ).
 // All motion is applied as WORLD-space deltas on top of each bone's rest quaternion, so it does not depend on
 // the bone's local axes (unknown for this export).
 
-export type Life = { update(dt: number, pointer: { x: number; y: number } | null): void }
+export type Life = { update(dt: number, pointer: { x: number; y: number } | null): void; setPose(p: Pose): void }
 
 const DEG = Math.PI / 180
 const X = new THREE.Vector3(1, 0, 0)
@@ -17,6 +19,9 @@ const ELBOW_BEND = 10 * DEG
 const BREATH = { amp: 0.012, period: 4 }
 const SWAY = { amp: 1.5 * DEG, period: 7 }
 const LOOK = { yaw: 35 * DEG, pitch: 20 * DEG, headShare: 0.6, smooth: 0.25 }
+// pose blending: critically damped weight per pose; flail snaps in faster
+const POSE_BLEND = 0.25
+const FLAIL_BLEND = 0.08
 const BLINK = { close: 0.06, hold: 0.04, open: 0.09, min: 2, max: 6 }
 
 function resolve(root: THREE.Object3D, name: string): THREE.Object3D | null {
@@ -37,6 +42,12 @@ function setWorldDelta(bone: THREE.Object3D, base: THREE.Quaternion, worldDelta:
   _dq.copy(_pq).invert().multiply(worldDelta).multiply(_pq)
   bone.quaternion.copy(_dq).multiply(base)
 }
+
+type Side = 'Left' | 'Right'
+type Put = (name: string, ...rots: [THREE.Vector3, number][]) => void
+type Builder = (t: number, put: Put, s: (side: Side) => number) => void
+const SIDES: Side[] = ['Left', 'Right']
+const POSE_BONES = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'LeftUpperArm', 'RightUpperArm', 'LeftLowerArm', 'RightLowerArm', 'LeftUpperLeg', 'RightUpperLeg']
 
 export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Life {
   root.updateMatrixWorld(true)
@@ -63,16 +74,92 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
 
   root.userData.restPosed = true
   const hips = bone('Hips')
-  const spine = bone('Spine')
   const chest = bone('Chest')
-  const neck = bone('Neck')
-  const head = bone('Head')
-  const rest = (b: THREE.Object3D | null) => b?.quaternion.clone()
-  const hipsQ = rest(hips)
-  const spineQ = rest(spine)
-  const neckQ = rest(neck)
-  const headQ = rest(head)
   const chestScale = chest?.scale.clone()
+
+  // rest quaternions of every bone we move (captured after the rest pose above)
+  const bones = new Map<string, THREE.Object3D>()
+  const bases = new Map<string, THREE.Quaternion>()
+  for (const n of POSE_BONES) {
+    const b = bone(n)
+    if (b) {
+      bones.set(n, b)
+      bases.set(n, b.quaternion.clone())
+    }
+  }
+
+  // ---- poses: world-space deltas over the rest pose, blended by per-pose weights.
+  // +1 for the arm on screen right (world +X), so poses mirror correctly whatever the rig's handedness.
+  const sideSign = (side: Side) => {
+    const u = bone(`${side}UpperArm`)
+    const h = hips ?? chest
+    if (!u || !h) return side === 'Left' ? 1 : -1
+    return u.getWorldPosition(new THREE.Vector3()).x >= h.getWorldPosition(new THREE.Vector3()).x ? 1 : -1
+  }
+  const signs: Record<Side, number> = { Left: sideSign('Left'), Right: sideSign('Right') }
+  const sideFn = (side: Side) => signs[side]
+  const rightArm: Side = signs.Right > 0 ? 'Right' : 'Left' // holds the sign, taps the glass
+
+  const lean: Builder = (_t, put, s) => {
+    put('Spine', [X, 10 * DEG])
+    put('Chest', [X, 8 * DEG])
+    put('Head', [X, -28 * DEG]) // net: looks up into the lens despite the lean
+    for (const side of SIDES) {
+      put(`${side}UpperArm`, [X, -62 * DEG], [Z, s(side) * -14 * DEG])
+      put(`${side}LowerArm`, [X, -95 * DEG])
+    }
+  }
+  const builders: Record<Exclude<Pose, 'idle'>, Builder> = {
+    holdSign(_t, put, s) {
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [X, -85 * DEG], [Z, s(side) * -14 * DEG])
+        put(`${side}LowerArm`, [X, -60 * DEG])
+      }
+      put('Head', [Z, -8 * DEG])
+    },
+    leanIn: lean,
+    tapGlass(t, put, s) {
+      lean(t, put, s)
+      const knock = Math.max(0, Math.sin((t / 0.18) * Math.PI * 2)) // 0.18 s knock cycle
+      put(`${rightArm}UpperArm`, [X, -95 * DEG], [Z, s(rightArm) * -6 * DEG])
+      put(`${rightArm}LowerArm`, [X, (-30 + 22 * knock) * DEG])
+    },
+    flail(t, put, s) {
+      const flap = 25 * DEG * Math.sin(t * 6 * Math.PI * 2)
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [Z, s(side) * (120 * DEG + flap)])
+        put(`${side}UpperLeg`, [Z, s(side) * 20 * DEG])
+      }
+      put('Head', [X, -15 * DEG])
+    },
+    kickLegs(t, put, s) {
+      const k = 35 * DEG * Math.sin(t * 2.5 * Math.PI * 2)
+      put('LeftUpperLeg', [X, k])
+      put('RightUpperLeg', [X, -k])
+      for (const side of SIDES) put(`${side}UpperArm`, [X, -160 * DEG], [Z, s(side) * 8 * DEG])
+    },
+  }
+  const poseNames = Object.keys(builders) as Exclude<Pose, 'idle'>[]
+  const poseW: Record<string, number> = {}
+  const poseV: Record<string, number> = {}
+  const poseOut: Record<string, Map<string, THREE.Quaternion>> = {}
+  for (const n of poseNames) {
+    poseW[n] = 0
+    poseV[n] = 0
+    poseOut[n] = new Map()
+  }
+  let target: Pose = 'idle'
+  const idleD = new Map<string, THREE.Quaternion>() // sway / look-at deltas, absent = identity
+  const idleQ: Record<string, THREE.Quaternion> = {
+    Hips: new THREE.Quaternion(),
+    Spine: new THREE.Quaternion(),
+    Neck: new THREE.Quaternion(),
+    Head: new THREE.Quaternion(),
+  }
+  const rq = new THREE.Quaternion()
+  const id = new THREE.Quaternion()
+  const total = new THREE.Quaternion()
+  const part = new THREE.Quaternion()
 
   // ---- blink
   let blinkMesh: THREE.Mesh | null = null
@@ -105,16 +192,19 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
   }
 
   // critically damped spring (Unity SmoothDamp style, closed form)
-  function damp(cur: number, target: number, vel: number, dt: number): [number, number] {
-    const w = 2 / LOOK.smooth
+  function damp(cur: number, to: number, vel: number, dt: number, smooth = LOOK.smooth): [number, number] {
+    const w = 2 / smooth
     const x = w * dt
     const e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x)
-    const dx = cur - target
+    const dx = cur - to
     const tmp = (vel + w * dx) * dt
-    return [target + (dx + tmp) * e, (vel - w * tmp) * e]
+    return [to + (dx + tmp) * e, (vel - w * tmp) * e]
   }
 
   return {
+    setPose(p) {
+      target = p
+    },
     update(dt, pointer) {
       dt = Math.min(dt, 0.1)
       time += dt
@@ -137,33 +227,66 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
         }
       }
 
-      if (opts.reduced) return
+      idleD.clear()
+      if (!opts.reduced) {
+        // breathing
+        if (chest && chestScale) {
+          chest.scale.set(chestScale.x, chestScale.y * (1 + BREATH.amp * Math.sin((time / BREATH.period) * Math.PI * 2)), chestScale.z)
+        }
 
-      // breathing
-      if (chest && chestScale) {
-        chest.scale.set(chestScale.x, chestScale.y * (1 + BREATH.amp * Math.sin((time / BREATH.period) * Math.PI * 2)), chestScale.z)
-      }
+        // sway: hips roll about world Z, spine counter-rotates
+        const sw = SWAY.amp * Math.sin((time / SWAY.period) * Math.PI * 2)
+        idleD.set('Hips', idleQ.Hips.setFromAxisAngle(Z, sw))
+        idleD.set('Spine', idleQ.Spine.setFromAxisAngle(Z, -sw))
 
-      // sway: hips roll about world Z, spine counter-rotates
-      const sw = SWAY.amp * Math.sin((time / SWAY.period) * Math.PI * 2)
-      if (hips && hipsQ) setWorldDelta(hips, hipsQ, q1.setFromAxisAngle(Z, sw))
-      if (spine && spineQ) setWorldDelta(spine, spineQ, q1.setFromAxisAngle(Z, -sw))
-
-      // look-at
-      const ty = pointer ? THREE.MathUtils.clamp(pointer.x * LOOK.yaw, -LOOK.yaw, LOOK.yaw) : 0
-      const tp = pointer ? THREE.MathUtils.clamp(pointer.y * LOOK.pitch, -LOOK.pitch, LOOK.pitch) : 0
-      ;[yaw, yawV] = damp(yaw, ty, yawV, dt)
-      ;[pitch, pitchV] = damp(pitch, tp, pitchV, dt)
-      const apply = (b: THREE.Object3D | null, base: THREE.Quaternion | undefined, share: number) => {
-        if (!b || !base) return
+        // look-at (off in flail and kickLegs)
+        const lookScale = 1 - Math.min(1, poseW.flail + poseW.kickLegs)
+        const ty = pointer ? THREE.MathUtils.clamp(pointer.x * LOOK.yaw, -LOOK.yaw, LOOK.yaw) * lookScale : 0
+        const tp = pointer ? THREE.MathUtils.clamp(pointer.y * LOOK.pitch, -LOOK.pitch, LOOK.pitch) * lookScale : 0
+        ;[yaw, yawV] = damp(yaw, ty, yawV, dt)
+        ;[pitch, pitchV] = damp(pitch, tp, pitchV, dt)
         // pointer.x>0 = screen right = world +X: yaw about +Y; pointer.y>0 = up: pitch about -X
-        q1.setFromAxisAngle(Y, yaw * share)
-        q2.setFromAxisAngle(X, -pitch * share)
-        q1.multiply(q2)
-        setWorldDelta(b, base, q1)
+        const look = (out: THREE.Quaternion, share: number) => {
+          q1.setFromAxisAngle(Y, yaw * share)
+          q2.setFromAxisAngle(X, -pitch * share)
+          return out.copy(q1.multiply(q2))
+        }
+        idleD.set('Neck', look(idleQ.Neck, 1 - LOOK.headShare))
+        idleD.set('Head', look(idleQ.Head, LOOK.headShare))
       }
-      apply(neck, neckQ, 1 - LOOK.headShare)
-      apply(head, headQ, LOOK.headShare)
+
+      // poses: damp each weight toward its target, rebuild the active poses' deltas
+      const blend = target === 'flail' ? FLAIL_BLEND : POSE_BLEND
+      for (const n of poseNames) {
+        ;[poseW[n], poseV[n]] = damp(poseW[n], n === target ? 1 : 0, poseV[n], dt, blend)
+        if (n !== target && Math.abs(poseW[n]) < 1e-3) poseW[n] = poseV[n] = 0
+        if (poseW[n] === 0) continue
+        const out = poseOut[n]
+        out.clear()
+        builders[n](
+          time,
+          (name, ...rots) => {
+            let q = out.get(name)
+            if (!q) out.set(name, (q = new THREE.Quaternion()))
+            q.identity()
+            for (const [axis, ang] of rots) q.premultiply(rq.setFromAxisAngle(axis, ang))
+          },
+          sideFn,
+        )
+      }
+
+      for (const [name, b] of bones) {
+        const base = bases.get(name)!
+        total.identity()
+        for (const n of poseNames) {
+          const w = poseW[n]
+          const q = w === 0 ? undefined : poseOut[n].get(name)
+          if (q) total.premultiply(part.copy(id).slerp(q, THREE.MathUtils.clamp(w, 0, 1)))
+        }
+        const iq = idleD.get(name)
+        if (iq) total.multiply(iq)
+        setWorldDelta(b, base, total)
+      }
     },
   }
 }

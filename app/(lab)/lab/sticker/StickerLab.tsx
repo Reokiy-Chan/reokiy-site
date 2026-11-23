@@ -64,6 +64,7 @@ export default function StickerLab() {
       scene.add(gltf.scene)
       const life = createLife(gltf.scene, { reduced: true })
       life.update(0, null)
+      const pose = q.get('pose')
       gltf.scene.updateMatrixWorld(true)
 
       const box = new THREE.Box3().setFromObject(gltf.scene)
@@ -76,7 +77,18 @@ export default function StickerLab() {
       camera.lookAt(0, frame.cy, 0)
 
       await loaded
+      let last = performance.now()
+      let poseSet = false
       const tick = () => {
+        const now = performance.now()
+        if (pose) {
+          if (!poseSet) {
+            life.setPose(pose as never)
+            poseSet = true
+          }
+          life.update((now - last) / 1000, null)
+        }
+        last = now
         renderer.render(scene, camera)
         raf = requestAnimationFrame(tick)
       }

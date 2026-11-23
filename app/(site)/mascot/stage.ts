@@ -1,7 +1,7 @@
 import { MASCOT_OUTFIT, mascotBase } from './config'
 import { onSlotsChange, slots } from './registry'
 import { setLoad } from './progress'
-import { onPose } from './director'
+import { getPose, onPose } from './director'
 
 const FOV = 20
 const FIT = 1.04 // a little air around head-to-feet
@@ -26,7 +26,7 @@ function clippers(el: HTMLElement): HTMLElement[] {
 
 /** Resolves to a dispose function. Rejects if WebGL or the load fails. */
 export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promise<() => void> {
-  setLoad({ state: 'loading', pct: 0 })
+  setLoad({ state: 'loading', pct: 0, reduced: opts.reduced })
   try {
     return await run(canvas, opts)
   } catch (e) {
@@ -147,9 +147,9 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     glbPct = 1
     texPct = 1
     const life = createLife(root, { reduced }) // once per load
-    // Poses come from the director (the life module gains setPose in a later task).
+    life.setPose(getPose()) // a pose set before the stage was ready is not lost
     const offPose = onPose((p) => {
-      ;(life as { setPose?: (p: string) => void }).setPose?.(p)
+      life.setPose(p)
       wake()
     })
     cleanups.push(offPose)
