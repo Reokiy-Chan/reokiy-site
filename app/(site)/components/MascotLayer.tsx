@@ -1,12 +1,18 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 
+// Chrome's failIfMajorPerformanceCaveat does not flag ANGLE+SwiftShader, so the renderer string is checked too.
+const SOFTWARE_GL = /swiftshader|llvmpipe|softpipe|software|basic render|warp/i
+
 function hasWebGL() {
   try {
     const c = document.createElement('canvas')
-    const gl = c.getContext('webgl2') || c.getContext('webgl')
-    gl?.getExtension('WEBGL_lose_context')?.loseContext()
-    return !!gl
+    const gl = (c.getContext('webgl2', { failIfMajorPerformanceCaveat: true }) || c.getContext('webgl', { failIfMajorPerformanceCaveat: true })) as WebGLRenderingContext | null
+    if (!gl) return false
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return !SOFTWARE_GL.test(name)
   } catch {
     return false
   }
@@ -44,7 +50,7 @@ export default function MascotLayer({ ready }: { ready: boolean }) {
         })
     }
     const ric = window.requestIdleCallback as typeof window.requestIdleCallback | undefined
-    if (ric) idle = ric(run)
+    if (ric) idle = ric(run, { timeout: 3000 })
     else idle = window.setTimeout(run, 1)
     return () => {
       cancelled = true

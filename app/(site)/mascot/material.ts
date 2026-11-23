@@ -24,6 +24,8 @@ export type LightRig = { dir: THREE.Vector3; ambient: THREE.Color; shadow: THREE
 export type LilOptions = {
   /** renderer.capabilities.maxTextures; layers are dropped when a material would exceed it. */
   maxTextures?: number
+  /** shared LoadingManager so the caller can await every texture. */
+  manager?: THREE.LoadingManager
   /** debug: output the PCSS shadow term only. */
   debugShadow?: boolean
 }
@@ -37,7 +39,7 @@ export function createLightRig(scene: THREE.Scene, opts: { hairCam?: boolean } =
   key.position.set(0, ty, 0).addScaledVector(dir, -5)
   key.target.position.set(0, ty, 0)
   key.castShadow = true
-  key.shadow.mapSize.set(4096, 4096)
+  key.shadow.mapSize.set(2048, 2048)
   Object.assign(key.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 3.5, far: 6.5 })
   key.shadow.bias = -0.0005
   key.shadow.normalBias = 0.006
@@ -283,7 +285,7 @@ export function applyLilMaterials(root: THREE.Object3D, mats: MatsJson, base: st
   const byName = new Map(mats.map((m) => [m.name, m]))
   const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
   white.needsUpdate = true
-  const texLoader = new THREE.TextureLoader()
+  const texLoader = new THREE.TextureLoader(opts.manager)
   const texCache = new Map<string, THREE.Texture>()
   const baseUrl = base.replace(/\/$/, '')
 

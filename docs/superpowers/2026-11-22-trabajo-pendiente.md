@@ -24,7 +24,19 @@ Orden recomendado: **A y C en paralelo**, y **B arranca en cuanto A tenga un ava
 > - Física (spring bones / PhysBones).
 > - Avatares de la familia (los 6 restantes).
 > - Los huecos de fidelidad del informe de la fase 1 respecto a VRChat.
-> - Pequeños detalles diferidos: renderer sin `dispose` si falla la carga, `prefers-reduced-motion` leído una sola vez, caché de clips sin invalidar, `requestIdleCallback` sin timeout.
+> - Pequeños detalles diferidos: `prefers-reduced-motion` leído una sola vez, caché de clips sin invalidar.
+>
+> **Huecos de fidelidad concretos (fase 1 frente al spike de VRChat):**
+> - El halo queda ~1 cm más bajo que en el spike y medio oculto en el pelo. Es un problema de colocación en la exportación (nodo `base|Plane` bajo la cabeza), no del material.
+> - El pelo se ve algo más claro y con menos contraste en las bandas de sombra; los cuernos también un poco más claros.
+> - Las normales se publican en WebP con pérdida (q85). Se compensa bajando el umbral de `decodeN` de 0.98 a 0.75; si se publican sin pérdida, se puede restaurar 0.98.
+> - La contrarrotación de la columna cancela el balanceo de las caderas. Ajuste artístico: probar a 0.5x.
+>
+> **Rendimiento medido:** Lighthouse de escritorio con la mascota, LCP igual y TBT ~+40 ms (puntuación 0.62-0.63 frente a 0.64-0.67 sin ella). La compilación de shaders ahora se hace antes de mostrarla.
+>
+> **Decisiones abiertas del propietario:**
+> - (a) Revisar la licencia del outfit Serene antes de publicar: el rig, los 671 morphs y las texturas se sirven como archivos estáticos y cualquiera puede descargarlos.
+> - (b) Las tablets y los móviles en horizontal de 768 px o más reciben hoy la ruta 3D (el guardia es solo de ancho). Decidir si se exige también `(hover:hover) and (pointer:fine)` o se acepta el límite.
 
 ### Objetivo
 Llevar a `three.js` el avatar de VRChat de Reokiy (la mascota) y los **6 avatares de la familia**. Cada uno debe verse bien y cargar rápido. Hay que probarlos en el navegador y dejarlos listos para sustituir las **cápsulas punteadas** (`MascotSlot` y chibis), que hoy marcan su sitio.

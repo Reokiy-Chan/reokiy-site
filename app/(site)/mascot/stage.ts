@@ -33,58 +33,102 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
   const { applyLilMaterials, createLightRig } = await import('./material')
   const { createLife } = await import('./life')
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }) // throws without WebGL
+  // failIfMajorPerformanceCaveat: software GL (SwiftShader/WARP) throws here, so those visitors keep the capsules.
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, failIfMajorPerformanceCaveat: true }) // throws without WebGL
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   renderer.setClearColor(0x000000, 0)
   renderer.autoClear = false
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.BasicShadowMap // the shader does its own PCSS
 
-  const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 50)
-  const rig = createLightRig(scene)
-  const base = mascotBase(MASCOT_OUTFIT).replace(/\/$/, '')
+  // Declared before anything can use them, so an early throw or a late observer callback never hits a TDZ.
+  let disposed = false
+  let raf = 0
+  let timer = 0
+  let wake: () => void = () => {}
+  const cleanups: (() => void)[] = []
+  const dispose = () => {
+    if (disposed) return
+    disposed = true
+    cancelAnimationFrame(raf)
+    clearTimeout(timer)
+    for (const fn of cleanups.reverse()) {
+      try {
+        fn()
+      } catch {}
+    }
+  }
+  cleanups.push(() => {
+    renderer.dispose()
+    renderer.forceContextLoss()
+  })
 
-  let root: import('three').Object3D
-  let mats: Parameters<typeof applyLilMaterials>[1]
   try {
+    const scene = new THREE.Scene()
+    const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 50)
+    const rig = createLightRig(scene)
+    const base = mascotBase(MASCOT_OUTFIT).replace(/\/$/, '')
+
     const loader = new GLTFLoader()
     loader.setMeshoptDecoder(MeshoptDecoder)
-    const [gltf, m] = await Promise.all([
+    const [gltf, mats] = await Promise.all([
       loader.loadAsync(`${base}/airi.glb`),
       fetch(`${base}/mats.json`).then((r) => {
         if (!r.ok) throw new Error(`mats.json ${r.status}`)
         return r.json()
       }),
     ])
-    root = gltf.scene
-    mats = m
-  } catch (e) {
-    renderer.dispose()
-    renderer.forceContextLoss()
-    throw e
-  }
-  applyLilMaterials(root, mats, base, rig, { maxTextures: renderer.capabilities.maxTextures })
-  scene.add(root)
-  // Light theme: she sits on a bright pink page, so lift the ambient ~20 % to read as she does on dark.
-  const ambientLight = scene.children.find((c): c is import('three').AmbientLight => (c as import('three').AmbientLight).isAmbientLight)
-  const syncTheme = () => {
-    if (ambientLight) ambientLight.intensity = document.documentElement.dataset.theme === 'light' ? LIGHT_AMBIENT : 1
-  }
-  syncTheme()
-  const themeMo = new MutationObserver(() => {
+    const root = gltf.scene
+
+    // Textures stream in through a manager so she is never revealed half-textured.
+    let started = false
+    let failedTex = false
+    const texReady = new Promise<void>((resolve, reject) => {
+      const manager = new THREE.LoadingManager()
+      manager.onStart = () => (started = true)
+      manager.onError = () => (failedTex = true)
+      manager.onLoad = () => (failedTex ? reject(new Error('texture load failed')) : resolve())
+      applyLilMaterials(root, mats, base, rig, { maxTextures: renderer.capabilities.maxTextures, manager })
+      if (!started) resolve()
+    })
+    await texReady
+    scene.add(root)
+    cleanups.push(() => {
+      root.traverse((o) => {
+        const m = o as import('three').Mesh
+        m.geometry?.dispose()
+        const ms = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []
+        for (const mat of ms) {
+          const u = (mat as import('three').ShaderMaterial).uniforms
+          if (u) for (const k in u) (u[k]?.value as { isTexture?: boolean; dispose?: () => void } | null)?.isTexture && u[k].value.dispose()
+          mat.dispose()
+        }
+      })
+    })
+    // Light theme: she sits on a bright pink page, so lift the ambient ~20 % to read as she does on dark.
+    const ambientLight = scene.children.find((c): c is import('three').AmbientLight => (c as import('three').AmbientLight).isAmbientLight)
+    const syncTheme = () => {
+      if (ambientLight) ambientLight.intensity = document.documentElement.dataset.theme === 'light' ? LIGHT_AMBIENT : 1
+    }
     syncTheme()
-    wake()
-  })
-  themeMo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-  const life = createLife(root, { reduced }) // once per load
-  root.updateMatrixWorld(true)
-  const box = new THREE.Box3().setFromObject(root)
-  const modelH = box.max.y - box.min.y
-  const midY = (box.max.y + box.min.y) / 2
-  const dist = (modelH * FIT) / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2))
-  camera.position.set(0, midY, dist)
-  camera.lookAt(0, midY, 0)
+    const themeMo = new MutationObserver(() => {
+      syncTheme()
+      wake()
+    })
+    themeMo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    cleanups.push(() => themeMo.disconnect())
+    const life = createLife(root, { reduced }) // once per load
+    root.updateMatrixWorld(true)
+    const box = new THREE.Box3().setFromObject(root)
+    const modelH = box.max.y - box.min.y
+    const midY = (box.max.y + box.min.y) / 2
+    const dist = (modelH * FIT) / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2))
+    camera.position.set(0, midY, dist)
+    camera.lookAt(0, midY, 0)
+
+    // Compile every shader before the first reveal: no first-frame hitch.
+    await renderer.compileAsync(scene, camera)
+    if (disposed) throw new Error('disposed')
 
   canvas.style.opacity = '0'
   canvas.style.transition = reduced ? 'none' : `opacity ${FADE_MS}ms linear`
@@ -122,9 +166,6 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
 
   let shown: HTMLElement | null = null
   let switching = false
-  let timer = 0
-  let raf = 0
-  let disposed = false
   let pointer: { x: number; y: number } | null = null
   let last = performance.now()
 
@@ -189,7 +230,7 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
     }
     raf = requestAnimationFrame(frame)
   }
-  const wake = () => {
+  wake = () => {
     if (disposed || raf) return
     last = performance.now()
     raf = requestAnimationFrame(frame)
@@ -222,32 +263,31 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
   window.addEventListener('scroll', wake, { passive: true })
   window.addEventListener('pointermove', onMove, { passive: true })
   document.addEventListener('visibilitychange', wake)
-  wake()
 
-  return () => {
-    disposed = true
-    cancelAnimationFrame(raf)
-    clearTimeout(timer)
+  const onLost = (e: Event) => {
+    e.preventDefault()
+    slots().forEach((el) => el.classList.remove('has-3d'))
+    canvas.style.opacity = '0'
+    dispose()
+  }
+  canvas.addEventListener('webglcontextlost', onLost)
+
+  cleanups.push(() => {
     io.disconnect()
     mo.disconnect()
-    themeMo.disconnect()
     offSlots()
+    canvas.removeEventListener('webglcontextlost', onLost)
     window.removeEventListener('resize', onResize)
     window.removeEventListener('scroll', wake)
     window.removeEventListener('pointermove', onMove)
     document.removeEventListener('visibilitychange', wake)
     slots().forEach((el) => el.classList.remove('has-3d'))
-    root.traverse((o) => {
-      const m = o as import('three').Mesh
-      m.geometry?.dispose()
-      const ms = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []
-      for (const mat of ms) {
-        const u = (mat as import('three').ShaderMaterial).uniforms
-        if (u) for (const k in u) (u[k]?.value as { isTexture?: boolean; dispose?: () => void } | null)?.isTexture && u[k].value.dispose()
-        mat.dispose()
-      }
-    })
-    renderer.dispose()
-    renderer.forceContextLoss()
+  })
+  wake()
+  return dispose
+  } catch (e) {
+    dispose()
+    slots().forEach((el) => el.classList.remove('has-3d'))
+    throw e
   }
 }
