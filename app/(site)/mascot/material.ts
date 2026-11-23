@@ -19,7 +19,25 @@ export type MatEntry = {
 }
 export type MatsJson = MatEntry[]
 
-export type LightRig = { dir: THREE.Vector3; ambient: THREE.Color; shadow: THREE.DirectionalLight }
+/** Shared by every material, so a theme switch retints her in one go. Defaults are the neutral spike look (lab). */
+export type EnvUniforms = { envRim: { value: THREE.Vector4 }; envShade: { value: THREE.Vector3 } }
+export type LightRig = { dir: THREE.Vector3; ambient: THREE.Color; shadow: THREE.DirectionalLight; ambientLight: THREE.AmbientLight; env: EnvUniforms }
+
+const srgb = (r: number, g: number, b: number) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace)
+
+// The page is her world: key light tinted by the page, cast shadows pulled toward wine, a fresnel rim of page glow.
+const PAGE_LIGHT = {
+  dark: { key: srgb(0.97, 0.87, 0.92), ambient: 0, rim: srgb(0.94, 0.63, 0.72), rimA: 0.42, shade: [0.34, 0.2, 0.3] },
+  light: { key: srgb(1, 0.95, 0.97), ambient: 0, rim: srgb(1, 0.9, 0.94), rimA: 0.3, shade: [0.5, 0.36, 0.43] },
+} as const
+
+export function setPageLight(rig: LightRig, theme: 'dark' | 'light'): void {
+  const t = PAGE_LIGHT[theme]
+  rig.shadow.color.copy(t.key)
+  rig.ambientLight.intensity = t.ambient
+  rig.env.envRim.value.set(t.rim.r, t.rim.g, t.rim.b, t.rimA)
+  rig.env.envShade.value.fromArray(t.shade)
+}
 
 export type LilOptions = {
   /** renderer.capabilities.maxTextures; layers are dropped when a material would exceed it. */
@@ -45,8 +63,10 @@ export function createLightRig(scene: THREE.Scene, opts: { hairCam?: boolean } =
   key.shadow.normalBias = 0.006
   key.shadow.radius = 3
   const ambient = new THREE.Color().setRGB(0.55, 0.55, 0.58, THREE.SRGBColorSpace)
-  scene.add(key, key.target, new THREE.AmbientLight(ambient, 1))
-  return { dir, ambient, shadow: key }
+  const ambientLight = new THREE.AmbientLight(ambient, 1)
+  scene.add(key, key.target, ambientLight)
+  const env: EnvUniforms = { envRim: { value: new THREE.Vector4(0, 0, 0, 0) }, envShade: { value: new THREE.Vector3(0.4, 0.33, 0.4) } }
+  return { dir, ambient, shadow: key, ambientLight, env }
 }
 
 const VERT = /* glsl */ `
@@ -99,6 +119,7 @@ uniform float useRim, rimBorder, rimBlur, rimFresnel, useMatCap, matCapBlend, ma
 uniform float lightMin, lightMax, cutoff, transparentMode;
 uniform float useBump, bumpScale, useBump2, bump2Scale, useSpec, smoothness, metallic, specStrength;
 uniform float shBias, penK, searchR;
+uniform vec4 envRim; uniform vec3 envShade;
 varying vec2 vUv; varying vec3 vN; varying vec3 vV;
 
 float toon(float v, float border, float blur){ return clamp((v - border) / max(blur, 0.001) + 0.5, 0.0, 1.0); }
@@ -220,7 +241,7 @@ void main(){
       col += albedo * lightCol * 0.22 * pow(max(dot(N, H), 0.0), 3.0) * max(dot(N, L), 0.0) * shadow;
     }
   #else
-    col = mix(col, col * vec3(0.40, 0.33, 0.40), (1.0 - shadow));
+    col = mix(col, col * envShade, (1.0 - shadow));
   #endif
 
   float lum = luma(albedo);
@@ -259,6 +280,11 @@ void main(){
       rim *= 0.35;
     #endif
     col = mix(col, col + rc * lightCol, rim * min(rimColor.a, 0.6));
+  }
+  {
+    // page glow wrapping the silhouette: strongest on the side away from the key light, so she sits in the page instead of on it
+    float er = smoothstep(0.45, 0.9, pow(1.0 - max(dot(Nbase, V), 0.0), 2.0));
+    col += envRim.rgb * envRim.a * er * (1.0 - 0.6 * max(dot(Nbase, L), 0.0));
   }
   if (useEmission > 0.5) col += texture2D(tEmission, vUv).rgb * emissionColor.rgb * emissionColor.a;
   // soft knee instead of a hard clip: keeps white stockings from blowing out
@@ -374,6 +400,7 @@ export function applyLilMaterials(root: THREE.Object3D, mats: MatsJson, base: st
         specStrength: { value: dragon ? 0 : 0.1 }, shBias: { value: hair || dragon ? 0.0003 : 0.0005 }, penK: { value: hair || dragon ? 1.5 : 8 }, searchR: { value: hair || dragon ? 0.008 : 0.02 },
       },
     ])
+    Object.assign(u, rig.env) // after merge (merge clones): the same objects in every material
     const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, lights: true, defines, transparent })
     const cull: number = P._Cull ?? 2
     mat.side = outline ? THREE.BackSide : cull === 0 ? THREE.DoubleSide : cull === 1 ? THREE.BackSide : THREE.FrontSide

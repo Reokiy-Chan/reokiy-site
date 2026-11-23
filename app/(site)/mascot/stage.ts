@@ -4,7 +4,6 @@ import { onSlotsChange, slots } from './registry'
 const FOV = 20
 const FIT = 1.04 // a little air around head-to-feet
 const FADE_MS = 100
-const LIGHT_AMBIENT = 1.2
 
 type Box = { l: number; t: number; r: number; b: number }
 const area = (b: Box) => Math.max(0, b.r - b.l) * Math.max(0, b.b - b.t)
@@ -30,7 +29,7 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
   const THREE = await import('three')
   const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
   const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js')
-  const { applyLilMaterials, createLightRig } = await import('./material')
+  const { applyLilMaterials, createLightRig, setPageLight } = await import('./material')
   const { createLife } = await import('./life')
 
   // failIfMajorPerformanceCaveat: software GL (SwiftShader/WARP) throws here, so those visitors keep the capsules.
@@ -105,11 +104,8 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
         }
       })
     })
-    // Light theme: she sits on a bright pink page, so lift the ambient ~20 % to read as she does on dark.
-    const ambientLight = scene.children.find((c): c is import('three').AmbientLight => (c as import('three').AmbientLight).isAmbientLight)
-    const syncTheme = () => {
-      if (ambientLight) ambientLight.intensity = document.documentElement.dataset.theme === 'light' ? LIGHT_AMBIENT : 1
-    }
+    // She takes her light from the page: tint, shadow colour and rim glow follow the theme.
+    const syncTheme = () => setPageLight(rig, document.documentElement.dataset.theme === 'light' ? 'light' : 'dark')
     syncTheme()
     const themeMo = new MutationObserver(() => {
       syncTheme()
