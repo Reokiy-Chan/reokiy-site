@@ -7,6 +7,8 @@
 #gate .gm .body{border-color:#fde8ef}
 #gate .gsign{position:relative;width:min(420px,80vw);padding:28px;border-radius:26px;background:#fde8ef;color:#2b0613;margin-left:24px;margin-bottom:90px;rotate:-3deg;box-shadow:0 30px 70px rgba(0,0,0,.5);transform-origin:20% 100%;animation:gate-sign 3s ease-in-out infinite}
 @keyframes gate-sign{50%{transform:rotate(2deg) translateY(-4px)}}
+#gate .gsign.in{animation:gate-sign-in .6s var(--back),gate-sign 3s ease-in-out .6s infinite}
+@keyframes gate-sign-in{from{transform:scale(.6) translateY(40px);opacity:0}}
 #gate .gsign h3{font-size:52px;line-height:.85;margin:8px 0 12px;color:#c41428}
 #gate .gsign p{font:500 16px/1.45 var(--fb)}
 #gate .gsign small{display:block;margin-top:14px;font:500 12px var(--fb);opacity:.6}

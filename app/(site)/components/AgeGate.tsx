@@ -59,6 +59,8 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
   const auto = useRef<ReturnType<typeof setTimeout>>(undefined)
   // with 3D coming, the slot stays out of sight until the model is ready
   const hidden0 = useRef(!getLoad().reduced && getLoad().state !== 'off')
+  // the sign waits for her too (so they arrive together); 6 s cap so a slow model never hides the question
+  const [signIn, setSignIn] = useState(!hidden0.current)
   const samples = useRef<{ t: number; x: number; y: number }[]>([])
   const down = useRef<{ x: number; y: number; id: number } | null>(null)
   const onPassRef = useRef(onPass)
@@ -82,7 +84,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
   // sign holder: rises once the model is ready, then the impatience loop after 8 s with no answer
   useEffect(() => {
     alive.current = true
-    yesBtn.current?.focus({ preventScroll: true })
+    later(() => setSignIn(true), 6000)
     const gm = document.getElementById('gm')
     let settled = false
     const hop = () => {
@@ -93,8 +95,10 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
       if (l.state === 'off' || l.reduced) {
         settled = true
         gm.style.opacity = ''
+        setSignIn(true)
       } else if (l.state === 'ready') {
         settled = true
+        setSignIn(true)
         play(gm, [{ transform: 'translateY(110%)' }, { transform: 'none' }], { duration: 700, easing: BACK })
         gm.style.opacity = '1'
         setPose('holdSign')
@@ -118,6 +122,10 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
       anims.current.forEach((a) => a.cancel())
     }
   }, [])
+
+  useEffect(() => {
+    if (signIn) yesBtn.current?.focus({ preventScroll: true })
+  }, [signIn])
 
   const launch = (vx = 0, vy = -1, instant = false) => {
     if (launched.current || !alive.current) return
@@ -251,7 +259,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
           style={{ position: 'relative', opacity: hidden0.current ? 0 : undefined, display: glass ? 'none' : undefined }}
         />
         {hurry && !glass && !denied && <div className="gbub" role="status">hurry up ♡</div>}
-        <div className="gsign" id="gsign" ref={sign} style={glass ? { visibility: "hidden" } : undefined}>
+        <div className={signIn ? 'gsign in' : 'gsign'} id="gsign" ref={sign} style={glass || !signIn ? { visibility: 'hidden' } : undefined}>
           {denied ? (
             <>
               <h3>bye bye ♡</h3>
