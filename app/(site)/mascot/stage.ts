@@ -4,6 +4,7 @@ import { onSlotsChange, slots } from './registry'
 const FOV = 20
 const FIT = 1.04 // a little air around head-to-feet
 const FADE_MS = 100
+const LIGHT_AMBIENT = 1.2
 
 type Box = { l: number; t: number; r: number; b: number }
 const area = (b: Box) => Math.max(0, b.r - b.l) * Math.max(0, b.b - b.t)
@@ -65,6 +66,17 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
   }
   applyLilMaterials(root, mats, base, rig, { maxTextures: renderer.capabilities.maxTextures })
   scene.add(root)
+  // Light theme: she sits on a bright pink page, so lift the ambient ~20 % to read as she does on dark.
+  const ambientLight = scene.children.find((c): c is import('three').AmbientLight => (c as import('three').AmbientLight).isAmbientLight)
+  const syncTheme = () => {
+    if (ambientLight) ambientLight.intensity = document.documentElement.dataset.theme === 'light' ? LIGHT_AMBIENT : 1
+  }
+  syncTheme()
+  const themeMo = new MutationObserver(() => {
+    syncTheme()
+    wake()
+  })
+  themeMo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
   const life = createLife(root, { reduced }) // once per load
   root.updateMatrixWorld(true)
   const box = new THREE.Box3().setFromObject(root)
@@ -218,6 +230,7 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
     clearTimeout(timer)
     io.disconnect()
     mo.disconnect()
+    themeMo.disconnect()
     offSlots()
     window.removeEventListener('resize', onResize)
     window.removeEventListener('scroll', wake)

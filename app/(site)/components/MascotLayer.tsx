@@ -19,7 +19,7 @@ export default function MascotLayer({ ready }: { ready: boolean }) {
   const failed = useRef(false)
 
   useEffect(() => {
-    if (!ready) return
+    if (!ready || process.env.NEXT_PUBLIC_MASCOT === '0') return // NEXT_PUBLIC_MASCOT=0 is the kill switch
     const mq = window.matchMedia('(min-width:768px)')
     const evaluate = () => setShow(!failed.current && mq.matches && hasWebGL())
     evaluate()
