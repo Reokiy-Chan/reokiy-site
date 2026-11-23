@@ -1,10 +1,10 @@
 import { captchaRequired } from '@/app/lib/captcha'
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { addVisit, updateVisitDuration, parseUA, detectBot, pseudonymizeIp } from '@/app/lib/data'
 import { touchPresence, dropPresence } from '@/app/lib/presence'
 import { geoFromHeaders, placeLabel } from '@/app/lib/geo'
 import { classifySource, recordVisit, recordSection, ensureBackfill, SECTIONS, type Section } from '@/app/lib/daily'
-import { appendEvent, recordThreat } from '@/app/lib/events'
+import { appendEvent, recordThreat, noTok } from '@/app/lib/events'
 import { hit } from '@/app/lib/ratelimit'
 import { readSettings, attackRateLimit, getTrueClientIp } from '@/app/lib/settings'
 
@@ -62,8 +62,10 @@ export async function POST(request: NextRequest) {
 
     const existingRk = request.cookies.get('rk_vid')?.value
     const existingLegacy = request.cookies.get('visitor_session')?.value
-    const visitorId = existingRk ?? existingLegacy ?? crypto.randomUUID()
-    const isNewVisitor = !existingRk && !existingLegacy
+    // Cookie-less clients: fall back to the client session id, and count a new visitor once per session
+    const cookieless = !existingRk && !existingLegacy
+    const visitorId = existingRk ?? existingLegacy ?? sessionId ?? crypto.randomUUID()
+    const isNewVisitor = cookieless && (sessionId ? (await hit('nv:' + sessionId, 1800).catch(() => 1)) === 1 : true)
     const geoInfo = geoFromHeaders(request.headers)
 
     // Bot swarm detection: a burst of bot requests from one pseudonymised ip
@@ -81,7 +83,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true })
     }
 
-    ensureBackfill().catch(() => {})
+    after(() => ensureBackfill().catch(() => {}))
 
     await addVisit({
       page, timestamp: new Date().toISOString(),
@@ -98,7 +100,7 @@ export async function POST(request: NextRequest) {
       const isNewSession = sessionId ? (await hit('ses:' + sessionId, 1800).catch(() => 1)) === 1 : true
       await recordVisit({ visitorId, isNewVisitor, isNewSession, geo: geoInfo, source }).catch(() => {})
       if (isNewVisitor) {
-        const place = placeLabel(geoInfo)
+        const place = noTok(placeLabel(geoInfo))
         await appendEvent({
           kind: 'visit',
           text: 'new visitor' + (place ? ' · ' + place : '') + ' · came from {obj}',

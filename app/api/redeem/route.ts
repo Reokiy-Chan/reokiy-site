@@ -1,7 +1,7 @@
 import { captchaRequired } from '@/app/lib/captcha'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCodeByString, markUsed } from '@/app/lib/codes'
-import { appendEvent, recordThreat } from '@/app/lib/events'
+import { appendEvent, recordThreat, noTok } from '@/app/lib/events'
 import { recordCode } from '@/app/lib/daily'
 import { geoFromHeaders, placeLabel } from '@/app/lib/geo'
 import { pseudonymizeIp } from '@/app/lib/data'
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
   }
 
   const geo = geoFromHeaders(req.headers)
-  const place = placeLabel(geo)
+  const place = noTok(placeLabel(geo))
   appendEvent({ kind: 'code', text: 'someone redeemed {obj}' + (place ? ' · ' + place : ''), obj: entry.code, ...geo }).catch(() => {})
   recordCode().catch(() => {})
 

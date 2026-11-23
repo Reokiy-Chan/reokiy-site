@@ -14,6 +14,8 @@ export interface ConsoleEvent {
 
 const KV_KEY = 'reokiy:events'
 const MAX_EVENTS = 2000
+const READ_EVENTS = 500
+const RETENTION_S = 7 * 86400
 const MAX_AGE = 7 * 24 * 3600_000
 const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(process.cwd(), 'data')
 const FILE = path.join(DATA_DIR, 'events.json')
@@ -32,13 +34,21 @@ function fsWrite(list: ConsoleEvent[]): void {
   } catch {}
 }
 
+/** Strips the reserved "{obj}" token from user/geo-derived text so it cannot inject a bold slot. */
+export const noTok = (s: string | undefined | null): string => (s ?? '').replace(/\{obj\}/g, '')
+
 export async function appendEvent(e: Omit<ConsoleEvent, 'id' | 'ts'>): Promise<void> {
   try {
     const ev: ConsoleEvent = { ...e, id: crypto.randomUUID(), ts: Date.now() }
+    if (ev.obj) ev.obj = noTok(ev.obj)
+    if (ev.city) ev.city = noTok(ev.city)
     if (USE_KV) {
       const kv = await getRedis()
-      await kv.lpush(KV_KEY, JSON.stringify(ev))
-      await kv.ltrim(KV_KEY, 0, MAX_EVENTS - 1)
+      const p = kv.pipeline()
+      p.lpush(KV_KEY, JSON.stringify(ev))
+      p.ltrim(KV_KEY, 0, MAX_EVENTS - 1)
+      p.expire(KV_KEY, RETENTION_S)
+      await p.exec()
       return
     }
     fsWrite([ev, ...fsRead()].slice(0, MAX_EVENTS))
@@ -50,7 +60,7 @@ export async function listEvents(opts: { sinceMs?: number; kind?: EventKind; lim
   let list: ConsoleEvent[]
   if (USE_KV) {
     const kv = await getRedis()
-    const raw = await kv.lrange<ConsoleEvent | string>(KV_KEY, 0, MAX_EVENTS - 1)
+    const raw = await kv.lrange<ConsoleEvent | string>(KV_KEY, 0, READ_EVENTS - 1)
     list = raw.map(r => (typeof r === 'string' ? JSON.parse(r) : r) as ConsoleEvent)
   } else {
     list = fsRead()
@@ -68,7 +78,7 @@ export async function recordThreat(ipKey: string, label: string, geo: Geo): Prom
     const place = placeLabel(geo)
     await appendEvent({
       kind: 'threat',
-      text: `{obj}${place ? ` · ${place}` : ''}`,
+      text: `{obj}${place ? ` · ${noTok(place)}` : ''}`,
       obj: label, cc: geo.cc, city: geo.city, lat: geo.lat, lon: geo.lon,
     })
   } catch {}

@@ -1,5 +1,5 @@
 import { dayKey, readDays } from './daily'
-import { configuredPlatforms, readHistory, MANUAL, type Platform } from './socials'
+import { configuredPlatforms, readHistory, socialsVersion, MANUAL, type Platform } from './socials'
 import type { Range, StatsData } from '@/app/(console)/admin/lib/types'
 
 export const addDays = (key: string, n: number): string => {
@@ -39,7 +39,18 @@ const merge = (into: Record<string, number>, from: Record<string, number>) => {
   for (const [k, v] of Object.entries(from)) into[k] = (into[k] ?? 0) + v
 }
 
+const statsCache = new Map<Range, { at: number; day: string; ver: number; data: StatsData }>()
+
 export async function buildStats(range: Range): Promise<StatsData> {
+  const c = statsCache.get(range)
+  if (c && c.day === dayKey() && c.ver === socialsVersion && Date.now() - c.at < 60_000) return c.data
+  const ver = socialsVersion
+  const data = await computeStats(range)
+  statsCache.set(range, { at: Date.now(), day: dayKey(), ver, data })
+  return data
+}
+
+async function computeStats(range: Range): Promise<StatsData> {
   const n = range === '7d' ? 7 : range === '30d' ? 30 : 90
   const now = Date.now()
   const today = dayKey(now)

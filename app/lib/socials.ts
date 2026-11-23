@@ -37,7 +37,11 @@ function fsWrite(d: FileShape): void {
   writeFileSync(FILE, JSON.stringify(d))
 }
 
+/** Bumped on every write so in-memory caches of the histories can drop themselves. */
+export let socialsVersion = 0
+
 async function writeToday(p: Platform, count: number): Promise<void> {
+  socialsVersion++
   const day = dayKey()
   if (USE_KV) { await (await getRedis()).hset(kvKey(p), { [day]: count }); return }
   const d = fsRead()
@@ -102,6 +106,7 @@ export async function captureAuto(fail: string[] = []): Promise<Partial<Record<P
     }
   }))
   try {
+    if (!Object.values(results).some(r => r?.ok)) return results
     const now = Date.now()
     if (USE_KV) await (await getRedis()).set(LAST_AUTO, now)
     else { const d = fsRead(); d._lastAuto = now; fsWrite(d) }
@@ -109,9 +114,13 @@ export async function captureAuto(fail: string[] = []): Promise<Partial<Record<P
   return results
 }
 
+let captureInFlight = false
+
 export async function maybeCapture(maxAgeMs: number): Promise<void> {
+  if (captureInFlight) return
+  captureInFlight = true
   try {
     const last = USE_KV ? Number(await (await getRedis()).get(LAST_AUTO)) || 0 : Number(fsRead()._lastAuto) || 0
     if (Date.now() - last > maxAgeMs) await captureAuto()
-  } catch {}
+  } catch {} finally { captureInFlight = false }
 }

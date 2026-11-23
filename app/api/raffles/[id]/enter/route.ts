@@ -1,7 +1,7 @@
 import { pseudonymizeIp } from '@/app/lib/data'
 import { captchaRequired } from '@/app/lib/captcha'
 import { NextRequest, NextResponse } from 'next/server'
-import { appendEvent, recordThreat } from '@/app/lib/events'
+import { appendEvent, recordThreat, noTok } from '@/app/lib/events'
 import { recordRaffleEntry } from '@/app/lib/daily'
 import { geoFromHeaders, placeLabel } from '@/app/lib/geo'
 import { enterRaffle, listRaffles } from '@/app/lib/raffles'
@@ -33,10 +33,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const result = await enterRaffle(id, name, pseudonymizeIp(getTrueClientIp(req.headers)) ?? '')
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 })
   const geo = geoFromHeaders(req.headers)
-  const place = placeLabel(geo)
+  const place = noTok(placeLabel(geo))
   listRaffles().then(rs => {
     const title = rs.find(r => r.id === id)?.title ?? 'a giveaway'
-    return appendEvent({ kind: 'raffle', text: '@' + name + ' entered {obj}' + (place ? ' · ' + place : ''), obj: title, ...geo })
+    return appendEvent({ kind: 'raffle', text: '@' + noTok(name) + ' entered {obj}' + (place ? ' · ' + place : ''), obj: title, ...geo })
   }).catch(() => {})
   recordRaffleEntry().catch(() => {})
   return NextResponse.json({ ok: true })

@@ -172,7 +172,9 @@ const numMap = (o: Record<string, unknown> | null | undefined): Record<string, n
 }
 
 export async function readDays(from: string, to: string): Promise<DayAgg[]> {
-  await ensureBackfill().catch(() => {})
+  // Redis: fire-and-forget (days just show what exists until it lands). File mode is instant, so it still settles first.
+  if (USE_KV) void ensureBackfill().catch(() => {})
+  else await ensureBackfill().catch(() => {})
   const dates = datesBetween(from, to)
   if (!dates.length) return []
   if (USE_KV) {
@@ -210,15 +212,26 @@ let backfillRun: Promise<void> | null = null
 
 /** Once: rebuilds visits, countries and cities for days found in the visit log (non-bots), marked partial. */
 export function ensureBackfill(): Promise<void> {
-  if (!backfillRun) backfillRun = doBackfill().catch(e => { backfillRun = null; throw e })
+  if (!backfillRun) {
+    backfillRun = doBackfill()
+      .then(done => { if (!done) backfillRun = null })
+      .catch(e => { backfillRun = null; throw e })
+  }
   return backfillRun
 }
 
-async function doBackfill(): Promise<void> {
+const LOCK = 'reokiy:d:backfill-lock'
+type Pipe = ReturnType<Awaited<ReturnType<typeof getRedis>>['pipeline']>
+
+/** Resolves true when the backfill is complete (or already was), false when another instance holds the lock. */
+async function doBackfill(): Promise<boolean> {
+  let kv: Awaited<ReturnType<typeof getRedis>> | null = null
   if (USE_KV) {
-    const kv = await getRedis()
-    if (await kv.get(FLAG)) return
-  } else if (fsRead().backfilled) return
+    kv = await getRedis()
+    if (await kv.get(FLAG)) return true
+    // one instance at a time; the lock expires on its own if that instance dies
+    if ((await kv.set(LOCK, 1, { nx: true, ex: 300 })) === null) return false
+  } else if (fsRead().backfilled) return true
 
   const { visits } = await readVisits()
   type B = { visits: number; countries: Record<string, number>; cities: Record<string, number>; newCities: Record<string, number> }
@@ -240,20 +253,30 @@ async function doBackfill(): Promise<void> {
     }
   }
 
-  if (USE_KV) {
-    const kv = await getRedis()
+  if (kv) {
+    const cmds: ((p: Pipe) => void)[] = []
     for (const [date, b] of byDay) {
       const keys = { d: `reokiy:d:${date}`, dc: `reokiy:dc:${date}`, dcity: `reokiy:dcity:${date}`, dnew: `reokiy:dnew:${date}` }
-      await kv.del(keys.dc, keys.dcity, keys.dnew)
-      await kv.hset(keys.d, { visits: b.visits, partial: 1 })
-      await kv.expire(keys.d, TTL)
+      cmds.push(p => { p.del(keys.dc, keys.dcity, keys.dnew) })
+      cmds.push(p => { p.hset(keys.d, { visits: b.visits, partial: 1 }) })
+      cmds.push(p => { p.expire(keys.d, TTL) })
       for (const [key, map] of [[keys.dc, b.countries], [keys.dcity, b.cities], [keys.dnew, b.newCities]] as const) {
-        if (Object.keys(map).length) { await kv.hset(key, map); await kv.expire(key, TTL) }
+        if (Object.keys(map).length) { cmds.push(p => { p.hset(key, map) }); cmds.push(p => { p.expire(key, TTL) }) }
       }
     }
-    if (seen.size) await kv.sadd(CITY_SEEN, ...(seen as unknown as [string, ...string[]]))
-    await kv.set(FLAG, 1)
-    return
+    const seenArr = [...seen]
+    for (let i = 0; i < seenArr.length; i += 500) {
+      const chunk = seenArr.slice(i, i + 500) as [string, ...string[]]
+      cmds.push(p => { p.sadd(CITY_SEEN, ...chunk) })
+    }
+    for (let i = 0; i < cmds.length; i += 200) {
+      const p = kv.pipeline()
+      for (const c of cmds.slice(i, i + 200)) c(p)
+      await p.exec()
+    }
+    await kv.set(FLAG, 1) // last: a crash above just reruns the whole (idempotent) backfill
+    await kv.del(LOCK)
+    return true
   }
   const { days } = fsRead()
   for (const [date, b] of byDay) {
@@ -262,4 +285,5 @@ async function doBackfill(): Promise<void> {
     d.partial = true
   }
   fsWrite(days, true)
+  return true
 }

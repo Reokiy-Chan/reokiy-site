@@ -84,6 +84,13 @@ export async function touchPresence(
       lon: info.lon ?? existing?.lon,
     }
     await kv.hset(KV_KEY, { [sessionId]: entry })
+    if (Math.random() < 0.05) {
+      try {
+        const all = await kv.hgetall<Record<string, PresenceEntry>>(KV_KEY)
+        const stale = Object.entries(all ?? {}).filter(([, v]) => now - v.lastSeen > PRUNE_TTL).map(([k]) => k)
+        if (stale.length) await kv.hdel(KV_KEY, ...stale)
+      } catch {}
+    }
     return
   }
   const map = prune(fsRead())

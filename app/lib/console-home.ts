@@ -5,7 +5,7 @@ import { listRaffles } from './raffles'
 import { readSettings } from './settings'
 import { readLive } from './fansly-live'
 import { listTodo } from './todo'
-import { configuredPlatforms, readHistory, MANUAL } from './socials'
+import { configuredPlatforms, readHistory, socialsVersion, MANUAL } from './socials'
 import { addDays, isStale, latestOf } from './console-stats'
 import { MAP_VIEWS, type HomeData, type MapPoint, type MapView, type PeopleCard, type ViewData } from '@/app/(console)/admin/lib/types'
 
@@ -64,22 +64,43 @@ async function build30d(today: string): Promise<ViewData> {
   return data
 }
 
+let cache7: { at: number; key: string; data: Awaited<ReturnType<typeof readDays>> } | null = null
+async function read7d(today: string) {
+  if (cache7 && cache7.key === today && Date.now() - cache7.at < 60_000) return cache7.data
+  const data = await readDays(addDays(today, -6), today)
+  cache7 = { at: Date.now(), key: today, data }
+  return data
+}
+
+type Histories = { p: ReturnType<typeof configuredPlatforms>[number]; h: Record<string, number> }[]
+let cacheSoc: { at: number; ver: number; data: Histories } | null = null
+async function readSocials(): Promise<Histories> {
+  if (cacheSoc && cacheSoc.ver === socialsVersion && Date.now() - cacheSoc.at < 60_000) return cacheSoc.data
+  const ver = socialsVersion
+  const data = await Promise.all(configuredPlatforms().map(async p => ({ p, h: await safe(readHistory(p), {} as Record<string, number>) })))
+  cacheSoc = { at: Date.now(), ver, data }
+  return data
+}
+
 export async function buildHome(): Promise<HomeData> {
   const now = Date.now()
   const today = dayKey(now)
-  const [online, daysToday, d30, d7, events24, events, raffles, platformData, todo, settings, live] = await Promise.all([
+  const [online, daysToday, d30, d7, eventsAll, raffles, platformData, todo, settings, live] = await Promise.all([
     safe(getOnlineSessions(), []),
     safe(readDays(today, today), []),
     build30d(today),
-    safe(readDays(addDays(today, -6), today), []),
-    safe(listEvents({ sinceMs: now - 24 * 3600_000 }), [] as ConsoleEvent[]),
-    safe(listEvents({ limit: 30 }), [] as ConsoleEvent[]),
+    safe(read7d(today), []),
+    safe(listEvents(), [] as ConsoleEvent[]),
     safe(listRaffles(), []),
-    Promise.all(configuredPlatforms().map(async p => ({ p, h: await safe(readHistory(p), {} as Record<string, number>) }))),
+    safe(readSocials(), [] as Histories),
     safe(listTodo(), []),
     safe(readSettings(), null),
     safe(readLive(), null),
   ])
+
+  // events arrive newest-first: the 24h window and the 30-item feed both derive from one read
+  const events24 = eventsAll.filter(e => e.ts >= now - 24 * 3600_000)
+  const events = eventsAll.slice(0, 30)
 
   // live
   const liveCities: Record<string, number> = {}
