@@ -26,7 +26,8 @@ export default function MascotLayer({ ready }: { ready: boolean }) {
 
   useEffect(() => {
     if (!ready || process.env.NEXT_PUBLIC_MASCOT === '0') return // NEXT_PUBLIC_MASCOT=0 is the kill switch
-    const mq = window.matchMedia('(min-width:768px)')
+    // 3D only on desktops: wide screen AND a real mouse. Tablets and landscape phones keep the capsules.
+    const mq = window.matchMedia('(min-width:768px) and (hover:hover) and (pointer:fine)')
     const evaluate = () => setShow(!failed.current && mq.matches && hasWebGL())
     evaluate()
     mq.addEventListener('change', evaluate)
