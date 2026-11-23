@@ -7,16 +7,16 @@ import Link from 'next/link'   // ← añadido
 type Permission = 'admin' | 'owner'
 
 const NAV = [
-  { href: '/admin', label: 'Overview', icon: '◈' },
-  { href: '/admin/live', label: 'Live', icon: '◎' },
-  { href: '/admin/traffic', label: 'Traffic', icon: '⊡' },
-  { href: '/admin/sessions', label: 'Sessions', icon: '⊞' },
-  { href: '/admin/codes', label: 'Codes', icon: '⊛' },
-  { href: '/admin/raffles', label: 'Giveaways', icon: '🎲' },
-  { href: '/admin/fansly', label: 'Fansly Live', icon: '📺' },
-  { href: '/admin/settings', label: 'Settings', icon: '⚙' },
-  { href: '/admin/users', label: 'Users', icon: '👤' },
-  { href: '/admin/audit', label: 'Audit', icon: '📋' },
+  { href: '/admin/classic', label: 'Overview', icon: '◈' },
+  { href: '/admin/classic/live', label: 'Live', icon: '◎' },
+  { href: '/admin/classic/traffic', label: 'Traffic', icon: '⊡' },
+  { href: '/admin/classic/sessions', label: 'Sessions', icon: '⊞' },
+  { href: '/admin/classic/codes', label: 'Codes', icon: '⊛' },
+  { href: '/admin/classic/raffles', label: 'Giveaways', icon: '🎲' },
+  { href: '/admin/classic/fansly', label: 'Fansly Live', icon: '📺' },
+  { href: '/admin/classic/settings', label: 'Settings', icon: '⚙' },
+  { href: '/admin/classic/users', label: 'Users', icon: '👤' },
+  { href: '/admin/classic/audit', label: 'Audit', icon: '📋' },
 ]
 
 interface PendingMessage { text: string; from: string; at: string }
@@ -97,7 +97,7 @@ export default function AdminSidebar({ alertBanner = false }: { alertBanner?: bo
     setToggling(null)
   }
 
-  const isActive = (href: string) => href === '/admin' ? pathname === '/admin' : pathname.startsWith(href)
+  const isActive = (href: string) => href === '/admin/classic' ? pathname === '/admin/classic' : pathname.startsWith(href)
 
   // All users see all nav items; page-level auth handles access control.
   const visibleNav = NAV
@@ -297,7 +297,7 @@ export default function AdminSidebar({ alertBanner = false }: { alertBanner?: bo
 
                   {/* Acciones */}
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <Link href="/admin/account" onClick={() => { setProfileOpen(false); setOpen(false) }}
+                    <Link href="/admin/classic/account" onClick={() => { setProfileOpen(false); setOpen(false) }}
                       style={{ flex: 1, textAlign: 'center', padding: '7px 0', background: 'rgba(255,255,255,0.05)', border: '0.5px solid rgba(255,255,255,0.1)', borderRadius: 8, fontFamily: 'var(--font-body)', fontSize: 11, color: 'rgba(254,224,244,0.55)', textDecoration: 'none' }}>
                       ⚙ edit profile
                     </Link>

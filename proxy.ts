@@ -84,6 +84,12 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/', request.url))
   }
 
+  // Old panel pages moved under /admin/classic (runs before auth so logged-out users still end at login)
+  const moved = pathname.match(/^\/admin\/(account|audit|codes|fansly|geography|live|raffles|sessions|settings|traffic|users)(\/.*)?$/)
+  if (moved) {
+    return NextResponse.redirect(new URL(`/admin/classic/${moved[1]}${moved[2] ?? ''}${request.nextUrl.search}`, request.url), 308)
+  }
+
   if (pathname.startsWith('/admin') && !pathname.startsWith('/admin/login')) {
     // Same name as SESSION_COOKIE_NAME in app/lib/auth.ts (kept inline: auth.ts pulls in node-only modules)
     const token = request.cookies.get(process.env.NODE_ENV === 'development' ? 'admin_session_dev' : 'admin_session')?.value

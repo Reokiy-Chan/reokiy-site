@@ -4,8 +4,42 @@
     {
       "name": "linktree",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["next", "start", "-p", "3473"],
+      "runtimeArgs": [
+        "next",
+        "start",
+        "-p",
+        "3473"
+      ],
       "port": 3473
+    },
+    {
+      "name": "linktree-dev",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "next",
+        "dev",
+        "-p",
+        "3474"
+      ],
+      "port": 3474
+    },
+    {
+      "name": "linktree-filemode",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/dev-filemode.mjs"],
+      "port": 3475
+    },
+    {
+      "name": "mockups",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "3481", "-d", "E:/linktree/docs/mockups"],
+      "port": 3481
+    },
+    {
+      "name": "vrc2warudo-ui",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "3480", "-d", "C:/Users/NICKE/AppData/Local/Temp/claude/E--linktree/c36b0816-7f2b-4e6b-b107-894864851479/scratchpad/h"],
+      "port": 3480
     }
   ]
 }

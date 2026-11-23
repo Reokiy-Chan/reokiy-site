@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
-import AdminSidebar from './components/AdminSidebar'
+import AdminSidebar from './classic/components/AdminSidebar'
 import { readSettings } from '@/app/lib/settings'
 
 export const metadata: Metadata = {
