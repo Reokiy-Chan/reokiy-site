@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { setLoad } from '../mascot/progress'
+import { getLoad, setLoad } from '../mascot/progress'
 
 // Chrome's failIfMajorPerformanceCaveat does not flag ANGLE+SwiftShader, so the renderer string is checked too.
 const SOFTWARE_GL = /swiftshader|llvmpipe|softpipe|software|basic render|warp/i
@@ -68,6 +68,7 @@ export default function MascotLayer({ ready }: { ready: boolean }) {
       if (ric) window.cancelIdleCallback(idle)
       else clearTimeout(idle)
       dispose?.()
+      if (getLoad().state !== 'off') setLoad({ state: 'pending', pct: 0 })
     }
   }, [show])
 

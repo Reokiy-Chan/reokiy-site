@@ -71,10 +71,11 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
     let ending = false
     const drop = () => {
       const g = document.getElementById('lgm')
-      if (!legsOn.current || !g) return morph()
+      if (!legsOn.current || !g) { setPose('idle'); return morph() }
       setPose('flail')
       const a = g.animate([{ transform: 'translateY(-35%)' }, { transform: 'translateY(130vh)' }], { duration: 520, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' })
-      a.finished.then(() => live && morph(), () => live && morph())
+      const fin = () => { if (!live) return; setPose('idle'); morph() }
+      a.finished.then(fin, fin)
     }
     const end = () => {
       if (ending) return
@@ -100,6 +101,7 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
     // legs in the ceiling once she is ready
     const arm = () => {
       const l = getLoad()
+      if (l.state === 'off' && !legsOn.current) setLegs(false)
       if (l.state === 'ready' && !l.reduced && !legsOn.current && !ending) {
         legsOn.current = true
         setLegs(true)
@@ -126,6 +128,7 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
 
     return () => {
       live = false
+      setPose('idle')
       clearInterval(iv)
       clearInterval(jolt)
       off()
@@ -136,7 +139,7 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
   useEffect(() => { if (legs) setPose('kickLegs') }, [legs])
 
   return (
-    <div id="loader" className="loader" ref={root}>
+    <div id="loader" className="loader" ref={root} role="status" aria-label="Loading">
       <div className="sheetbg" ref={sheet} />
       <div className="word" id="lword" ref={word}>
         {[...'reokiy'].map((c, i) => <span key={i}>{c}</span>)}

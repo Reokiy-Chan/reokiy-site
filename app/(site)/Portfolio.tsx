@@ -45,12 +45,13 @@ export default function Portfolio({ gated, images, live }: { gated: boolean; ima
   const unlock = () => {
     document.body.classList.remove('locked')
     setPhase('done')
+    setTimeout(() => { const h = document.getElementById('home'); h?.setAttribute('tabindex', '-1'); h?.focus({ preventScroll: true }) }, 0)
   }
 
   return (
     <RedeemProvider>
       <TrackingBeacon />
-      <div inert={phase === 'gate'}>
+      <div inert={phase !== 'done'}>
         <Nav />
         <main>
           <Hero images={images} live={live} discord={discord} revealed={phase === 'done'} titleRef={heroTitle} panelRef={heroPanel} />

@@ -57,7 +57,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
   // with 3D coming, the slot stays out of sight until the model is ready
   const hidden0 = useRef(!getLoad().reduced && getLoad().state !== 'off')
   const samples = useRef<{ t: number; x: number; y: number }[]>([])
-  const down = useRef<{ x: number; y: number } | null>(null)
+  const down = useRef<{ x: number; y: number; id: number } | null>(null)
   const onPassRef = useRef(onPass)
   onPassRef.current = onPass
 
@@ -86,7 +86,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
       if (mascot.current) play(mascot.current, [{ transform: 'none' }, { transform: 'translateY(-26px) scale(.96,1.04)' }, { transform: 'none' }], { duration: 420, easing: BACK })
     }
     const check = (l: ReturnType<typeof getLoad>) => {
-      if (settled || !gm) return
+      if (used.current || settled || !gm) return
       if (l.state === 'off' || l.reduced) {
         settled = true
         gm.style.opacity = ''
@@ -138,6 +138,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
     const g = document.getElementById('gglass')!
     const onVis = () => document.hidden && launch(0, -1, true)
     document.addEventListener('visibilitychange', onVis)
+    if (document.hidden) { launch(0, -1, true); return () => document.removeEventListener('visibilitychange', onVis) }
     auto.current = setTimeout(() => launch(0, -1), 6000)
     ;(async () => {
       setPose('leanIn')
@@ -181,6 +182,8 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
       await play(sign.current!, [{ transform: 'none' }, { transform: 'translate(60vw,-60vh) rotate(160deg)' }], { duration: 700, easing: 'cubic-bezier(.5,-0.4,.7,.6)' })
       if (!alive.current) return
       if (three) {
+        if (getLoad().state !== 'ready') return pass()
+        yesBtn.current?.blur()
         setGlass(true) // the gm slot hides in the same render
         return
       }
@@ -195,6 +198,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
   }
 
   const no = () => {
+    used.current = true
     setDenied(true)
     setHurry(false)
     clearInterval(idle.current)
@@ -205,11 +209,11 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
   const pd = (e: RPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !e.isPrimary) return
     try { e.currentTarget.setPointerCapture(e.pointerId) } catch {}
-    down.current = { x: e.clientX, y: e.clientY }
+    down.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
     samples.current = [{ t: e.timeStamp, x: e.clientX, y: e.clientY }]
   }
   const pm = (e: RPointerEvent<HTMLDivElement>) => {
-    if (!down.current) return
+    if (!down.current || e.pointerId !== down.current.id) return
     const s = samples.current
     s.push({ t: e.timeStamp, x: e.clientX, y: e.clientY })
     while (s.length > 1 && e.timeStamp - s[0].t > 120) s.shift()
@@ -217,8 +221,8 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
   const pc = () => { down.current = null } // a cancelled gesture never launches
   const pu = (e: RPointerEvent<HTMLDivElement>) => {
     const d = down.current
+    if (!d || e.pointerId !== d.id) return
     down.current = null
-    if (!d) return
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return launch(0, -1)
     const a = samples.current[0]
     const dt = Math.max(1, e.timeStamp - a.t)

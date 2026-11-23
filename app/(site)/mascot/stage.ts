@@ -1,6 +1,6 @@
 import { MASCOT_OUTFIT, mascotBase } from './config'
 import { onSlotsChange, slots } from './registry'
-import { setLoad } from './progress'
+import { getLoad, setLoad } from './progress'
 import { getPose, onPose } from './director'
 
 const FOV = 20
@@ -206,6 +206,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     const inIntro = intro()
     for (const el of slots().values()) {
       if (inIntro !== el.hasAttribute('data-intro')) continue
+      if (inIntro && getLoad().reduced) continue
       const a = area(visible(el).vis)
       if (a > bestA) {
         best = el
