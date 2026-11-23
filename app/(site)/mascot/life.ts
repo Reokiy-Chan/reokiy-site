@@ -140,8 +140,8 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
       const ss = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
       const reach = ss((p - 0.25) / 0.2) * (1 - ss((p - 0.8) / 0.15))
       const e = reach * (1 - 0.35 * Math.sin(Math.min(1, Math.max(0, (p - 0.5) / 0.2)) * Math.PI))
-      put(`${rightArm}UpperArm`, [X, -85 * e * DEG], [Z, s(rightArm) * -8 * e * DEG])
-      put(`${rightArm}LowerArm`, [X, -25 * e * DEG])
+      put(`${rightArm}UpperArm`, [X, -82 * e * DEG], [Y, s(rightArm) * -35 * e * DEG])
+      put(`${rightArm}LowerArm`, [X, -20 * e * DEG])
       put('Head', [X, 4 * e * DEG])
     },
     boopBack(t, put, s) {

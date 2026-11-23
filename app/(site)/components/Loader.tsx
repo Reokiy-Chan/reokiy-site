@@ -24,6 +24,7 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
   done.current = onDone
   const [intro, setIntro] = useState(false)
   const [boop, setBoop] = useState(false)
+  const [booped, setBooped] = useState(false)
   const introOn = useRef(false)
   const boopFn = useRef<() => void>(() => {})
   const btn = useRef<HTMLButtonElement>(null)
@@ -90,6 +91,7 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
         if (!live || booped) return
         booped = true
         if (btn.current) btn.current.style.display = 'none'
+        setBooped(true)
         setPose('boopBack')
         const g = document.getElementById('lgm')
         const fin = () => { if (!live) return; setPose('idle'); morph() }
@@ -163,8 +165,8 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
       <div className="word" id="lword" ref={word}>
         {[...'reokiy'].map((c, i) => <span key={i}>{c}</span>)}
       </div>
-      <span className="hint" aria-live="polite">{boop ? 'boop her forehead ♡' : 'loading her world…'}</span>
-      {intro && <MascotSlot id="lgm" intro shot="bust" w={560} h={640} label="" />}
+      <span className="hint" aria-live="polite">{booped ? 'bonk ♡' : boop ? 'boop her forehead ♡' : 'loading her world…'}</span>
+      {intro && <MascotSlot id="lgm" intro shot="bust" w={720} h={640} label="" />}
       {boop && <button type="button" className="boop" ref={btn} aria-label="Boop her forehead" onClick={() => boopFn.current()} />}
       <span className="count" id="lcount" ref={count}>00</span>
       <div className="bar"><i id="lbar" ref={bar} /></div>
