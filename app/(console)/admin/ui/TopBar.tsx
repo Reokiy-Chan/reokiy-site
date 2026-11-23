@@ -84,7 +84,8 @@ export default function TopBar({ status, say, toast }: Props) {
       <button ref={airRef} type="button" className="onair" aria-pressed={isLive} disabled={busy} onClick={() => setAsk(isLive ? 'end' : 'start')}>● ON AIR</button>
       {ask && (
         <div className="airask" role="group" aria-label="confirm" onKeyDown={e => { if (e.key === 'Escape') cancel() }}>
-          <span className="q">{ask === 'start' ? 'go live and tell the fans?' : 'end the stream?'}</span>
+          <span className="q l">{ask === 'start' ? 'go live and tell the fans?' : 'end the stream?'}</span>
+          <span className="q s">{ask === 'start' ? 'go live?' : 'end it?'}</span>
           <button type="button" className="yes" disabled={busy} onClick={confirm}>yes</button>
           <button type="button" className="no" ref={noRef} onClick={cancel}>no</button>
         </div>

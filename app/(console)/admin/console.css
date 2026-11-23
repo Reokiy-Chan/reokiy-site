@@ -64,6 +64,7 @@
 .console .onair{display:flex;align-items:center;gap:8px;border:2px solid #4a2436;border-radius:8px;padding:5px 10px;font:900 13px var(--fd);letter-spacing:.06em;color:#9a7a88}
 .console .onair[aria-pressed="true"]{border-color:var(--cherry);color:#fff;background:var(--cherry)}
 .console .airask{display:flex;align-items:center;gap:8px;font:600 12px var(--fb);animation:console-bubin .4s var(--back) both}
+.console .airask .q.s{display:none}
 .console .airask button{padding:5px 10px;border-radius:8px;font:900 12px var(--fd)}
 .console .airask .yes{background:var(--pink);color:var(--night);box-shadow:0 3px 0 #a85a72}
 .console .airask .no{box-shadow:inset 0 0 0 1.5px var(--glass-line)}
@@ -213,6 +214,38 @@
 @keyframes console-rise{0%{transform:translateY(30%);opacity:0;filter:blur(4px)}}
 @keyframes console-toast{0%{transform:translateY(40px) scale(.7);opacity:0}}
 
+/* home: map, hud, alarm row, modules */
+.console .mapbox{position:absolute;inset:0}
+.console .mapsvg{position:absolute;inset:0}
+.console .mapsvg svg{width:100%;height:100%;display:block}
+.console .mapsvg path[data-cc]{stroke:#f0a0b8;opacity:.22;transition:opacity .7s ease}
+.console .mapsvg path[data-cc].hot{opacity:1}
+.console .mapsvg .gr{stroke:rgba(240,160,184,.07)}
+.console .mapsvg .coast{stroke:rgba(240,160,184,.18)}
+.console .hud{z-index:3;pointer-events:none}
+.console .hud .hk,.console .hud .feed,.console .hud .bot{pointer-events:auto}
+.console .hud .hk{align-self:start;gap:8px}
+.console .hud .feed{max-height:340px;overflow:hidden}
+.console .feed .ev{flex:none}
+.console .feed .ev.still{animation:none}
+.console .feed .ev b{font-weight:700;color:var(--pink)}
+.console .feed .ev.bad b{color:#ff8090}
+.console .alarmrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.console .alarmrow .cnt{font:700 12px var(--fb);color:#ff8090}
+.console .pbtn:disabled{opacity:.4;pointer-events:none}
+.console .ping.fresh .tip{opacity:1;transform:none}
+.console .notes{max-height:210px;overflow:auto}
+.console .notes .trow{display:flex;align-items:center;gap:4px}
+.console .notes .trow .del{width:auto;padding:2px 6px;color:#c41428;font:900 14px var(--fd);opacity:.45}
+.console .notes .trow .del:hover{opacity:1}
+.console .notes form{margin-top:6px}
+.console .notes input{width:100%;background:transparent;border:0;border-bottom:1.5px dashed #c9a3b1;font:13px var(--fb);color:#2b0613;padding:4px 0;outline:none}
+.console .notes input:focus-visible{border-bottom-color:#c41428}
+.console .notes input::placeholder{color:#2b0613;opacity:.45}
+.console .empty{font:500 12px/1.5 var(--fb);opacity:.75}
+.console .empty a{color:var(--pink);text-decoration:underline;text-underline-offset:3px}
+.console .lcd.caps{text-transform:uppercase}
+
 /* tablet: five modules do not fit in a row */
 @media (max-width:1100px){
   .console .mods{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -224,10 +257,21 @@
   .console .logo .full{display:none}
   .console .logo .short{display:inline}
   .console .status .stxt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  .console .airask .q{display:none}
+  .console .airask .q.l{display:none}
+  .console .airask .q.s{display:inline}
   .console .wallscr{height:360px}
-  .console .hud{grid-template-columns:1fr}
-  .console .hud .feed{grid-column:1;grid-row:3;align-self:end}
+  .console .mapbox{inset:auto;left:0;right:0;top:30px;height:200px}
+  .console .hud{display:flex;flex-direction:column;padding:12px 14px;gap:8px}
+  .console .hud .bot{display:contents}
+  .console .hud .hk{order:1}
+  .console .hud .sp{order:2;flex:1}
+  .console .hud .now{order:3}
+  .console .hud .alarmrow{order:4;margin-top:0}
+  .console .hud .feed{order:5;max-height:68px;overflow:hidden;align-self:stretch}
+  .console .alarmrow{gap:6px}
+  .console .alarmrow .pbtn{padding:6px 10px;font-size:12px}
+  .console .hud .views{order:6;margin-top:0;align-self:stretch;justify-content:space-between}
+  .console .hud .feed .ev{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .console .now .g{font-size:72px}
   .console .deck{transform:none;padding:14px 12px 30px;min-height:0}
   .console .mods{grid-template-columns:1fr}
