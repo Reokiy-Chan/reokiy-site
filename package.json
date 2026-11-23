@@ -8,7 +8,9 @@
     "postbuild": "next-sitemap",
     "start": "next start",
     "visual": "node tools/visual-check.mjs",
-    "scope": "node tools/css-scope.mjs"
+    "scope": "node tools/css-scope.mjs",
+    "dev:safe": "node scripts/dev-filemode.mjs",
+    "prod:safe": "node scripts/prod-filemode.mjs"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^13.3.0",
