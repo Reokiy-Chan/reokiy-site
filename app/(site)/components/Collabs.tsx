@@ -207,7 +207,7 @@ export default function Collabs() {
         {THOUGHTS.map(([id, l, b, s, th]) => (
           <i key={id} className="thought" id={id} style={{ left: `${l}vw`, bottom: `${b}vh`, width: s, height: s, transform: p > th ? 'scale(1)' : 'scale(0)' }} />
         ))}
-        <MascotSlot id="cm" w={150} h={290} caption={caption} style={{ left: `${-14 + 22 * seg(p, 0, 0.14)}vw`, bottom: '6vh' }} bodyRef={cmBody} />
+        <MascotSlot id="cm" w={180} h={350} caption={caption} style={{ left: `${-14 + 22 * seg(p, 0, 0.14)}vw`, bottom: '6vh' }} bodyRef={cmBody} />
         <div className={tip ? 'tip glass on' : 'tip glass'} id="tip" ref={tipEl}>
           <b>{col?.name}</b>
           <small>{col?.kind}</small>

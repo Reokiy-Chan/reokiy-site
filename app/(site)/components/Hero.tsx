@@ -292,7 +292,7 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
           </svg>
         </div>
       ))}
-      <MascotSlot id="hm" w={110} h={210} bodyRef={hmBody} captionRef={hmCap} />
+      <MascotSlot id="hm" w={170} h={330} bodyRef={hmBody} captionRef={hmCap} />
       <div className="story glass" id="story" title="replay" ref={story} onClick={() => void start()}>
         {STORY.map((s) => <span key={s}>{s}</span>)}
       </div>

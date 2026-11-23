@@ -231,7 +231,7 @@ export default function Commissions() {
           </div>
         ))}
       </div>
-      <MascotSlot id="cm" w={120} h={220} label={<>3D mascot<br />shopkeeper</>} caption={cap} bodyRef={cmBody} />
+      <MascotSlot id="cm" w={240} h={250} shot="bust" label={<>3D mascot<br />shopkeeper</>} caption={cap} bodyRef={cmBody} />
       <div className="counter" />
       <div className="bell" id="bell" ref={bell} title="ring me" role="button" tabIndex={0} aria-label="Ring the bell" onClick={ring} onKeyDown={onKey(ring)}>
         <svg viewBox="0 0 70 56" aria-hidden="true">

@@ -215,7 +215,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
           <span className="n">✦</span>
         </button>
       </div>
-      <MascotSlot id="lm" w={80} h={150} label="mascot" caption={cap} style={{ left: 'calc(36vw - 40px)', top: mTop }} />
+      <MascotSlot id="lm" w={180} h={200} shot="bust" label="mascot" caption={cap} style={{ left: 'calc(36vw - 90px)', top: mTop }} />
     </section>
   )
 }

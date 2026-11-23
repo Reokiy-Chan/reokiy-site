@@ -137,7 +137,7 @@ export default function Raffles() {
         onEntries={setEntries}
         onCaption={setCap}
       />
-      <MascotSlot id="rm" w={110} h={210} label={<>3D mascot<br />hugging the machine</>} caption={cap} />
+      <MascotSlot id="rm" w={190} h={370} label={<>3D mascot<br />hugging the machine</>} caption={cap} />
       <div className="winners">
         <span className="lbl">past winners</span>
         {raffle.winners.slice(0, 4).map((w, i) => (

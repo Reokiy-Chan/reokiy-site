@@ -232,7 +232,7 @@ export default function Stats() {
             })}
           </div>
         ))}
-        <MascotSlot id="sm" w={110} h={210} caption={caption} style={{ left: '4vw' }} bodyRef={smBody} />
+        <MascotSlot id="sm" w={170} h={330} caption={caption} style={{ left: '4vw' }} bodyRef={smBody} />
         <div className="track">
           <i id="tf" style={{ width: `${p * 100}%` }} />
           {[12.5, 37.5, 62.5, 87.5].map((l) => (

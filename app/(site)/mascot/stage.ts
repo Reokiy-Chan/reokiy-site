@@ -87,7 +87,7 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
       manager.onStart = () => (started = true)
       manager.onError = () => (failedTex = true)
       manager.onLoad = () => (failedTex ? reject(new Error('texture load failed')) : resolve())
-      applyLilMaterials(root, mats, base, rig, { maxTextures: renderer.capabilities.maxTextures, manager })
+      applyLilMaterials(root, mats, base, rig, { maxTextures: renderer.capabilities.maxTextures, manager, sticker: true })
       if (!started) resolve()
     })
     await texReady
@@ -117,10 +117,19 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
     root.updateMatrixWorld(true)
     const box = new THREE.Box3().setFromObject(root)
     const modelH = box.max.y - box.min.y
-    const midY = (box.max.y + box.min.y) / 2
-    const dist = (modelH * FIT) / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2))
-    camera.position.set(0, midY, dist)
-    camera.lookAt(0, midY, 0)
+    const top = box.max.y
+    // Framing per slot (data-shot): full body, or a bust close-up that lets the slot crop her.
+    const SHOTS = {
+      full: { vh: modelH * FIT, cy: (top + box.min.y) / 2 },
+      bust: { vh: modelH * 0.42, cy: top - modelH * 0.2 },
+      face: { vh: modelH * 0.22, cy: top - modelH * 0.1 },
+    }
+    const frameShot = (shot: string | undefined) => {
+      const f = SHOTS[shot as keyof typeof SHOTS] ?? SHOTS.full
+      camera.position.set(0, f.cy, f.vh / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2)))
+      camera.lookAt(0, f.cy, 0)
+    }
+    frameShot('full')
 
     // Compile every shader before the first reveal: no first-frame hitch.
     await renderer.compileAsync(scene, camera)
@@ -214,6 +223,7 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
         const now = performance.now()
         life.update((now - last) / 1000, pointer)
         last = now
+        frameShot(shown.dataset.shot)
         camera.aspect = fw / fh
         camera.updateProjectionMatrix()
         if (area(vis) > 0) {

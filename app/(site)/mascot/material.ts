@@ -46,6 +46,8 @@ export type LilOptions = {
   manager?: THREE.LoadingManager
   /** debug: output the PCSS shadow term only. */
   debugShadow?: boolean
+  /** spike: flatter "sticker" shading (hard toon steps, crisp cast shadows, less gloss). */
+  sticker?: boolean
 }
 
 // Same direction as the Unity spike (x mirrored for glTF); ambient flat 0.55 sRGB. Shadow frustum covers the whole body.
@@ -202,6 +204,9 @@ void main(){
   #if NUM_DIR_LIGHT_SHADOWS > 0
     shadow = pcss(directionalShadowMap[0], vDirectionalShadowCoord[0]);
   #endif
+  #if defined(STICKER) && !defined(SKIN)
+    shadow = smoothstep(0.45, 0.55, shadow); // crisp cast-shadow shapes, like a printed sticker; skin keeps the soft PCSS (her signature)
+  #endif
 
   vec3 col = albedo;
   #ifdef OUTLINE
@@ -217,6 +222,9 @@ void main(){
     #endif
     if (useShadowMask > 0.5) lns *= texture2D(tShadowBorder, vUv).r;
     float s1 = toon(lns, shadowBorder, shadowBlur);
+    #if defined(STICKER) && !defined(SKIN)
+      s1 = toon(lns, shadowBorder, 0.015);
+    #endif
     float sStr = shadowStrength;
     vec3 sc1 = shadowColor.rgb;
     #ifdef HAIR
@@ -284,6 +292,9 @@ void main(){
   {
     // page glow wrapping the silhouette: strongest on the side away from the key light, so she sits in the page instead of on it
     float er = smoothstep(0.45, 0.9, pow(1.0 - max(dot(Nbase, V), 0.0), 2.0));
+    #ifdef STICKER
+      er = smoothstep(0.55, 0.6, er) * 1.4; // one flat band of page colour at the edge
+    #endif
     col += envRim.rgb * envRim.a * er * (1.0 - 0.6 * max(dot(Nbase, L), 0.0));
   }
   if (useEmission > 0.5) col += texture2D(tEmission, vUv).rgb * emissionColor.rgb * emissionColor.a;
@@ -348,6 +359,7 @@ export function applyLilMaterials(root: THREE.Object3D, mats: MatsJson, base: st
     if (hair) defines.HAIR = ''
     if (/Body/.test(name)) defines.SKIN = ''
     if (opts.debugShadow) defines.DBGSHADOW = ''
+    if (opts.sticker) defines.STICKER = ''
     // lilToon "Transparent" with ZWrite on and a 0/255 alpha texture (Santa boots) is really a cutout: blending it unsorted gives faceted patches.
     const zCutout = /Boots1$/.test(nodeId) && sh.includes('Transparent') && !sh.includes('TwoPass') && (P._ZWrite ?? 0) > 0.5
     if (zCutout) {

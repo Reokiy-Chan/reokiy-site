@@ -222,7 +222,7 @@ export default function Journey() {
               <small id="ldt">{TIPS[tip]}</small>
             </div>
             <span className="beam" id="beam" ref={beam} />
-            <MascotSlot id="jm" w={100} h={190} label={<>3D mascot<br />respawning</>} caption={cap} className={glitch ? 'glitchy' : undefined} bodyRef={jmBody} />
+            <MascotSlot id="jm" w={160} h={310} label={<>3D mascot<br />respawning</>} caption={cap} className={glitch ? 'glitchy' : undefined} bodyRef={jmBody} />
             {err && <div className="gerr">{CORRUPT_ERROR}</div>}
           </div>
           <div className="meta">
