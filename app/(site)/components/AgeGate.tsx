@@ -97,6 +97,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
         setPose('holdSign')
         later(() => {
           if (used.current) return
+          if (!matchMedia("(min-width:768px)").matches) return
           setHurry(true)
           hop()
           idle.current = setInterval(hop, 4000)
@@ -120,7 +121,9 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
     launched.current = true
     clearTimeout(auto.current)
     setCue(false)
-    setPose('flail')
+    setPose("flail")
+    setSmudges([])
+    ;(document.activeElement as HTMLElement | null)?.blur?.()
     const g = document.getElementById('gglass')
     if (instant || !g) return pass()
     const dir = Math.sign(vx) || 1
@@ -193,12 +196,15 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
 
   const no = () => {
     setDenied(true)
+    setHurry(false)
+    clearInterval(idle.current)
     later(() => (location.href = 'https://www.google.com'), 1600)
   }
 
   // flick: the last 120 ms of the drag decide the throw
   const pd = (e: RPointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId)
+    if (e.button !== 0 || !e.isPrimary) return
+    try { e.currentTarget.setPointerCapture(e.pointerId) } catch {}
     down.current = { x: e.clientX, y: e.clientY }
     samples.current = [{ t: e.timeStamp, x: e.clientX, y: e.clientY }]
   }
@@ -208,6 +214,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
     s.push({ t: e.timeStamp, x: e.clientX, y: e.clientY })
     while (s.length > 1 && e.timeStamp - s[0].t > 120) s.shift()
   }
+  const pc = () => { down.current = null } // a cancelled gesture never launches
   const pu = (e: RPointerEvent<HTMLDivElement>) => {
     const d = down.current
     down.current = null
@@ -222,7 +229,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
 
   if (gone) return null
   return (
-    <div id="gate" ref={gate} className={out ? 'gate out' : 'gate'} role="dialog" aria-modal="true" aria-label="Age check">
+    <div id="gate" ref={gate} className={out ? "gate out" : "gate"} role="dialog" aria-modal="true" aria-label="Age check" aria-hidden={glass ? true : undefined}>
       <span className="g18">18+</span>
       <div className="gwrap">
         <MascotSlot
@@ -236,7 +243,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
           bodyRef={mascot}
           style={{ position: 'relative', opacity: hidden0.current ? 0 : undefined, display: glass ? 'none' : undefined }}
         />
-        {hurry && !glass && <div className="gbub" role="status">hurry up ♡</div>}
+        {hurry && !glass && !denied && <div className="gbub" role="status">hurry up ♡</div>}
         <div className="gsign" id="gsign" ref={sign} style={glass ? { visibility: "hidden" } : undefined}>
           {denied ? (
             <>
@@ -260,14 +267,14 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
       {glass && (
         <MascotSlot id="gglass" intro shot="glass" w={innerWidth} h={innerHeight} label="" style={{ transform: 'scale(.35) translateY(30%)' }} />
       )}
-      {glass && <div id="gglass-hit" onPointerDown={pd} onPointerMove={pm} onPointerUp={pu} onPointerCancel={pu} />}
+      {glass && <div id="gglass-hit" onPointerDown={pd} onPointerMove={pm} onPointerUp={pu} onPointerCancel={pc} />}
       {glass &&
         createPortal(
-          <div id="gate-fx">
+          <div id="gate-fx" role="dialog" aria-modal="true" aria-label="Launch her">
             {smudges.map((k) => <i key={k} className={`smudge s${k}`} />)}
             {cue && (
               <>
-                <span className="gcue">flick her away ↑</span>
+                <span className="gcue" role="status" aria-live="polite">flick her away ↑</span>
                 <button className="btnp glaunch" ref={launchBtn} onClick={() => launch(0, -1)}>launch her</button>
               </>
             )}

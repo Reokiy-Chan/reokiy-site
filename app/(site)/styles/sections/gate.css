@@ -28,3 +28,4 @@
 #gate-fx .gcue{position:absolute;left:50%;top:26px;translate:-50% 0;font:900 22px var(--fd);letter-spacing:-.02em;color:#fde8ef;padding:10px 22px;border-radius:999px;background:rgba(18,2,12,.62);backdrop-filter:blur(6px);animation:gate-cue 1.2s ease-in-out infinite}
 @keyframes gate-cue{50%{transform:translateY(-8px)}}
 #gate-fx .glaunch{position:absolute;left:50%;top:92px;translate:-50% 0;pointer-events:auto}
+@media (max-width:767px){#gate .gbub{display:none}}
