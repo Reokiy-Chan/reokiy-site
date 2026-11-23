@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getSession, verifyPassword, hashPassword } from '@/app/lib/auth'
-import { getUser, ensureRoot, toSafeUser, PERMISSIONS, updateUser, touchLastActive } from '@/app/lib/users'
+import { getSession, verifyPassword, hashPassword, createSessionToken, getAdminSecret, SESSION_COOKIE_NAME, SESSION_COOKIE_MAX_AGE } from '@/app/lib/auth'
+import { getUser, ensureRoot, toSafeUser, PERMISSIONS, updateUser, touchLastActive, MIN_PASSWORD_LENGTH } from '@/app/lib/users'
 import { appendAudit } from '@/app/lib/audit'
 
 export const runtime = 'nodejs'
@@ -47,8 +47,9 @@ export async function PATCH(req: NextRequest) {
       const { ok } = await verifyPassword(current, user.passwordHash ?? '')
       if (!ok) return NextResponse.json({ error: 'Wrong Password' }, { status: 400 })
     }
-    if (!next || next.length < 6) return NextResponse.json({ error: 'At Least 6 Characters' }, { status: 400 })
+    if (typeof next !== 'string' || next.length < MIN_PASSWORD_LENGTH) return NextResponse.json({ error: `At Least ${MIN_PASSWORD_LENGTH} Characters` }, { status: 400 })
     updates.passwordHash = await hashPassword(next)
+    updates.sessionsValidAfter = Date.now() // log out every other device
   }
 
   await updateUser(user.id, updates)
@@ -57,5 +58,14 @@ export async function PATCH(req: NextRequest) {
     action, actorId: session.uid, actorName: session.u, actorUsername: session.u,
     detail: updates.passwordHash ? 'password updated' : Object.keys(updates).join(', '),
   }).catch(() => {})
-  return NextResponse.json({ ok: true })
+  const res = NextResponse.json({ ok: true })
+  if (updates.passwordHash) {
+    // This device stays logged in with a fresh token issued after the cut-off
+    const token = createSessionToken({ uid: session.uid, u: session.u, r: session.r, p: session.p }, getAdminSecret())
+    res.cookies.set(SESSION_COOKIE_NAME, token, {
+      httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production',
+      maxAge: SESSION_COOKIE_MAX_AGE, path: '/',
+    })
+  }
+  return res
 }

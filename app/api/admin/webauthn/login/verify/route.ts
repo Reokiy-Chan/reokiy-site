@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createSessionToken, SESSION_COOKIE_NAME } from '@/app/lib/auth'
+import { createSessionToken, getAdminSecret, SESSION_COOKIE_NAME, SESSION_COOKIE_MAX_AGE } from '@/app/lib/auth'
 import { getUser, ensureRoot, updateUser } from '@/app/lib/users'
 import { verifyAuthenticationResponse } from '@simplewebauthn/server'
 import type { AuthenticatorTransportFuture } from '@simplewebauthn/server'
@@ -8,7 +8,7 @@ import { consumeChallenge, getRpConfig } from '@/app/lib/webauthn'
 export const runtime = 'nodejs'
 
 const COOKIE_NAME = SESSION_COOKIE_NAME
-const COOKIE_MAX_AGE = 60 * 60 * 24 * 7
+const COOKIE_MAX_AGE = SESSION_COOKIE_MAX_AGE
 
 export async function POST(req: NextRequest) {
   const body = await req.json()
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     },
   })
 
-  if (!verification.verified) {
+  if (!verification.verified || user.suspended || user.pendingSetup) {
     return NextResponse.json({ error: 'Verification failed' }, { status: 400 })
   }
 
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
     await updateUser(user.id, { webauthnCredentials: updatedCreds })
   }
 
-  const secret = process.env.ADMIN_SECRET ?? 'reokiy_secret_change_me'
+  const secret = getAdminSecret()
   const token = createSessionToken({
     uid: user.id, u: user.username, r: user.isRoot ? 'root' : 'user',
     p: user.isRoot ? 'all' : user.permissions,
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
 
   const responseJson = NextResponse.json({ ok: true })
   responseJson.cookies.set(COOKIE_NAME, token, {
-    httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production',
+    httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production',
     maxAge: COOKIE_MAX_AGE, path: '/',
   })
   return responseJson

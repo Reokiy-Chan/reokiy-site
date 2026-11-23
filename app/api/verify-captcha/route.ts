@@ -1,58 +1,38 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { readSettings } from '@/app/lib/settings'
+import { HUMAN_COOKIE, HUMAN_MAX_AGE, makeHumanCookie } from '@/app/lib/captcha'
+import { getTrueClientIp } from '@/app/lib/settings'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const CF_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
-const COOKIE_NAME = 'cf_verified'
-const COOKIE_MAX_AGE = 60 * 60 * 6 // 6 hours
 
+// The cookie is only ever handed out after Cloudflare confirms the token, and it is signed (see lib/captcha).
 export async function POST(req: NextRequest) {
   try {
     const { token } = await req.json() as { token?: string }
-    if (!token) return NextResponse.json({ error: 'No token' }, { status: 400 })
+    if (!token || typeof token !== 'string') return NextResponse.json({ error: 'No token' }, { status: 400 })
 
     const secret = process.env.CF_TURNSTILE_SECRET_KEY
     if (!secret) {
-      // No secret configured — bypass in dev or if not set up yet
-      const res = NextResponse.json({ ok: true, bypass: true })
-      res.cookies.set(COOKIE_NAME, '1', {
-        httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production',
-        maxAge: COOKIE_MAX_AGE, path: '/',
-      })
-      return res
+      // Turnstile not configured: nothing to verify and nothing is enforced either (see captchaRequired)
+      return NextResponse.json({ ok: true, bypass: true })
     }
 
-    const settings = await readSettings()
-    if (!settings.attackMode) {
-      // Attack mode is off — no need for CAPTCHA but honor the request anyway
-      const res = NextResponse.json({ ok: true })
-      res.cookies.set(COOKIE_NAME, '1', {
-        httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production',
-        maxAge: COOKIE_MAX_AGE, path: '/',
-      })
-      return res
-    }
-
-    // Verify with Cloudflare
-    const ip = req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? ''
+    const ip = getTrueClientIp(req.headers)
     const formData = new FormData()
     formData.append('secret', secret)
     formData.append('response', token)
     if (ip) formData.append('remoteip', ip)
 
-    const cfRes = await fetch(CF_VERIFY_URL, { method: 'POST', body: formData })
-    const cfData = await cfRes.json() as { success: boolean; 'error-codes'?: string[] }
-
-    if (!cfData.success) {
-      return NextResponse.json({ error: 'CAPTCHA verification failed', codes: cfData['error-codes'] }, { status: 403 })
-    }
+    const cfRes = await fetch(CF_VERIFY_URL, { method: 'POST', body: formData, signal: AbortSignal.timeout(5000) })
+    const cfData = await cfRes.json() as { success: boolean }
+    if (!cfData.success) return NextResponse.json({ error: 'CAPTCHA verification failed' }, { status: 403 })
 
     const res = NextResponse.json({ ok: true })
-    res.cookies.set(COOKIE_NAME, '1', {
+    res.cookies.set(HUMAN_COOKIE, makeHumanCookie()!, {
       httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production',
-      maxAge: COOKIE_MAX_AGE, path: '/',
+      maxAge: HUMAN_MAX_AGE, path: '/',
     })
     return res
   } catch (err) {

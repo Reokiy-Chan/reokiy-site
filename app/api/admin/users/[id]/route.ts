@@ -32,6 +32,25 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       text?: string
     }
 
+    // ── Who may touch whom ───────────────────────────────────────────────────
+    // root manages everyone; owners manage admins and plain users; admins only plain users.
+    // Anyone may dismiss their own message.
+    const self = target.id === session!.uid
+    const actorRoot = session!.r === 'root'
+    const actorOwner = canOwner(session)
+    if (!(self && body.action === 'dismissMessage')) {
+      const forbidden =
+        (target.isRoot && !actorRoot) ||
+        (target.permissions.includes('owner') && !actorRoot && !self) ||
+        (target.permissions.includes('admin') && !actorOwner)
+      if (forbidden) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    // Resetting someone's credentials hands their account to the actor: owners only, never on yourself
+    const credentialAction = body.action === 'resetOtp' || body.action === 'requirePasswordChange'
+    if ((credentialAction && !actorOwner) || ((credentialAction || body.action === 'suspend') && self)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
     // ── Actions ──────────────────────────────────────────────────────────────
 
     if (body.action === 'resetOtp') {
@@ -82,6 +101,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (typeof body.avatar === 'string') patch.avatar = body.avatar
     if (Array.isArray(body.permissions) && !target.isRoot) {
       patch.permissions = body.permissions.filter((p): p is Permission => (PERMISSIONS as readonly string[]).includes(p))
+      // Only root hands out or takes away 'owner'
+      const ownerChange = (patch.permissions as Permission[]).includes('owner') !== target.permissions.includes('owner')
+      if (ownerChange && !actorRoot) return NextResponse.json({ error: 'Only root can change owner rights' }, { status: 403 })
     }
     const updated = await updateUser(id, patch)
     await appendAudit({
@@ -100,6 +122,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   if (!canOwner(session)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const { id } = await params
   const targetUser = await getUser(id)
+  if (targetUser?.permissions.includes('owner') && session!.r !== 'root') {
+    return NextResponse.json({ error: 'Only root can remove an owner' }, { status: 403 })
+  }
   const r = await deleteUser(id)
   if (!r.ok) return NextResponse.json({ error: r.error }, { status: 400 })
   await appendAudit({

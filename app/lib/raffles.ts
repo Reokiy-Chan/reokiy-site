@@ -323,3 +323,11 @@ export async function duplicateRaffle(id: string): Promise<Raffle | null> {
   fsWrite(raffles)
   return copy
 }
+// ─── Public view ────────────────────────────────────────────────────────────
+// What anonymous visitors may see. Never the entry IPs, the ban list or the one-per-IP flag.
+export type PublicRaffle = Omit<Raffle, 'entryIps' | 'bannedUsernames' | 'onePerIp'>
+
+export function toPublicRaffle(r: Raffle): PublicRaffle {
+  const { entryIps: _ips, bannedUsernames: _banned, onePerIp: _one, ...pub } = r
+  return { ...pub, entries: r.entries.map(e => ({ discordUsername: e.discordUsername, enteredAt: e.enteredAt })) }
+}

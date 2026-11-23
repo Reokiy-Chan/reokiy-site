@@ -1,5 +1,6 @@
+import { captchaRequired } from '@/app/lib/captcha'
 import { NextRequest, NextResponse } from 'next/server'
-import { addVisit, updateVisitDuration, parseUA, detectBot } from '@/app/lib/data'
+import { addVisit, updateVisitDuration, parseUA, detectBot, pseudonymizeIp } from '@/app/lib/data'
 import { touchPresence, dropPresence } from '@/app/lib/presence'
 import { readSettings, attackRateLimit, getTrueClientIp } from '@/app/lib/settings'
 
@@ -18,12 +19,8 @@ export async function POST(request: NextRequest) {
       if (!attackRateLimit(ip)) {
         return NextResponse.json({ ok: false }, { status: 429 })
       }
-      // Captcha cookie check — only enforce when keys are actually configured
-      if (process.env.CF_TURNSTILE_SECRET_KEY) {
-        const cfVerified = request.cookies.get('cf_verified')?.value
-        if (!cfVerified) {
-          return NextResponse.json({ ok: false, captchaRequired: true }, { status: 403 })
-        }
+      if (captchaRequired(request, true)) {
+        return NextResponse.json({ ok: false, captchaRequired: true }, { status: 403 })
       }
     }
 
@@ -51,20 +48,15 @@ export async function POST(request: NextRequest) {
     const { browser, os, device } = parseUA(ua)
     const { isBot, reason: botReason } = detectBot(ua, request.headers)
 
-    let country: string | undefined, countryCode: string | undefined, city: string | undefined
-    let lat: number | undefined, lon: number | undefined
-
-    const isLocal = !ip || ip === '::1' || ip.startsWith('127.') || ip.startsWith('192.168.') || ip.startsWith('10.')
-    if (!isLocal && !isBot) {
-      // Skip geo lookup for bots — save quota
-      try {
-        const geo = await fetch(`http://ip-api.com/json/${ip}?fields=country,countryCode,city,lat,lon`, { signal: AbortSignal.timeout(2000) })
-        if (geo.ok) {
-          const g = await geo.json() as { country?: string; countryCode?: string; city?: string; lat?: number; lon?: number }
-          country = g.country; countryCode = g.countryCode; city = g.city; lat = g.lat; lon = g.lon
-        }
-      } catch {}
-    }
+    // Geo comes from Vercel's own edge headers: the visitor IP never leaves our infra (no ip-api.com).
+    const h = request.headers
+    const countryCode = h.get('x-vercel-ip-country') ?? undefined
+    const cityRaw = h.get('x-vercel-ip-city')
+    const city = cityRaw ? decodeURIComponent(cityRaw) : undefined
+    const num = (v: string | null) => (v != null && v !== '' && !Number.isNaN(Number(v)) ? Number(v) : undefined)
+    const lat = num(h.get('x-vercel-ip-latitude')), lon = num(h.get('x-vercel-ip-longitude'))
+    let country: string | undefined
+    try { country = countryCode ? new Intl.DisplayNames(['en'], { type: 'region' }).of(countryCode) : undefined } catch {}
 
     // Determine if new visitor (no sessionId cookie means first time)
     const existingSession = request.cookies.get('visitor_session')?.value
@@ -75,7 +67,7 @@ export async function POST(request: NextRequest) {
     await addVisit({
       page, timestamp: new Date().toISOString(),
       country, countryCode, city, lat, lon,
-      referrer: referrer || undefined, ip: ip || undefined,
+      referrer: referrer || undefined, ip: pseudonymizeIp(ip),
       ua, browser, os, device,
       sessionId: newSessionId, isNew,
       isBot, botReason,

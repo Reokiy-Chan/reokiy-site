@@ -36,3 +36,9 @@ public/lab/
 # the published mascot (skinned Airi, public/mascot/<outfit>/) IS committed; only public/lab/ above stays ignored
 !public/mascot/
 public/mascot/.*.build
+
+# security review 2026-11-23: runtime data and local files never go to the public repo
+/data/
+.claude/settings.local.json
+/test
+*.rar

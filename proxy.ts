@@ -11,12 +11,15 @@ async function verifyTokenEdge(token: string, secret: string): Promise<boolean> 
     )
     const sigBuffer = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payloadB64))
     const expected = Array.from(new Uint8Array(sigBuffer)).map(b => b.toString(16).padStart(2, '0')).join('')
-    return sig === expected
+    if (sig.length !== expected.length) return false
+    let diff = 0
+    for (let i = 0; i < sig.length; i++) diff |= sig.charCodeAt(i) ^ expected.charCodeAt(i)
+    return diff === 0
   } catch { return false }
 }
 
 // Decodes the JSON identity payload (does NOT verify — call verifyTokenEdge first)
-function decodePayload(token: string): { r?: string; setup?: boolean; p?: string[] | 'all' } | null {
+function decodePayload(token: string): { r?: string; setup?: boolean; p?: string[] | 'all'; iat?: number } | null {
   try {
     const [payloadB64] = token.split('.')
     const json = atob(payloadB64.replace(/-/g, '+').replace(/_/g, '/'))
@@ -33,8 +36,8 @@ let maintenanceCache: { value: boolean; at: number } = { value: false, at: 0 }
 const MAINTENANCE_TTL = 5_000
 
 async function fetchMaintenanceFlag(origin: string): Promise<boolean | null> {
-  const url = process.env.UPSTASH_REDIS_REST_URL
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN
+  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN
   if (url && token) {
     try {
       const res = await fetch(`${url}/get/reokiy:settings`, {
@@ -82,17 +85,19 @@ export async function proxy(request: NextRequest) {
   }
 
   if (pathname.startsWith('/admin') && !pathname.startsWith('/admin/login')) {
-    const token = request.cookies.get('admin_session')?.value
-    const secret = process.env.ADMIN_SECRET ?? 'reokiy_secret_change_me'
+    // Same name as SESSION_COOKIE_NAME in app/lib/auth.ts (kept inline: auth.ts pulls in node-only modules)
+    const token = request.cookies.get(process.env.NODE_ENV === 'development' ? 'admin_session_dev' : 'admin_session')?.value
+    const secret = process.env.ADMIN_SECRET // no fallback: a missing secret locks the panel instead of opening it
 
-    if (!token || !(await verifyTokenEdge(token, secret))) {
+    if (!token || !secret || !(await verifyTokenEdge(token, secret))) {
       return NextResponse.redirect(new URL('/admin/login', request.url))
     }
 
     const payload = decodePayload(token)
 
     // ✅ FIX: Si el payload no es JSON válido con identidad → rechazar
-    if (!payload || !payload.r) {
+    // Same 12 h lifetime as SESSION_TTL_MS; the API re-checks the user on every request
+    if (!payload || !payload.r || typeof payload.iat !== 'number' || Date.now() - payload.iat > 12 * 60 * 60 * 1000) {
       return NextResponse.redirect(new URL('/admin/login', request.url))
     }
 

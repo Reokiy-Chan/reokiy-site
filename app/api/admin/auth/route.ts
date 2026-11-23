@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createSessionToken, SESSION_COOKIE_NAME } from '@/app/lib/auth'
+import { createSessionToken, getAdminSecret, SESSION_COOKIE_NAME, SESSION_COOKIE_MAX_AGE, SETUP_COOKIE_MAX_AGE } from '@/app/lib/auth'
 import { resolveLogin, touchLastLogin, type AdminUser } from '@/app/lib/users'
 import { appendAudit } from '@/app/lib/audit'
+import { getCount, hit, clear } from '@/app/lib/ratelimit'
+import { getTrueClientIp } from '@/app/lib/settings'
 
 export const runtime = 'nodejs'
 
 const COOKIE_NAME = SESSION_COOKIE_NAME
-const COOKIE_MAX_AGE = 60 * 60 * 24 * 7 // 7 days
-const SETUP_MAX_AGE = 60 * 10           // 10 min — just long enough to finish setup
+// Brute-force limits: failures per account and per IP inside a 15 minute window
+const WINDOW_SEC = 15 * 60
+const MAX_FAILS_USER = 5
+const MAX_FAILS_IP = 20
 
 function sessionCookie(user: AdminUser, secret: string): string {
   return createSessionToken({
@@ -22,19 +26,30 @@ export async function POST(request: NextRequest) {
     const body = await request.json() as { username?: string; password?: string; securityKey?: string; method?: 'password' | 'key' }
     const method = body.method === 'key' ? 'key' : 'password'
     // Default username to 'root' so the old single-field flow keeps working
-    const username = (body.username ?? 'root').trim()
-    const credential = (method === 'key' ? body.securityKey : body.password) ?? ''
+    const username = String(body.username ?? 'root').trim().toLowerCase().slice(0, 64)
+    const credential = String((method === 'key' ? body.securityKey : body.password) ?? '').slice(0, 256)
 
     if (!credential) return NextResponse.json({ error: 'Missing credentials' }, { status: 400 })
 
-    const secret = process.env.ADMIN_SECRET ?? 'reokiy_secret_change_me'
+    const ip = getTrueClientIp(request.headers) || 'unknown'
+    const userKey = `login:u:${username}`, ipKey = `login:ip:${ip}`
+    const [userFails, ipFails] = await Promise.all([getCount(userKey), getCount(ipKey)])
+    if (userFails >= MAX_FAILS_USER || ipFails >= MAX_FAILS_IP) {
+      appendAudit({ action: 'login.locked', actorId: 'unknown', actorName: 'unknown', actorUsername: username, detail: `ip ${ip}` }).catch(() => {})
+      return NextResponse.json({ error: 'Too many attempts. Try again in 15 minutes.' }, { status: 429 })
+    }
+
+    const secret = getAdminSecret()
     const result = await resolveLogin(username, credential, method)
 
     if (!result.ok) {
-      await new Promise(r => setTimeout(r, 800)) // slow down brute force
+      await Promise.all([hit(userKey, WINDOW_SEC), hit(ipKey, WINDOW_SEC)])
+      await new Promise(r => setTimeout(r, 800))
       appendAudit({ action: 'login.fail', actorId: 'unknown', actorName: 'unknown', actorUsername: username, detail: result.error }).catch(() => {})
-      return NextResponse.json({ error: result.error }, { status: 401 })
+      // One generic message so the response never tells which usernames exist
+      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 })
     }
+    await clear(userKey)
 
     // First-time setup: issue a short-lived setup token, tell client to show modal
     if (result.kind === 'setup') {
@@ -44,8 +59,8 @@ export async function POST(request: NextRequest) {
       }, secret)
       const response = NextResponse.json({ ok: true, needsSetup: true, name: result.user.name })
       response.cookies.set(COOKIE_NAME, token, {
-        httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production',
-        maxAge: SETUP_MAX_AGE, path: '/',
+        httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production',
+        maxAge: SETUP_COOKIE_MAX_AGE, path: '/',
       })
       return response
     }
@@ -54,11 +69,12 @@ export async function POST(request: NextRequest) {
     appendAudit({ action: 'login.success', actorId: result.user.id, actorName: result.user.name, actorUsername: result.user.username }).catch(() => {})
     const response = NextResponse.json({ ok: true })
     response.cookies.set(COOKIE_NAME, sessionCookie(result.user, secret), {
-      httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production',
-      maxAge: COOKIE_MAX_AGE, path: '/',
+      httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production',
+      maxAge: SESSION_COOKIE_MAX_AGE, path: '/',
     })
     return response
-  } catch {
+  } catch (e) {
+    console.error('[admin/auth]', (e as Error).message)
     return NextResponse.json({ error: 'Server error' }, { status: 500 })
   }
 }

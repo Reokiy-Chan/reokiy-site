@@ -12,7 +12,7 @@ export type AuditAction =
   | 'fansly.update'
   | 'account.update' | 'account.password'
   | 'webauthn.register' | 'webauthn.delete'
-  | 'login.success' | 'login.fail'
+  | 'login.success' | 'login.fail' | 'login.locked'
 
 export interface AuditEntry {
   id: string

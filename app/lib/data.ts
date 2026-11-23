@@ -1,4 +1,5 @@
 import path from 'path'
+import { createHmac } from 'crypto'
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -118,6 +119,24 @@ function fsWrite(visits: Visit[]): void {
   } catch {}
 }
 
+// ─── Privacy ──────────────────────────────────────────────────────────────────
+// Visitor IPs are never stored: only a keyed hash (enough to count unique visitors, not reversible
+// without the server secret). Visits older than RETENTION_DAYS are dropped from every read.
+export const RETENTION_DAYS = 90
+
+export function pseudonymizeIp(ip: string): string | undefined {
+  const key = process.env.IP_HASH_KEY ?? process.env.ADMIN_SECRET
+  if (!ip || !key) return undefined
+  return 'h:' + createHmac('sha256', key).update(ip).digest('hex').slice(0, 16)
+}
+
+function applyRetention(visits: Visit[]): Visit[] {
+  const cutoff = Date.now() - RETENTION_DAYS * 86_400_000
+  return visits
+    .filter(v => Date.parse(v.timestamp) >= cutoff)
+    .map(v => (v.ip && !v.ip.startsWith('h:') ? { ...v, ip: pseudonymizeIp(v.ip) } : v)) // legacy raw IPs
+}
+
 // ─── Public async API ─────────────────────────────────────────────────────────
 
 export async function readVisits(): Promise<VisitsData> {
@@ -136,9 +155,9 @@ export async function readVisits(): Promise<VisitsData> {
         }
       }
     }
-    return { visits }
+    return { visits: applyRetention(visits) }
   }
-  return { visits: fsRead() }
+  return { visits: applyRetention(fsRead()) }
 }
 
 export async function addVisit(visit: Omit<Visit, 'id'>): Promise<void> {
@@ -149,7 +168,7 @@ export async function addVisit(visit: Omit<Visit, 'id'>): Promise<void> {
     await kv.ltrim(KV_KEY, 0, MAX_VISITS - 1)
     return
   }
-  const visits = fsRead()
+  const visits = applyRetention(fsRead())
   visits.push(v)
   if (visits.length > MAX_VISITS) visits.splice(0, visits.length - MAX_VISITS)
   fsWrite(visits)

@@ -1,3 +1,4 @@
+import { captchaRequired } from '@/app/lib/captcha'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCodeByString, markUsed } from '@/app/lib/codes'
 import { readSettings, attackRateLimit, getTrueClientIp } from '@/app/lib/settings'
@@ -9,6 +10,9 @@ export async function POST(req: NextRequest) {
   }
   if (settings.attackMode && !attackRateLimit(getTrueClientIp(req.headers))) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
+  }
+  if (captchaRequired(req, settings.attackMode)) {
+    return NextResponse.json({ error: 'Captcha required', captchaRequired: true }, { status: 403 })
   }
 
   const { code } = await req.json().catch(() => ({}))
