@@ -1,5 +1,5 @@
 // Which pose the 3D mascot should hold. The stage listens and forwards it to her animation.
-export type Pose = 'idle' | 'holdSign' | 'leanIn' | 'tapGlass' | 'flail' | 'kickLegs'
+export type Pose = 'idle' | 'holdSign' | 'leanIn' | 'tapGlass' | 'flail' | 'stareTry' | 'boopBack'
 
 let pose: Pose = 'idle'
 const subs = new Set<(p: Pose) => void>()

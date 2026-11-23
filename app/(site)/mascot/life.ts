@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Pose } from './director'
 
 // Procedural "life" for the Airi mascot: arms-down rest pose, breathing, sway, blink, head/neck look-at,
-// and named intro poses (holdSign, leanIn, tapGlass, flail, kickLegs).
+// and named intro poses (holdSign, leanIn, tapGlass, flail, stareTry, boopBack).
 // Bones are resolved through the Unity-humanoid map in scene.userData.humanoid (the rig's own bone names differ).
 // All motion is applied as WORLD-space deltas on top of each bone's rest quaternion, so it does not depend on
 // the bone's local axes (unknown for this export).
@@ -134,11 +134,23 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
       }
       put('Head', [X, -15 * DEG])
     },
-    kickLegs(t, put, s) {
-      const k = 35 * DEG * Math.sin(t * 2.5 * Math.PI * 2)
-      put('LeftUpperLeg', [X, k])
-      put('RightUpperLeg', [X, -k])
-      for (const side of SIDES) put(`${side}UpperArm`, [X, -160 * DEG], [Z, s(side) * 8 * DEG])
+    stareTry(t, put, s) {
+      // looks at the camera, reaches a hand toward the screen, hesitates, pulls back (4.5 s loop)
+      const p = (t % 4.5) / 4.5
+      const ss = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
+      const reach = ss((p - 0.25) / 0.2) * (1 - ss((p - 0.8) / 0.15))
+      const e = reach * (1 - 0.35 * Math.sin(Math.min(1, Math.max(0, (p - 0.5) / 0.2)) * Math.PI))
+      put(`${rightArm}UpperArm`, [X, -85 * e * DEG], [Z, s(rightArm) * -8 * e * DEG])
+      put(`${rightArm}LowerArm`, [X, -25 * e * DEG])
+      put('Head', [X, 4 * e * DEG])
+    },
+    boopBack(t, put, s) {
+      // head snaps back, arms fly up, the whole body tips backwards
+      put('Hips', [X, -14 * DEG])
+      put('Spine', [X, -18 * DEG])
+      put('Chest', [X, -12 * DEG])
+      put('Head', [X, -32 * DEG])
+      for (const side of SIDES) put(`${side}UpperArm`, [Z, s(side) * (140 * DEG + 12 * DEG * Math.sin(t * 14))])
     },
   }
   const poseNames = Object.keys(builders) as Exclude<Pose, 'idle'>[]
@@ -241,8 +253,8 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
         idleD.set('Hips', idleQ.Hips.setFromAxisAngle(Z, sw))
         idleD.set('Spine', idleQ.Spine.setFromAxisAngle(Z, -sw))
 
-        // look-at (off in flail and kickLegs)
-        const lookScale = 1 - Math.min(1, poseW.flail + poseW.kickLegs)
+        // look-at (off in flail, stareTry and boopBack)
+        const lookScale = 1 - Math.min(1, poseW.flail + poseW.stareTry + poseW.boopBack)
         const ty = pointer ? THREE.MathUtils.clamp(pointer.x * LOOK.yaw, -LOOK.yaw, LOOK.yaw) * lookScale : 0
         const tp = pointer ? THREE.MathUtils.clamp(pointer.y * LOOK.pitch, -LOOK.pitch, LOOK.pitch) * lookScale : 0
         ;[yaw, yawV] = damp(yaw, ty, yawV, dt)
@@ -258,7 +270,7 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
       }
 
       // poses: damp each weight toward its target, rebuild the active poses' deltas
-      const blend = target === 'flail' ? FLAIL_BLEND : POSE_BLEND
+      const blend = target === 'flail' || target === 'boopBack' ? FLAIL_BLEND : POSE_BLEND
       for (const n of poseNames) {
         ;[poseW[n], poseV[n]] = damp(poseW[n], n === target ? 1 : 0, poseV[n], dt, blend)
         if (n !== target && Math.abs(poseW[n]) < 1e-3) poseW[n] = poseV[n] = 0
