@@ -1,5 +1,7 @@
 import { MASCOT_OUTFIT, mascotBase } from './config'
 import { onSlotsChange, slots } from './registry'
+import { setLoad } from './progress'
+import { onPose } from './director'
 
 const FOV = 20
 const FIT = 1.04 // a little air around head-to-feet
@@ -24,6 +26,16 @@ function clippers(el: HTMLElement): HTMLElement[] {
 
 /** Resolves to a dispose function. Rejects if WebGL or the load fails. */
 export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promise<() => void> {
+  setLoad({ state: 'loading', pct: 0 })
+  try {
+    return await run(canvas, opts)
+  } catch (e) {
+    setLoad({ state: 'off' })
+    throw e
+  }
+}
+
+async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promise<() => void> {
   // Read once: life captures the rest pose at creation, so a later preference change is ignored until reload.
   const { reduced } = opts
   const THREE = await import('three')
@@ -68,10 +80,23 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
     const rig = createLightRig(scene)
     const base = mascotBase(MASCOT_OUTFIT).replace(/\/$/, '')
 
+    // GLB counts for 50% of the progress, textures for the other 50%. Never goes backwards.
+    let glbPct = 0
+    let texPct = 0
+    const report = () => {
+      const next = Math.round(glbPct * 50 + texPct * 50)
+      if (next > cur) setLoad({ pct: (cur = Math.min(next, 99)) })
+    }
+    let cur = 0
     const loader = new GLTFLoader()
     loader.setMeshoptDecoder(MeshoptDecoder)
     const [gltf, mats] = await Promise.all([
-      loader.loadAsync(`${base}/airi.glb`),
+      loader.loadAsync(`${base}/airi.glb`, (e) => {
+        if (e.lengthComputable && e.total > 0) {
+          glbPct = Math.min(1, e.loaded / e.total)
+          report()
+        }
+      }),
       fetch(`${base}/mats.json`).then((r) => {
         if (!r.ok) throw new Error(`mats.json ${r.status}`)
         return r.json()
@@ -85,6 +110,12 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
     const texReady = new Promise<void>((resolve, reject) => {
       const manager = new THREE.LoadingManager()
       manager.onStart = () => (started = true)
+      manager.onProgress = (_u, loaded, total) => {
+        if (total > 0) {
+          texPct = loaded / total
+          report()
+        }
+      }
       manager.onError = () => (failedTex = true)
       manager.onLoad = () => (failedTex ? reject(new Error('texture load failed')) : resolve())
       applyLilMaterials(root, mats, base, rig, { maxTextures: renderer.capabilities.maxTextures, manager, sticker: true })
@@ -113,7 +144,15 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
     })
     themeMo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     cleanups.push(() => themeMo.disconnect())
+    glbPct = 1
+    texPct = 1
     const life = createLife(root, { reduced }) // once per load
+    // Poses come from the director (the life module gains setPose in a later task).
+    const offPose = onPose((p) => {
+      ;(life as { setPose?: (p: string) => void }).setPose?.(p)
+      wake()
+    })
+    cleanups.push(offPose)
     root.updateMatrixWorld(true)
     const box = new THREE.Box3().setFromObject(root)
     const modelH = box.max.y - box.min.y
@@ -123,6 +162,8 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
       full: { vh: modelH * FIT, cy: (top + box.min.y) / 2 },
       bust: { vh: modelH * 0.42, cy: top - modelH * 0.2 },
       face: { vh: modelH * 0.22, cy: top - modelH * 0.1 },
+      legs: { vh: modelH * 0.55, cy: box.min.y + modelH * 0.28 },
+      glass: { vh: modelH * 0.16, cy: top - modelH * 0.11 },
     }
     const frameShot = (shot: string | undefined) => {
       const f = SHOTS[shot as keyof typeof SHOTS] ?? SHOTS.full
@@ -134,6 +175,7 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
     // Compile every shader before the first reveal: no first-frame hitch.
     await renderer.compileAsync(scene, camera)
     if (disposed) throw new Error('disposed')
+    setLoad({ state: 'ready', pct: 100 })
 
   canvas.style.opacity = '0'
   canvas.style.transition = reduced ? 'none' : `opacity ${FADE_MS}ms linear`
@@ -156,10 +198,14 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
     for (const a of c) vis = inter(vis, toBox(a.getBoundingClientRect()))
     return { full, vis }
   }
+  // Intro mode: while the page is locked (gate, loader) only slots marked data-intro draw, above the gate.
+  const intro = () => document.body.classList.contains('locked')
   const pick = (): HTMLElement | null => {
     let best: HTMLElement | null = null
     let bestA = 0
+    const inIntro = intro()
     for (const el of slots().values()) {
+      if (inIntro !== el.hasAttribute('data-intro')) continue
       const a = area(visible(el).vis)
       if (a > bestA) {
         best = el
@@ -179,7 +225,7 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
     shown = el
     shown?.classList.add('has-3d')
   }
-  const blocked = () => document.hidden || document.body.classList.contains('locked')
+  const blocked = () => document.hidden
 
   const frame = () => {
     raf = 0
@@ -191,6 +237,7 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
       clearTimeout(timer)
       return // woken by visibilitychange / body class / IO
     }
+    canvas.classList.toggle('intro', intro())
     const best = pick()
     if (!best && !switching) {
       canvas.style.opacity = '0'
@@ -274,6 +321,7 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
     e.preventDefault()
     slots().forEach((el) => el.classList.remove('has-3d'))
     canvas.style.opacity = '0'
+    setLoad({ state: 'off' })
     dispose()
   }
   canvas.addEventListener('webglcontextlost', onLost)

@@ -22,3 +22,6 @@ export function onSlotsChange(cb: () => void): () => void {
   listeners.add(cb)
   return () => listeners.delete(cb)
 }
+
+// Dev only: lets the Playwright script register a temporary slot.
+if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') (window as unknown as { __mascotRegister?: typeof registerSlot }).__mascotRegister = registerSlot

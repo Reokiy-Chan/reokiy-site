@@ -64,7 +64,7 @@ export default function Portfolio({ gated, images, live }: { gated: boolean; ima
           <Links live={live} discord={discord} />
         </main>
       </div>
-      <MascotLayer ready={phase === 'done'} />
+      <MascotLayer ready />
       <RhythmBreakers />
       {phase === 'loader' && <Loader onDone={unlock} heroTitle={heroTitle} heroPanel={heroPanel} />}
       {gateOpen && <AgeGate onPass={() => setPhase('loader')} />}

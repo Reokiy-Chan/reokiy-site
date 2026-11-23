@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { setLoad } from '../mascot/progress'
 
 // Chrome's failIfMajorPerformanceCaveat does not flag ANGLE+SwiftShader, so the renderer string is checked too.
 const SOFTWARE_GL = /swiftshader|llvmpipe|softpipe|software|basic render|warp/i
@@ -25,10 +26,17 @@ export default function MascotLayer({ ready }: { ready: boolean }) {
   const failed = useRef(false)
 
   useEffect(() => {
-    if (!ready || process.env.NEXT_PUBLIC_MASCOT === '0') return // NEXT_PUBLIC_MASCOT=0 is the kill switch
+    if (!ready) return
+    if (process.env.NEXT_PUBLIC_MASCOT === '0') return setLoad({ state: 'off' }) // NEXT_PUBLIC_MASCOT=0 is the kill switch
     // 3D only on desktops: wide screen AND a real mouse. Tablets and landscape phones keep the capsules.
     const mq = window.matchMedia('(min-width:768px) and (hover:hover) and (pointer:fine)')
-    const evaluate = () => setShow(!failed.current && mq.matches && hasWebGL())
+    const rm = window.matchMedia('(prefers-reduced-motion: reduce)')
+    // Reduced motion keeps today's intro (no 3D); so do mobile, no WebGL and a failed load.
+    const evaluate = () => {
+      const on = !failed.current && !rm.matches && mq.matches && hasWebGL()
+      if (!on) setLoad({ state: 'off' })
+      setShow(on)
+    }
     evaluate()
     mq.addEventListener('change', evaluate)
     return () => mq.removeEventListener('change', evaluate)
@@ -47,6 +55,7 @@ export default function MascotLayer({ ready }: { ready: boolean }) {
         .then((d) => (cancelled ? d() : (dispose = d)))
         .catch(() => {
           failed.current = true
+          setLoad({ state: 'off' })
           if (!cancelled) setShow(false)
         })
     }
