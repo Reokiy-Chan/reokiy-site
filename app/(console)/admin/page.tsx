@@ -1,3 +1,5 @@
+import { Wall, Mods } from './ui/Shell'
+
 export default function ConsoleHome() {
-  return <main className="console">home</main>
+  return <><Wall /><Mods /></>
 }

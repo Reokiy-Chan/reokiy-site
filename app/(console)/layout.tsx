@@ -14,7 +14,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1 }
 export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${gabarito.variable} ${onest.variable}`} suppressHydrationWarning>
-      <body>{children}</body>
+      <body style={{ margin: 0, background: '#0c0209' }}>{children}</body>
     </html>
   )
 }
