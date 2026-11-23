@@ -1,9 +1,15 @@
 'use client'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { anim, reducedMotion } from '../lib/motion'
+import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { createPortal } from 'react-dom'
+import { reducedMotion } from '../lib/motion'
+import { getLoad, onLoad } from '../mascot/progress'
+import { setPose } from '../mascot/director'
+import MascotSlot from './MascotSlot'
 import '../styles/sections/gate.css'
 
 const DAY = 864e5
+const BACK = 'cubic-bezier(.34,1.56,.64,1)'
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /** True when the gate may be skipped: no ?gate, and a fresh rk-age timestamp (or the rk_age cookie). */
 export function ageRemembered(): boolean {
@@ -29,57 +35,209 @@ function remember() {
 }
 
 export default function AgeGate({ onPass }: { onPass: () => void }) {
+  const gate = useRef<HTMLDivElement>(null)
   const sign = useRef<HTMLDivElement>(null)
   const mascot = useRef<HTMLDivElement>(null)
   const [out, setOut] = useState(false)
   const [denied, setDenied] = useState(false)
   const [gone, setGone] = useState(false)
+  const [glass, setGlass] = useState(false)
+  const [cue, setCue] = useState(false)
+  const [hurry, setHurry] = useState(false)
+  const [smudges, setSmudges] = useState<number[]>([])
   const alive = useRef(true)
   const used = useRef(false)
+  const launched = useRef(false)
   const yesBtn = useRef<HTMLButtonElement>(null)
+  const launchBtn = useRef<HTMLButtonElement>(null)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
+  const anims = useRef<Animation[]>([])
+  const idle = useRef<ReturnType<typeof setInterval>>(undefined)
+  const auto = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // with 3D coming, the slot stays out of sight until the model is ready
+  const hidden0 = useRef(!getLoad().reduced && getLoad().state !== 'off')
+  const samples = useRef<{ t: number; x: number; y: number }[]>([])
+  const down = useRef<{ x: number; y: number } | null>(null)
+  const onPassRef = useRef(onPass)
+  onPassRef.current = onPass
 
+  /** WAAPI that unmount can cancel; resolves true when it ran to the end. */
+  const play = (el: Element, kf: Keyframe[], o: KeyframeAnimationOptions) => {
+    const a = el.animate(kf, { fill: 'forwards', ...o })
+    anims.current.push(a)
+    return a.finished.then(() => true, () => false)
+  }
+  const later = (f: () => void, ms: number) => timers.current.push(setTimeout(f, ms))
+
+  const pass = () => {
+    if (!alive.current) return
+    setOut(true)
+    onPassRef.current()
+    later(() => setGone(true), 1100)
+  }
+
+  // sign holder: rises once the model is ready, then the impatience loop after 8 s with no answer
   useEffect(() => {
     alive.current = true
     yesBtn.current?.focus({ preventScroll: true })
+    const gm = document.getElementById('gm')
+    let settled = false
+    const hop = () => {
+      if (mascot.current) play(mascot.current, [{ transform: 'none' }, { transform: 'translateY(-26px) scale(.96,1.04)' }, { transform: 'none' }], { duration: 420, easing: BACK })
+    }
+    const check = (l: ReturnType<typeof getLoad>) => {
+      if (settled || !gm) return
+      if (l.state === 'off' || l.reduced) {
+        settled = true
+        gm.style.opacity = ''
+      } else if (l.state === 'ready') {
+        settled = true
+        play(gm, [{ transform: 'translateY(110%)' }, { transform: 'none' }], { duration: 700, easing: BACK })
+        gm.style.opacity = '1'
+        setPose('holdSign')
+        later(() => {
+          if (used.current) return
+          setHurry(true)
+          hop()
+          idle.current = setInterval(hop, 4000)
+        }, 8000)
+      }
+    }
+    const stop = onLoad(check)
+    check(getLoad())
     return () => {
       alive.current = false
+      stop()
       timers.current.forEach(clearTimeout)
+      clearInterval(idle.current)
+      clearTimeout(auto.current)
+      anims.current.forEach((a) => a.cancel())
     }
   }, [])
+
+  const launch = (vx = 0, vy = -1, instant = false) => {
+    if (launched.current || !alive.current) return
+    launched.current = true
+    clearTimeout(auto.current)
+    setCue(false)
+    setPose('flail')
+    const g = document.getElementById('gglass')
+    if (instant || !g) return pass()
+    const dir = Math.sign(vx) || 1
+    const x = Math.max(-2, Math.min(2, vx)) * 400
+    play(g, [{ transform: 'none' }, { transform: `translate(${x}px, -140vh) rotate(${dir * 540}deg) scale(.6)` }], { duration: 700, easing: 'cubic-bezier(.3,-0.3,.7,.4)' }).then((ok) => ok && pass())
+  }
+
+  // the fourth-wall act: she leans into the glass, knocks twice, then waits to be flicked
+  useEffect(() => {
+    if (!glass) return
+    let live = true
+    const g = document.getElementById('gglass')!
+    const onVis = () => document.hidden && launch(0, -1, true)
+    document.addEventListener('visibilitychange', onVis)
+    auto.current = setTimeout(() => launch(0, -1), 6000)
+    ;(async () => {
+      setPose('leanIn')
+      for (let i = 0; i < 50 && live && !g.classList.contains('has-3d'); i++) await sleep(20) // let the canvas swap to the glass framing
+      if (!live) return
+      await play(g, [{ transform: 'scale(.35) translateY(30%)' }, { transform: 'none' }], { duration: 650, easing: BACK })
+      if (!live || launched.current) return
+      await sleep(150)
+      setPose('tapGlass')
+      for (let i = 0; i < 2; i++) {
+        await sleep(i ? 190 : 60)
+        if (!live || launched.current) return
+        if (gate.current) play(gate.current, [{ transform: 'none' }, { transform: 'translate(-6px,3px)' }, { transform: 'translate(5px,-3px)' }, { transform: 'none' }], { duration: 120 })
+        setSmudges((s) => [...s, i])
+      }
+      await sleep(200)
+      if (!live || launched.current) return
+      setPose('leanIn')
+      setCue(true)
+    })()
+    return () => {
+      live = false
+      document.removeEventListener('visibilitychange', onVis)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [glass])
+
+  useEffect(() => {
+    if (cue) launchBtn.current?.focus({ preventScroll: true })
+  }, [cue])
 
   const yes = async () => {
     if (used.current) return
     used.current = true
     remember()
+    clearInterval(idle.current)
+    setHurry(false)
+    const l = getLoad()
+    const three = l.state === 'ready' && !l.reduced && !reducedMotion()
     if (!reducedMotion()) {
-      await anim(sign.current!, [{ transform: 'none' }, { transform: 'translate(60vw,-60vh) rotate(160deg)' }], { duration: 700, easing: 'cubic-bezier(.5,-0.4,.7,.6)' })
-      await anim(
+      await play(sign.current!, [{ transform: 'none' }, { transform: 'translate(60vw,-60vh) rotate(160deg)' }], { duration: 700, easing: 'cubic-bezier(.5,-0.4,.7,.6)' })
+      if (!alive.current) return
+      if (three) {
+        setGlass(true) // the gm slot hides in the same render
+        return
+      }
+      await play(
         mascot.current!,
         [{ transform: 'none' }, { transform: 'scale(1.15,.85)' }, { transform: 'translateY(-30px) scale(.9,1.1)' }, { transform: 'none' }],
-        { duration: 500, easing: 'cubic-bezier(.34,1.56,.64,1)' },
+        { duration: 500, easing: BACK },
       )
+      if (!alive.current) return
     }
-    if (!alive.current) return
-    setOut(true)
-    onPass()
-    timers.current.push(setTimeout(() => setGone(true), 1100))
+    pass()
   }
 
   const no = () => {
     setDenied(true)
-    timers.current.push(setTimeout(() => (location.href = 'https://www.google.com'), 1600))
+    later(() => (location.href = 'https://www.google.com'), 1600)
+  }
+
+  // flick: the last 120 ms of the drag decide the throw
+  const pd = (e: RPointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    down.current = { x: e.clientX, y: e.clientY }
+    samples.current = [{ t: e.timeStamp, x: e.clientX, y: e.clientY }]
+  }
+  const pm = (e: RPointerEvent<HTMLDivElement>) => {
+    if (!down.current) return
+    const s = samples.current
+    s.push({ t: e.timeStamp, x: e.clientX, y: e.clientY })
+    while (s.length > 1 && e.timeStamp - s[0].t > 120) s.shift()
+  }
+  const pu = (e: RPointerEvent<HTMLDivElement>) => {
+    const d = down.current
+    down.current = null
+    if (!d) return
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return launch(0, -1)
+    const a = samples.current[0]
+    const dt = Math.max(1, e.timeStamp - a.t)
+    const vx = (e.clientX - a.x) / dt
+    const vy = (e.clientY - a.y) / dt
+    if (vy < -0.5) launch(vx, vy)
   }
 
   if (gone) return null
   return (
-    <div id="gate" className={out ? 'gate out' : 'gate'} role="dialog" aria-modal="true" aria-label="Age check">
+    <div id="gate" ref={gate} className={out ? 'gate out' : 'gate'} role="dialog" aria-modal="true" aria-label="Age check">
       <span className="g18">18+</span>
       <div className="gwrap">
-        <div className="m gm" id="gm" style={{ '--w': '120px', '--h': '230px', position: 'relative' } as CSSProperties}>
-          <div className="body" ref={mascot}>3D mascot<br />holding the sign</div>
-        </div>
-        <div className="gsign" id="gsign" ref={sign}>
+        <MascotSlot
+          id="gm"
+          intro
+          shot="bust"
+          w={240}
+          h={300}
+          className="gm"
+          label={<>3D mascot<br />holding the sign</>}
+          bodyRef={mascot}
+          style={{ position: 'relative', opacity: hidden0.current ? 0 : undefined, display: glass ? 'none' : undefined }}
+        />
+        {hurry && !glass && <div className="gbub" role="status">hurry up ♡</div>}
+        <div className="gsign" id="gsign" ref={sign} style={glass ? { visibility: "hidden" } : undefined}>
           {denied ? (
             <>
               <h3>bye bye ♡</h3>
@@ -99,6 +257,23 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
           )}
         </div>
       </div>
+      {glass && (
+        <MascotSlot id="gglass" intro shot="glass" w={innerWidth} h={innerHeight} label="" style={{ transform: 'scale(.35) translateY(30%)' }} />
+      )}
+      {glass && <div id="gglass-hit" onPointerDown={pd} onPointerMove={pm} onPointerUp={pu} onPointerCancel={pu} />}
+      {glass &&
+        createPortal(
+          <div id="gate-fx">
+            {smudges.map((k) => <i key={k} className={`smudge s${k}`} />)}
+            {cue && (
+              <>
+                <span className="gcue">flick her away ↑</span>
+                <button className="btnp glaunch" ref={launchBtn} onClick={() => launch(0, -1)}>launch her</button>
+              </>
+            )}
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }
