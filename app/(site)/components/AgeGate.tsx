@@ -12,8 +12,11 @@ const BACK = 'cubic-bezier(.34,1.56,.64,1)'
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /** True when the gate may be skipped: no ?gate, and a fresh rk-age timestamp (or the rk_age cookie). */
+/** Temporary (owner's request): ask on every visit. Set to true to remember for 30 days again. */
+const REMEMBER_AGE = false
+
 export function ageRemembered(): boolean {
-  if (location.search.includes('gate')) return false
+  if (!REMEMBER_AGE || location.search.includes('gate')) return false
   try {
     const t = +(localStorage.getItem('rk-age') ?? 0)
     if (t && Date.now() - t < 30 * DAY) return true
@@ -263,7 +266,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
                 <button className="btnp" id="gyes" ref={yesBtn} onClick={yes}>yes, I’m 18+ ♡</button>
                 <button className="gno" id="gno" onClick={no}>no, get me out</button>
               </div>
-              <small>We’ll remember your answer on this device for 30 days.</small>
+              {REMEMBER_AGE && <small>We’ll remember your answer on this device for 30 days.</small>}
             </>
           )}
         </div>
