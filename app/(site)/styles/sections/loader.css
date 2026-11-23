@@ -12,4 +12,4 @@
 #loader .hint{position:absolute;left:4vw;bottom:4vh;font:600 13px var(--fb);letter-spacing:.1em;transition:opacity .3s}
 #loader.morph .count,#loader.morph .bar,#loader.morph .hint{opacity:0}
 #loader.done{display:none}
-#loader #lgm{position:fixed;left:calc(50% - 130px);top:0;transform:translateY(-35%);z-index:2}
+#loader #lgm{position:fixed;left:calc(50% - 195px);top:0;transform:translateY(-35%);z-index:2}

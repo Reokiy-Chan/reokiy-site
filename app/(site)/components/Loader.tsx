@@ -23,7 +23,6 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
   const done = useRef(onDone)
   done.current = onDone
   const [legs, setLegs] = useState(false)
-  const hint = useRef<HTMLSpanElement>(null)
   const legsOn = useRef(false)
 
   useEffect(() => {
@@ -90,7 +89,7 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
       if (real) {
         n = Math.min(100, Math.max(n, n + Math.ceil((l.pct - n) * 0.06)))
         show(n)
-        if ((l.state === 'ready' && Date.now() - t0 >= 1200 && n >= 100) || Date.now() - t0 >= 10000) end()
+        if ((l.state === 'ready' && Date.now() - t0 >= 1200 && n >= 100) || Date.now() - t0 >= 9500) end()
       } else {
         n = Math.min(100, n + Math.ceil(Math.random() * 6))
         show(n)
@@ -103,17 +102,15 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
       const l = getLoad()
       if (l.state === 'ready' && !l.reduced && !legsOn.current && !ending) {
         legsOn.current = true
-        if (hint.current) hint.current.textContent = "she's stuck. one sec…"
         setLegs(true)
       }
     }
     arm()
     const off = onLoad(arm)
-    let jolt: ReturnType<typeof setInterval> | undefined
-    jolt = setInterval(() => {
-        const g = document.getElementById('lgm')
-        if (g && legsOn.current && !ending) g.animate([{ transform: 'translateY(-35%)' }, { transform: 'translateY(-31%)' }, { transform: 'translateY(-35%)' }], { duration: 220 })
-      }, 1800)
+    const jolt = setInterval(() => {
+      const g = document.getElementById('lgm')
+      if (g && legsOn.current && !ending) g.animate([{ transform: 'translateY(-35%)' }, { transform: 'translateY(-31%)' }, { transform: 'translateY(-35%)' }], { duration: 220 })
+    }, 1800)
 
     function morph() {
       morphed = true
@@ -144,8 +141,8 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
       <div className="word" id="lword" ref={word}>
         {[...'reokiy'].map((c, i) => <span key={i}>{c}</span>)}
       </div>
-      <span className="hint" ref={hint}>loading her world…</span>
-      {legs && <MascotSlot id="lgm" intro shot="legs" w={260} h={360} label="" />}
+      <span className="hint">{legs ? "she's stuck. one sec…" : 'loading her world…'}</span>
+      {legs && <MascotSlot id="lgm" intro shot="legs" w={390} h={540} label="" />}
       <span className="count" id="lcount" ref={count}>00</span>
       <div className="bar"><i id="lbar" ref={bar} /></div>
     </div>
