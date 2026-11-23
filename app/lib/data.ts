@@ -20,6 +20,7 @@ export interface Visit {
   os?: string
   device?: string
   sessionId?: string
+  visitorId?: string
   isNew?: boolean
   duration?: number // seconds, set by updateVisitDuration
   isBot?: boolean

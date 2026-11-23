@@ -2,13 +2,16 @@ import { captchaRequired } from '@/app/lib/captcha'
 import { NextRequest, NextResponse } from 'next/server'
 import { addVisit, updateVisitDuration, parseUA, detectBot, pseudonymizeIp } from '@/app/lib/data'
 import { touchPresence, dropPresence } from '@/app/lib/presence'
-import { geoFromHeaders } from '@/app/lib/geo'
+import { geoFromHeaders, placeLabel } from '@/app/lib/geo'
+import { classifySource, recordVisit, recordSection, ensureBackfill, SECTIONS, type Section } from '@/app/lib/daily'
+import { appendEvent, recordThreat } from '@/app/lib/events'
+import { hit } from '@/app/lib/ratelimit'
 import { readSettings, attackRateLimit, getTrueClientIp } from '@/app/lib/settings'
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json() as { page?: string; referrer?: string; sessionId?: string; type?: string; duration?: number }
-    const { page = '/', referrer = '', sessionId, type = 'pageview', duration } = body
+    const body = await request.json() as { page?: string; referrer?: string; sessionId?: string; type?: string; duration?: number; section?: string }
+    const { page = '/', referrer = '', sessionId, type = 'pageview', duration, section } = body
 
     if (page.startsWith('/admin')) return NextResponse.json({ ok: true })
 
@@ -25,15 +28,19 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Heartbeat — keeps the session marked as online
-    if (type === 'heartbeat' && sessionId) {
-      await touchPresence(sessionId, { page })
+    // Presence is keyed by the visitor cookie, falling back to the client session id
+    const presenceKey = request.cookies.get('rk_vid')?.value ?? sessionId
+
+    // Heartbeat — keeps the visitor marked as online
+    if (type === 'heartbeat' && presenceKey) {
+      const sec = section && (SECTIONS as readonly string[]).includes(section) ? section : undefined
+      await touchPresence(presenceKey, { page, section: sec })
       return NextResponse.json({ ok: true })
     }
 
     // Explicit disconnect (sendBeacon on pagehide)
-    if (type === 'leave' && sessionId) {
-      await dropPresence(sessionId)
+    if (type === 'leave' && presenceKey) {
+      await dropPresence(presenceKey)
       return NextResponse.json({ ok: true })
     }
 
@@ -52,29 +59,58 @@ export async function POST(request: NextRequest) {
     // Geo comes from Vercel's own edge headers: the visitor IP never leaves our infra (no ip-api.com).
     const { cc: countryCode, country, city, lat, lon } = geoFromHeaders(request.headers)
 
-    // Determine if new visitor (no sessionId cookie means first time)
-    const existingSession = request.cookies.get('visitor_session')?.value
-    const isNew = !existingSession
+    const existingRk = request.cookies.get('rk_vid')?.value
+    const existingLegacy = request.cookies.get('visitor_session')?.value
+    const visitorId = existingRk ?? existingLegacy ?? crypto.randomUUID()
+    const isNewVisitor = !existingRk && !existingLegacy
+    const geoInfo = geoFromHeaders(request.headers)
 
-    const newSessionId = sessionId ?? existingSession ?? crypto.randomUUID()
+    // Bot swarm detection: a burst of bot requests from one pseudonymised ip
+    if (isBot) {
+      const ipKey = pseudonymizeIp(ip) ?? 'unknown'
+      const n = await hit('botb:' + ipKey, 60).catch(() => 0)
+      if (n === 10) await recordThreat(ipKey, 'bot swarm', geoInfo).catch(() => {})
+    }
+
+    // Section reached (humans only)
+    if (type === 'section') {
+      if (!isBot && section && (SECTIONS as readonly string[]).includes(section)) {
+        await recordSection(section as Section).catch(() => {})
+      }
+      return NextResponse.json({ ok: true })
+    }
+
+    ensureBackfill().catch(() => {})
 
     await addVisit({
       page, timestamp: new Date().toISOString(),
       country, countryCode, city, lat, lon,
       referrer: referrer || undefined, ip: pseudonymizeIp(ip),
       ua, browser, os, device,
-      sessionId: newSessionId, isNew,
+      sessionId: sessionId ?? visitorId, visitorId, isNew: isNewVisitor,
       isBot, botReason,
     })
 
-    // Only register presence for real users
+    // Aggregates, events and presence are for real users only
     if (!isBot) {
-      await touchPresence(newSessionId, { page, country, countryCode, city, lat, lon })
+      const source = classifySource(referrer, request.headers.get('host') ?? undefined)
+      const isNewSession = sessionId ? (await hit('ses:' + sessionId, 1800).catch(() => 1)) === 1 : true
+      await recordVisit({ visitorId, isNewVisitor, isNewSession, geo: geoInfo, source }).catch(() => {})
+      if (isNewVisitor) {
+        const place = placeLabel(geoInfo)
+        await appendEvent({
+          kind: 'visit',
+          text: 'new visitor' + (place ? ' · ' + place : '') + ' · came from {obj}',
+          obj: source,
+          cc: geoInfo.cc, city: geoInfo.city, lat: geoInfo.lat, lon: geoInfo.lon,
+        }).catch(() => {})
+      }
+      await touchPresence(visitorId, { page, countryCode, country, city, lat, lon })
     }
 
-    const response = NextResponse.json({ ok: true, sessionId: newSessionId })
-    if (isNew && !isBot) {
-      response.cookies.set('visitor_session', newSessionId, {
+    const response = NextResponse.json({ ok: true })
+    if (!existingRk && !isBot) {
+      response.cookies.set('rk_vid', visitorId, {
         httpOnly: true, sameSite: 'lax', maxAge: 60 * 60 * 24 * 365, path: '/',
       })
     }

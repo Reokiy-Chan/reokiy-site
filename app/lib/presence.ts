@@ -9,6 +9,7 @@ export interface PresenceEntry {
   lastSeen: number       // epoch ms
   connectedAt: number    // epoch ms
   page: string
+  section?: string
   country?: string
   countryCode?: string
   city?: string
@@ -64,7 +65,7 @@ async function readMap(): Promise<Record<string, PresenceEntry>> {
 
 export async function touchPresence(
   sessionId: string,
-  info: { page?: string; country?: string; countryCode?: string; city?: string; lat?: number; lon?: number },
+  info: { page?: string; section?: string; country?: string; countryCode?: string; city?: string; lat?: number; lon?: number },
 ): Promise<void> {
   const now = Date.now()
   if (USE_KV) {
@@ -75,6 +76,7 @@ export async function touchPresence(
       connectedAt: existing && now - existing.lastSeen < ONLINE_TTL ? existing.connectedAt : now,
       lastSeen: now,
       page: info.page ?? existing?.page ?? '/',
+      section: info.section ?? existing?.section,
       country: info.country ?? existing?.country,
       countryCode: info.countryCode ?? existing?.countryCode,
       city: info.city ?? existing?.city,
@@ -91,6 +93,7 @@ export async function touchPresence(
     connectedAt: existing && now - existing.lastSeen < ONLINE_TTL ? existing.connectedAt : now,
     lastSeen: now,
     page: info.page ?? existing?.page ?? '/',
+    section: info.section ?? existing?.section,
     country: info.country ?? existing?.country,
     countryCode: info.countryCode ?? existing?.countryCode,
     city: info.city ?? existing?.city,
