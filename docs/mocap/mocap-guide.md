@@ -2,41 +2,120 @@
 
 How to record the mascot's animations yourself with your VRChat full-body setup, for free. Hand me the clips and I wire them into the site. This guide grows as new animations are added.
 
-## Part 1 · Pipeline (set up once, repeat per take)
+## Part 1 · Step by step (for beginners)
 
-### Tools
+This part assumes your Index and Vive Trackers already work in VRChat with full-body tracking. Everything else is explained from zero. Take it slowly: the first time takes about an hour, after that a take is a few minutes.
 
-| Tool | Job | Link |
-|---|---|---|
-| Index + Vive Tracker 3.0 (hips + feet minimum) | Capture, same FBT as VRChat | you have it |
-| VRChat world **AnimRecStudio** | Record your movement (body + fingers, no face) | [world](https://vrchat.com/home/world/wrld_210c3cfe-3fc9-48e4-9a9f-f5ff31cb4ea5/info) |
-| **Json2Anim** v1.1 (Windows) | Reads the VRChat log, saves the take as JSON | [zip](https://github.com/taa829/AnimRec_Utilities/releases/download/v1.1-release/Json2Anim_release_v1.1.zip) · [README](https://github.com/taa829/AnimRec_Utilities) |
-| **JsonAnimImporter** v1.1 (Unity) | Turns the JSON into a humanoid `.anim` | [unitypackage](https://github.com/taa829/AnimRec_Utilities/releases/download/v1.1-release/JsonAnimImporter_v1.1.unitypackage) |
-| Your avatar's Unity project | Preview the clip on the avatar | you have it |
+### How it works, in one picture
 
-### One-time setup
+```
+You move in VRChat ──► the world "AnimRecStudio" writes your movement into VRChat's log file
+                   ──► Json2Anim (a small Windows program) reads that log and saves a .json file
+                   ──► JsonAnimImporter (inside Unity) turns the .json into an animation clip (.anim)
+                   ──► you send me the .anim, I put it on the site
+```
 
-1. In VRChat settings, turn on **debug log output** (Json2Anim needs it). Logs live in `C:\Users\<you>\AppData\LocalLow\VRChat\VRChat\`.
-2. Unzip Json2Anim into its own folder.
-3. Import `JsonAnimImporter_v1.1.unitypackage` into your avatar project. A **TaaDev** menu appears. Don't move the `JsonAnimImporter` folder afterwards.
+You need three free things: a VRChat world, a Windows program and a Unity add-on. Nothing is paid.
 
-### Recording tips
+---
 
-- Calibrate FBT as usual, standing straight, feet hip-width apart.
-- Use the same base avatar as the site (Airi / Serene) so hands and feet land right.
-- **Act in place.** The site moves her around the screen; you only perform.
-- Clear about 2×2 m. Falls go onto the bed or a mat.
-- Re-pair a jittery tracker before the take, not after.
+### Step 1 · Download the tools (10 min, once)
 
-### Each take
+1. Make a folder for everything, for example `Documents\mocap\`. Inside it make two more: `Documents\mocap\Json2Anim\` and `Documents\mocap\takes\`.
+2. Download **Json2Anim**: [Json2Anim_release_v1.1.zip](https://github.com/taa829/AnimRec_Utilities/releases/download/v1.1-release/Json2Anim_release_v1.1.zip).
+   - Right click the zip → **Extract All…** → choose `Documents\mocap\Json2Anim\`.
+   - Inside you should see `Json2Anim.exe`. That is the program you'll open every session.
+   - If Windows shows "Windows protected your PC" the first time you open it: click **More info → Run anyway**. It's a small unsigned community tool ([source page](https://github.com/taa829/AnimRec_Utilities)).
+3. Download **JsonAnimImporter**: [JsonAnimImporter_v1.1.unitypackage](https://github.com/taa829/AnimRec_Utilities/releases/download/v1.1-release/JsonAnimImporter_v1.1.unitypackage). Keep it in `Documents\mocap\`; you'll use it in Step 3.
 
-1. Start `Json2Anim.exe` and wait for **"Monitoring client log file..."**.
-2. In AnimRecStudio, stand in the card's **start pose**, record, act, end in the **end pose**, stop, export (the world writes it to the log; its in-world panels explain the buttons).
-3. Json2Anim shows a preview. Happy? **Export** and save as `<card name>.json`.
-4. Unity: **TaaDev → Anim Importer → Select file & Import clip** → save `<card name>.anim`. Leave keyframe reduction **off** (it makes motion look unnatural).
-5. Send me the `.anim` files (or the `.json`) in a `mocap/` folder.
+### Step 2 · Turn on VRChat's log (5 min, once)
 
-**Checklist:** starts and ends in the card's pose · loops close (last frame = first) · recorded in place · fingers clearly visible on hand-heavy cards · file named after the card.
+The recording world sends your movement through VRChat's log file, so the log must be on.
+
+1. Open VRChat (desktop or VR, either is fine for this).
+2. Open the **Settings** menu and look for the **Debug** / logging section. Turn on the option that enables **debug log output** (the [tool's README](https://github.com/taa829/AnimRec_Utilities) shows a screenshot of this toggle).
+3. You don't need to touch the log yourself, but it's good to know where it lives: press `Win + R`, paste `%USERPROFILE%\AppData\LocalLow\VRChat\VRChat` and press Enter. You'll see files called `output_log_….txt`. Json2Anim reads the newest one automatically.
+
+> Can't find the toggle? Don't worry yet. Do a test take (Step 4). If Json2Anim never shows a preview, the log is the reason; come back here.
+
+### Step 3 · Prepare Unity (15 min, once)
+
+You already have a Unity project for your avatar (the one you upload to VRChat from). We use it only to **look at** the clips; we don't upload anything.
+
+1. Open the project from the **VRChat Creator Companion** (or Unity Hub) as usual.
+2. Top menu: **Assets → Import Package → Custom Package…** → pick `JsonAnimImporter_v1.1.unitypackage` → in the window that opens click **Import**.
+3. Wait for Unity to finish. A new menu **TaaDev** appears in the top bar. If you see it, it worked.
+4. Important: **never move or rename** the `JsonAnimImporter` folder it created in your Project window.
+5. In the Project window, right click `Assets` → **Create → Folder**, name it `Mocap`. Your clips will go there.
+6. Make a test copy of your avatar so you never break the real one: in the Hierarchy, right click your avatar → **Duplicate**, rename the copy `Avatar_MocapPreview`, and hide the original (untick the checkbox next to its name in the Inspector).
+
+### Step 4 · Record a take (5 min per take)
+
+Do a first test with the card `idle` (Part 2): it's easy and shows whether everything works.
+
+1. **Open Json2Anim first.** Double-click `Json2Anim.exe`. Wait until it says **"Monitoring client log file..."**. Leave it open in the background.
+2. **Start VRChat in VR** with your trackers on, as you always do.
+3. **Change to the right avatar.** Use the same avatar as the site's mascot (Airi / Serene). With a different body shape, hands and feet won't land in the right place.
+4. **Go to the world.** Open the [AnimRecStudio world page](https://vrchat.com/home/world/wrld_210c3cfe-3fc9-48e4-9a9f-f5ff31cb4ea5/info), click **Invite Me**, and accept the invite in VRChat. Going alone is best (Invite or Private instance), so nobody walks into your shot.
+5. **Calibrate.** Stand straight, feet hip-width apart, arms relaxed, and calibrate full-body like always. Check in a mirror that knees and feet follow you well. If a tracker shakes, re-pair it now.
+6. **Clear your space.** About 2 × 2 m with nothing to trip on. For cards with falls, put the mattress, a sofa or a mat behind you.
+7. **Read the world's panels.** AnimRecStudio has its own in-world buttons and instructions to start, stop and export a recording. Read them once; they're the source of truth for which button does what.
+8. **Do the take:**
+   - Stand in the card's **start pose** and hold it for 1 second (that gives me a clean first frame).
+   - Press record in the world.
+   - Act the card. Exaggerate a little: cartoon, not realistic. Stay **in place**: the site moves her around the screen, you only perform.
+   - Finish in the card's **end pose** and hold it for 1 second.
+   - Press stop.
+9. **Export from the world.** Use the world's export button. This writes the take into the VRChat log, and Json2Anim picks it up by itself.
+10. **Look at Json2Anim** (take off the headset or use the desktop overlay). A preview of your take appears with a **Play** button. Watch it:
+    - Looks good → go to the next step.
+    - Not happy (tracker glitch, wrong pose, you laughed) → just record again. Nothing is saved until you export.
+
+### Step 5 · Save the take as a file (1 min)
+
+1. In Json2Anim click **Export**.
+2. A "Processing" window appears. Long takes can take a while; wait.
+3. Choose `Documents\mocap\takes\` and name the file exactly like the card, for example `idle.json`. If you do several attempts, add a number: `idle_2.json`.
+
+### Step 6 · Turn it into an animation clip in Unity (2 min)
+
+1. In Unity, top menu **TaaDev → Anim Importer**.
+2. Click **Select file & Import clip** and choose your `.json` (e.g. `idle.json`).
+3. When it asks where to save, choose `Assets/Mocap/` and keep the same name (`idle.anim`).
+4. **Keyframe reduction: leave it OFF.** It makes the file smaller but the movement looks robotic.
+
+### Step 7 · Check it on your avatar (2 min)
+
+1. Drag `idle.anim` from the Project window **onto `Avatar_MocapPreview`** in the Hierarchy. Unity creates a small animation controller for it automatically.
+2. Press **Play** (the ▶ at the top). Your avatar copy now moves like you did.
+3. Look for problems: feet sliding, hands passing through the body, a sudden jump at the start or end. If something looks wrong, record that card again; it's faster than fixing it.
+4. Press **Play** again to stop. Nothing you did in Play mode is saved, which is fine.
+
+> Never upload `Avatar_MocapPreview` to VRChat. It's only for looking.
+
+### Step 8 · Send them to me
+
+1. Put all your `.anim` files (or the `.json` files, either works) in one folder.
+2. Right click the folder → **Send to → Compressed (zipped) folder**.
+3. Send me the zip. I convert the clips for the site's model and hook each one to its moment.
+
+### Before you send: checklist
+
+- [ ] It starts and ends in the pose the card asks for, held ~1 second.
+- [ ] Loops (🔁) close: the end looks like the start, so it can repeat without a jump.
+- [ ] Recorded in place, no walking away.
+- [ ] Fingers look right on hand cards (`tapGlass`, `stareTry`, `knockKnock`).
+- [ ] File named after the card (`tapGlass.anim`).
+
+### If something goes wrong
+
+| Problem | Fix |
+|---|---|
+| Json2Anim never shows a preview | Check the debug log toggle (Step 2). Make sure Json2Anim was already open **before** you exported in the world. Restart Json2Anim and export again. |
+| There's no **TaaDev** menu in Unity | The package didn't import. Repeat Step 3.2 and click **Import** at the end. |
+| The clip shakes or legs twist | A tracker lost tracking. Re-pair it, recalibrate, record again. Avoid standing with your back to the base stations. |
+| Feet slide or float in the preview | Recalibrate standing straight; check your avatar's height and scale in VRChat. |
+| The take is very long and slow to process | Keep takes short: only the card, plus 1 second before and after. |
 
 ---
 
