@@ -163,7 +163,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
       bust: { vh: modelH * 0.42, cy: top - modelH * 0.2 },
       face: { vh: modelH * 0.22, cy: top - modelH * 0.1 },
       legs: { vh: modelH * 0.55, cy: box.min.y + modelH * 0.28 },
-      glass: { vh: modelH * 0.16, cy: top - modelH * 0.11 },
+      glass: { vh: modelH * 0.24, cy: top - modelH * 0.15 },
     }
     const frameShot = (shot: string | undefined) => {
       const f = SHOTS[shot as keyof typeof SHOTS] ?? SHOTS.full

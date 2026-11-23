@@ -111,10 +111,12 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
   }
   const builders: Record<Exclude<Pose, 'idle'>, Builder> = {
     holdSign(_t, put, s) {
-      for (const side of SIDES) {
-        put(`${side}UpperArm`, [X, -85 * DEG], [Z, s(side) * -14 * DEG])
-        put(`${side}LowerArm`, [X, -60 * DEG])
-      }
+      // presents the sign: arm toward the sign (screen right) lifted out, the other hand resting at the hip
+      const other: Side = rightArm === 'Right' ? 'Left' : 'Right'
+      put(`${rightArm}UpperArm`, [Z, s(rightArm) * 52 * DEG], [X, -20 * DEG])
+      put(`${rightArm}LowerArm`, [X, -25 * DEG])
+      put(`${other}UpperArm`, [Z, s(other) * -6 * DEG])
+      put(`${other}LowerArm`, [X, -75 * DEG])
       put('Head', [Z, -8 * DEG])
     },
     leanIn: lean,

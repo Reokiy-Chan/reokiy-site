@@ -5,7 +5,7 @@
 @keyframes gate-g18{50%{transform:scale(1.03) rotate(-1deg)}}
 #gate .gwrap{position:relative;display:flex;align-items:flex-end;gap:0}
 #gate .gm .body{border-color:#fde8ef}
-#gate .gsign{position:relative;width:min(420px,80vw);padding:28px;border-radius:26px;background:#fde8ef;color:#2b0613;margin-left:-30px;margin-bottom:60px;rotate:-3deg;box-shadow:0 30px 70px rgba(0,0,0,.5);transform-origin:20% 100%;animation:gate-sign 3s ease-in-out infinite}
+#gate .gsign{position:relative;width:min(420px,80vw);padding:28px;border-radius:26px;background:#fde8ef;color:#2b0613;margin-left:24px;margin-bottom:90px;rotate:-3deg;box-shadow:0 30px 70px rgba(0,0,0,.5);transform-origin:20% 100%;animation:gate-sign 3s ease-in-out infinite}
 @keyframes gate-sign{50%{transform:rotate(2deg) translateY(-4px)}}
 #gate .gsign h3{font-size:52px;line-height:.85;margin:8px 0 12px;color:#c41428}
 #gate .gsign p{font:500 16px/1.45 var(--fb)}
@@ -22,9 +22,9 @@
 #gate #gglass-hit:active{cursor:grabbing}
 #gate-fx{position:fixed;inset:0;z-index:460;pointer-events:none}
 #gate-fx .smudge{position:absolute;width:150px;height:150px;border-radius:50%;translate:-50% -50%;background:radial-gradient(circle,rgba(255,255,255,.34) 0 28%,rgba(255,255,255,.14) 52%,transparent 70%);animation:gate-smudge 2.4s ease-out forwards}
-#gate-fx .smudge.s0{left:58%;top:60%}
-#gate-fx .smudge.s1{left:61%;top:57%;scale:.8}
+#gate-fx .smudge.s0{left:90%;top:66%}
+#gate-fx .smudge.s1{left:87%;top:61%;scale:.8}
 @keyframes gate-smudge{from{opacity:0;transform:scale(.5)}12%{opacity:1;transform:scale(1)}to{opacity:.55}}
-#gate-fx .gcue{position:absolute;left:50%;bottom:104px;translate:-50% 0;font:900 22px var(--fd);letter-spacing:-.02em;color:#fde8ef;text-shadow:0 2px 14px rgba(0,0,0,.7);animation:gate-cue 1.2s ease-in-out infinite}
+#gate-fx .gcue{position:absolute;left:50%;top:26px;translate:-50% 0;font:900 22px var(--fd);letter-spacing:-.02em;color:#fde8ef;padding:10px 22px;border-radius:999px;background:rgba(18,2,12,.62);backdrop-filter:blur(6px);animation:gate-cue 1.2s ease-in-out infinite}
 @keyframes gate-cue{50%{transform:translateY(-8px)}}
-#gate-fx .glaunch{position:absolute;left:50%;bottom:36px;translate:-50% 0;pointer-events:auto}
+#gate-fx .glaunch{position:absolute;left:50%;top:92px;translate:-50% 0;pointer-events:auto}

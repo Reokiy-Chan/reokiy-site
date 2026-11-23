@@ -228,9 +228,9 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
         <MascotSlot
           id="gm"
           intro
-          shot="bust"
-          w={240}
-          h={300}
+          shot="full"
+          w={380}
+          h={560}
           className="gm"
           label={<>3D mascot<br />holding the sign</>}
           bodyRef={mascot}
