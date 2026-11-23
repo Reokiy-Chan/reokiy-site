@@ -21,6 +21,7 @@ export async function POST(request: NextRequest) {
     if (settings.attackMode) {
       // Rate limit check
       if (!attackRateLimit(ip)) {
+        recordThreat(pseudonymizeIp(ip) ?? 'unknown', 'flood', geoFromHeaders(request.headers)).catch(() => {})
         return NextResponse.json({ ok: false }, { status: 429 })
       }
       if (captchaRequired(request, true)) {

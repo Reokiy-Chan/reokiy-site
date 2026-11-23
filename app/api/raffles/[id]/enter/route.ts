@@ -1,7 +1,10 @@
 import { pseudonymizeIp } from '@/app/lib/data'
 import { captchaRequired } from '@/app/lib/captcha'
 import { NextRequest, NextResponse } from 'next/server'
-import { enterRaffle } from '@/app/lib/raffles'
+import { appendEvent, recordThreat } from '@/app/lib/events'
+import { recordRaffleEntry } from '@/app/lib/daily'
+import { geoFromHeaders, placeLabel } from '@/app/lib/geo'
+import { enterRaffle, listRaffles } from '@/app/lib/raffles'
 import { readSettings, attackRateLimit, getTrueClientIp  } from '@/app/lib/settings'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -10,6 +13,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'Giveaways are temporarily disabled' }, { status: 503 })
   }
   if (settings.attackMode && !attackRateLimit(getTrueClientIp(req.headers))) {
+    recordThreat(pseudonymizeIp(getTrueClientIp(req.headers)) ?? 'unknown', 'raffle spam', geoFromHeaders(req.headers)).catch(() => {})
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
   }
   if (captchaRequired(req, settings.attackMode)) {
@@ -28,5 +32,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // Only a keyed hash of the IP is kept (for one-per-IP raffles)
   const result = await enterRaffle(id, name, pseudonymizeIp(getTrueClientIp(req.headers)) ?? '')
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 })
+  const geo = geoFromHeaders(req.headers)
+  const place = placeLabel(geo)
+  listRaffles().then(rs => {
+    const title = rs.find(r => r.id === id)?.title ?? 'a giveaway'
+    return appendEvent({ kind: 'raffle', text: '@' + name + ' entered {obj}' + (place ? ' · ' + place : ''), obj: title, ...geo })
+  }).catch(() => {})
+  recordRaffleEntry().catch(() => {})
   return NextResponse.json({ ok: true })
 }

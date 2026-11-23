@@ -3,6 +3,9 @@ import { createSessionToken, getAdminSecret, SESSION_COOKIE_NAME, SESSION_COOKIE
 import { resolveLogin, touchLastLogin, type AdminUser } from '@/app/lib/users'
 import { appendAudit } from '@/app/lib/audit'
 import { getCount, hit, clear } from '@/app/lib/ratelimit'
+import { recordThreat } from '@/app/lib/events'
+import { geoFromHeaders } from '@/app/lib/geo'
+import { pseudonymizeIp } from '@/app/lib/data'
 import { getTrueClientIp } from '@/app/lib/settings'
 
 export const runtime = 'nodejs'
@@ -36,6 +39,7 @@ export async function POST(request: NextRequest) {
     const [userFails, ipFails] = await Promise.all([getCount(userKey), getCount(ipKey)])
     if (userFails >= MAX_FAILS_USER || ipFails >= MAX_FAILS_IP) {
       appendAudit({ action: 'login.locked', actorId: 'unknown', actorName: 'unknown', actorUsername: username, detail: `ip ${ip}` }).catch(() => {})
+      recordThreat(pseudonymizeIp(ip) ?? 'unknown', 'failed admin logins', geoFromHeaders(request.headers)).catch(() => {})
       return NextResponse.json({ error: 'Too many attempts. Try again in 15 minutes.' }, { status: 429 })
     }
 

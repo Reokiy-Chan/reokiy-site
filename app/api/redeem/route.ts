@@ -1,6 +1,10 @@
 import { captchaRequired } from '@/app/lib/captcha'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCodeByString, markUsed } from '@/app/lib/codes'
+import { appendEvent, recordThreat } from '@/app/lib/events'
+import { recordCode } from '@/app/lib/daily'
+import { geoFromHeaders, placeLabel } from '@/app/lib/geo'
+import { pseudonymizeIp } from '@/app/lib/data'
 import { readSettings, attackRateLimit, getTrueClientIp } from '@/app/lib/settings'
 
 export async function POST(req: NextRequest) {
@@ -9,6 +13,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Redeem is temporarily disabled' }, { status: 503 })
   }
   if (settings.attackMode && !attackRateLimit(getTrueClientIp(req.headers))) {
+    recordThreat(pseudonymizeIp(getTrueClientIp(req.headers)) ?? 'unknown', 'code guessing', geoFromHeaders(req.headers)).catch(() => {})
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
   }
   if (captchaRequired(req, settings.attackMode)) {
@@ -41,6 +46,11 @@ export async function POST(req: NextRequest) {
   if (!ok) {
     return NextResponse.json({ error: 'Code already used' }, { status: 410 })
   }
+
+  const geo = geoFromHeaders(req.headers)
+  const place = placeLabel(geo)
+  appendEvent({ kind: 'code', text: 'someone redeemed {obj}' + (place ? ' · ' + place : ''), obj: entry.code, ...geo }).catch(() => {})
+  recordCode().catch(() => {})
 
   return NextResponse.json({
     rewardType:        entry.rewardType,

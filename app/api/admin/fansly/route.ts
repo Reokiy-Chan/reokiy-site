@@ -6,6 +6,7 @@ import {
 } from '@/app/lib/fansly-live'
 import { announceLive, sendTest, channelStatus, type Channel } from '@/app/lib/fansly-notify'
 import { countSubs, pushConfigured } from '@/app/lib/fansly-push'
+import { appendEvent } from '@/app/lib/events'
 import { appendAudit } from '@/app/lib/audit'
 
 export const runtime = 'nodejs'
@@ -129,6 +130,7 @@ export async function POST(req: NextRequest) {
     }
     const { state, changed } = await startStream({ title: str(body?.title, 80), url: url ?? undefined })
     await audit(session!, 'go live', state.title)
+    appendEvent({ kind: 'live', text: 'you went {obj} on fansly', obj: 'live' }).catch(() => {})
     // Announce right away so the admin can see what each channel answered
     const notifications = changed ? await announceLive(state) : {}
     return NextResponse.json({ ...(await snapshot()), notifications })
@@ -137,6 +139,7 @@ export async function POST(req: NextRequest) {
   if (action === 'end') {
     await endStream()
     await audit(session!, 'end stream')
+    appendEvent({ kind: 'live', text: 'stream {obj}', obj: 'ended' }).catch(() => {})
     return NextResponse.json(await snapshot())
   }
 
