@@ -1,6 +1,9 @@
 'use client'
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { anim, reducedMotion } from '../lib/motion'
+import MascotSlot from './MascotSlot'
+import { getLoad, onLoad } from '../mascot/progress'
+import { setPose } from '../mascot/director'
 import '../styles/sections/loader.css'
 
 type Props = {
@@ -19,6 +22,9 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
   const bar = useRef<HTMLElement>(null)
   const done = useRef(onDone)
   done.current = onDone
+  const [legs, setLegs] = useState(false)
+  const hint = useRef<HTMLSpanElement>(null)
+  const legsOn = useRef(false)
 
   useEffect(() => {
     const L = root.current!, w = word.current!, bg = sheet.current!
@@ -60,15 +66,54 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
     })
     ;[...w.children].forEach((s, i) => later(() => s.classList.add('drop'), 200 + i * 90))
 
+    // real progress while 3D runs; today's random counter when there is none
+    const t0 = Date.now()
     let n = 0
+    let ending = false
+    const drop = () => {
+      const g = document.getElementById('lgm')
+      if (!legsOn.current || !g) return morph()
+      setPose('flail')
+      const a = g.animate([{ transform: 'translateY(-35%)' }, { transform: 'translateY(130vh)' }], { duration: 520, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' })
+      a.finished.then(() => live && morph(), () => live && morph())
+    }
+    const end = () => {
+      if (ending) return
+      ending = true
+      clearInterval(iv)
+      show(100)
+      later(drop, 350)
+    }
     iv = setInterval(() => {
-      n = Math.min(100, n + Math.ceil(Math.random() * 6))
-      show(n)
-      if (n >= 100) {
-        clearInterval(iv)
-        later(morph, 350)
+      const l = getLoad()
+      const real = l.state !== 'off' && !l.reduced
+      if (real) {
+        n = Math.min(100, Math.max(n, n + Math.ceil((l.pct - n) * 0.06)))
+        show(n)
+        if ((l.state === 'ready' && Date.now() - t0 >= 1200 && n >= 100) || Date.now() - t0 >= 10000) end()
+      } else {
+        n = Math.min(100, n + Math.ceil(Math.random() * 6))
+        show(n)
+        if (n >= 100) end()
       }
     }, 45)
+
+    // legs in the ceiling once she is ready
+    const arm = () => {
+      const l = getLoad()
+      if (l.state === 'ready' && !l.reduced && !legsOn.current && !ending) {
+        legsOn.current = true
+        if (hint.current) hint.current.textContent = "she's stuck. one sec…"
+        setLegs(true)
+      }
+    }
+    arm()
+    const off = onLoad(arm)
+    let jolt: ReturnType<typeof setInterval> | undefined
+    jolt = setInterval(() => {
+        const g = document.getElementById('lgm')
+        if (g && legsOn.current && !ending) g.animate([{ transform: 'translateY(-35%)' }, { transform: 'translateY(-31%)' }, { transform: 'translateY(-35%)' }], { duration: 220 })
+      }, 1800)
 
     function morph() {
       morphed = true
@@ -85,9 +130,13 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
     return () => {
       live = false
       clearInterval(iv)
+      clearInterval(jolt)
+      off()
       timers.forEach(clearTimeout)
     }
   }, [heroPanel, heroTitle])
+
+  useEffect(() => { if (legs) setPose('kickLegs') }, [legs])
 
   return (
     <div id="loader" className="loader" ref={root}>
@@ -95,7 +144,8 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
       <div className="word" id="lword" ref={word}>
         {[...'reokiy'].map((c, i) => <span key={i}>{c}</span>)}
       </div>
-      <span className="hint">loading her world…</span>
+      <span className="hint" ref={hint}>loading her world…</span>
+      {legs && <MascotSlot id="lgm" intro shot="legs" w={260} h={360} label="" />}
       <span className="count" id="lcount" ref={count}>00</span>
       <div className="bar"><i id="lbar" ref={bar} /></div>
     </div>
