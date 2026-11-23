@@ -21,6 +21,7 @@
 .console .bubble{background:var(--ink);color:var(--milk);border-radius:12px;padding:10px 12px;font:600 13px/1.35 var(--fb)}
 .console .alarm .bubble{background:var(--cherry);color:#fff}
 .console .up{color:#6fd48e}
+.console .down{color:var(--cherry)}
 .console .led{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 6px var(--ok);flex:none;display:inline-block}
 .console .alarm .led{background:var(--cherry);box-shadow:0 0 8px var(--cherry)}
 .console .maint .led{background:var(--idle);box-shadow:0 0 8px var(--idle)}

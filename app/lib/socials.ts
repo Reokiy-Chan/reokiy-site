@@ -91,7 +91,9 @@ export async function captureAuto(fail: string[] = []): Promise<Partial<Record<P
   await Promise.all(targets.map(async p => {
     try {
       if (fail.includes(p)) throw new Error('forced failure')
-      const n = Number(await FETCHERS[p]())
+      const raw = await FETCHERS[p]() as unknown
+      if (typeof raw !== 'number' && typeof raw !== 'string') throw new Error('bad value')
+      const n = Number(raw)
       if (!Number.isInteger(n) || n < 0) throw new Error('bad value')
       await writeToday(p, n)
       results[p] = { ok: true, count: n }

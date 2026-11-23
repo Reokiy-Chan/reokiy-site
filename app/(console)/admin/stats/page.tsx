@@ -98,7 +98,7 @@ export default function ConsoleStats() {
             <div className="kick">the web · last {RANGE_LABEL[range]}</div>
             <div className="sh">
               <em>{web ? fmtNum(web.total) : '·'}</em> {metric}{' '}
-              {web && <small className="up" style={{ fontSize: 16, letterSpacing: 0 }}>{web.delta}</small>}
+              {web && <small className={web.delta.startsWith('▼') ? 'down' : 'up'} style={{ fontSize: 16, letterSpacing: 0 }}>{web.delta}</small>}
             </div>
           </div>
           <div>
