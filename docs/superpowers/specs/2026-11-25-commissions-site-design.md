@@ -49,6 +49,10 @@ Language: English only, same voice as the main site (lowercase, ♡ sparingly, n
 | Intake | Orders enter the queue directly while there is room. The owner can **ban** a client temporarily (until a date) or permanently. A banned client cannot order. Reuse the raffle blacklist pattern. |
 | Delivery | The final link goes out as a **redeem code** from the existing codes system: the owner creates a code whose reward is the delivery link, and the client gets it on the order page and by DM, then redeems it. |
 | Data retention | Keep everything; nothing is deleted automatically (owner). |
+| Age gate | The same 18+ gate as reokiy.com. The acceptance is a cookie on `.reokiy.com`, so accepting on either site counts for both. |
+| Order form | The fields are editable per type in the admin (text, choice, date, file upload, checkbox). The 18+ confirmation is always present. |
+| Queue estimate | Configurable in the admin: either automatic (the average time of recent orders of that type × the orders ahead) or a manual time per type. |
+| Mascot | Present as the shopkeeper: she guides the process and reacts to your order, in the same style as reokiy.com. The details come in the visual design. |
 | Admin | A new commissions area in the existing admin console: orders, statuses, messages, payments, reviews, capacity, gallery, FAQ, TOS and add-ons. |
 
 ## Bot host (owner decision)
