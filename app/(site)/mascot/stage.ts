@@ -206,6 +206,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     const inIntro = intro()
     for (const el of slots().values()) {
       if (inIntro !== el.hasAttribute('data-intro')) continue
+      if (el.hasAttribute('data-away')) continue
       if (inIntro && getLoad().reduced) continue
       const a = area(visible(el).vis)
       if (a > bestA) {

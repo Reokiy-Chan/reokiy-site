@@ -8,6 +8,8 @@ import { useMockupMode } from '../lib/useMockupMode'
 import type { HeroLive } from './Hero'
 import MascotSlot from './MascotSlot'
 import { useRedeem } from './RedeemPopup'
+import { useArrival } from '../lib/useArrival'
+import { rememberedLine } from '../mascot/trip'
 import '../styles/sections/links.css'
 
 const RING: Record<string, string> = { online: '#3ba55d', idle: '#faa61a', dnd: '#ed4245' }
@@ -37,6 +39,8 @@ function lines(acts: { name: string; type: number; details?: string; state?: str
 export default function Links({ live, discord }: { live: HeroLive & { url?: string }; discord: ReturnType<typeof useDiscord> }) {
   const root = useRef<HTMLElement>(null)
   const head = useRef<HTMLHeadingElement>(null)
+  const slotEl = useRef<HTMLElement>(null)
+  useArrival('links', slotEl, { line: () => rememberedLine('links') })
   const redeem = useRedeem()
   const mockup = useMockupMode()
   const { data, error, avatarUrl } = discord
@@ -215,7 +219,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
           <span className="n">✦</span>
         </button>
       </div>
-      <MascotSlot id="lm" w={180} h={200} shot="bust" label="mascot" caption={cap} style={{ left: 'calc(36vw - 90px)', top: mTop }} />
+      <MascotSlot id="lm" slotRef={slotEl} w={180} h={200} shot="bust" label="mascot" caption={cap} style={{ left: 'calc(36vw - 90px)', top: mTop }} />
     </section>
   )
 }

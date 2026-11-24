@@ -43,14 +43,17 @@ export function dust(host: HTMLElement, x: number, y: number, n = 9): void {
 
 const eio = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 let gliding = 0
+let glideOn = false
+/** True while a nav glide is scrolling. */
+export const isGliding = (): boolean => glideOn
 let cancelBound = false
 
 /** Eased scroll to `target`, cancelled by wheel/touch; heading bump on arrival. */
 export function glideTo(target: HTMLElement): void {
   if (!cancelBound) {
     cancelBound = true
-    addEventListener('wheel', () => gliding++, { passive: true })
-    addEventListener('touchstart', () => gliding++, { passive: true })
+    addEventListener('wheel', () => { gliding++; glideOn = false }, { passive: true })
+    addEventListener('touchstart', () => { gliding++; glideOn = false }, { passive: true })
   }
   const y0 = scrollY
   const y1 = target.offsetTop
@@ -58,9 +61,11 @@ export function glideTo(target: HTMLElement): void {
   const id = ++gliding
   if (reducedMotion()) {
     scrollTo(0, y1)
+    glideOn = false
     return
   }
   const dur = cl(600 + (Math.abs(d) / innerHeight) * 110, 600, 1500)
+  glideOn = true
   const t0 = performance.now()
   const f = (now: number) => {
     if (id !== gliding) return
@@ -68,6 +73,7 @@ export function glideTo(target: HTMLElement): void {
     scrollTo(0, y0 + d * eio(k))
     if (k < 1) requestAnimationFrame(f)
     else {
+      glideOn = false
       const h = [...target.querySelectorAll<HTMLElement>('h2,h1')].find((x) => x.offsetParent)
       h?.animate(
         [{ transform: 'none' }, { transform: 'scale(1.06,.9) translateY(6px)' }, { transform: 'scale(.97,1.05)' }, { transform: 'none' }],

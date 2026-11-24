@@ -17,15 +17,17 @@ type Props = {
   shot?: 'full' | 'bust' | 'face' | 'legs' | 'glass'
   /** Eligible only while the page is locked (gate, loader): draws above them. */
   intro?: boolean
+  /** The slot's own element, for sections that move her in and out. */
+  slotRef?: { current: HTMLElement | null }
 }
 
 /** Dashed capsule standing in for the 3D mascot. The .act caption only shows with ?mockup. */
-export default function MascotSlot({ id, w, h, caption, label = '3D mascot', className, style, bodyRef, captionRef, shot, intro }: Props) {
+export default function MascotSlot({ id, w, h, caption, label = '3D mascot', className, style, bodyRef, captionRef, shot, intro, slotRef }: Props) {
   const mockup = useMockupMode()
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => (root.current ? registerSlot(id, root.current) : undefined), [id])
   return (
-    <div ref={root} id={id} className={className ? `m ${className}` : 'm'} data-shot={shot} data-intro={intro ? '' : undefined} style={{ '--w': `${w}px`, '--h': `${h}px`, ...style } as CSSProperties}>
+    <div ref={(n) => { root.current = n; if (slotRef) slotRef.current = n }} id={id} className={className ? `m ${className}` : 'm'} data-shot={shot} data-intro={intro ? '' : undefined} style={{ '--w': `${w}px`, '--h': `${h}px`, ...style } as CSSProperties}>
       <div className="body" ref={bodyRef}>{label}</div>
       {mockup && <div className="act" id={`${id}a`} ref={captionRef}>{caption ?? '…'}</div>}
     </div>

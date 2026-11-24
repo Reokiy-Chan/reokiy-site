@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEv
 import { BELL_CAPTIONS, COMM_IDLE_CAPTION, COMMISSION_TIERS, SIGN_CAPTIONS, TAG_CAPTIONS } from '../content/commissions'
 import { backend, type ShopStatus } from '../lib/backend'
 import { anim, reducedMotion, wait } from '../lib/motion'
+import { useArrival } from '../lib/useArrival'
 import CommissionPopup from './CommissionPopup'
 import MascotSlot from './MascotSlot'
 import '../styles/sections/commissions.css'
@@ -27,6 +28,8 @@ export default function Commissions() {
   const rings = useRef(0)
   const bellBusy = useRef(false)
   const alive = useRef(true)
+  const slotEl = useRef<HTMLElement>(null)
+  useArrival('commissions', slotEl)
 
   const [split, setSplit] = useState(false)
   const [status, setStatus] = useState<ShopStatus>(DEFAULT_STATUS)
@@ -231,7 +234,7 @@ export default function Commissions() {
           </div>
         ))}
       </div>
-      <MascotSlot id="shm" w={240} h={250} shot="bust" label={<>3D mascot<br />shopkeeper</>} caption={cap} bodyRef={cmBody} />
+      <MascotSlot id="shm" slotRef={slotEl} w={240} h={250} shot="bust" label={<>3D mascot<br />shopkeeper</>} caption={cap} bodyRef={cmBody} />
       <div className="counter" />
       <div className="bell" id="bell" ref={bell} title="ring me" role="button" tabIndex={0} aria-label="Ring the bell" onClick={ring} onKeyDown={onKey(ring)}>
         <svg viewBox="0 0 70 56" aria-hidden="true">

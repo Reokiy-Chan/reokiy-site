@@ -1,11 +1,8 @@
 'use client'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { onSay, type Bubble } from '../mascot/bubble'
-import { reducedMotion } from '../lib/motion'
+import { mascotOn, onMascotOn } from '../mascot/presence'
 import '../styles/mascot-bubble.css'
-
-// Swapped for mascotOn() from the mascot module once it exists.
-const mascotOn = () => !reducedMotion() && matchMedia('(min-width: 768px)').matches
 
 const MARGIN = 16
 const GAP = 10
@@ -15,12 +12,17 @@ export default function MascotBubble() {
   const [b, setB] = useState<Bubble>(null)
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
+  const [on, setOn] = useState(false)
   const el = useRef<HTMLDivElement>(null)
 
   useEffect(() => onSay(setB), [])
+  useEffect(() => {
+    setOn(mascotOn())
+    return onMascotOn(setOn)
+  }, [])
 
   useEffect(() => {
-    if (b && mascotOn()) {
+    if (b && on) {
       setText(b.text)
       setOpen(true)
       return
@@ -28,7 +30,7 @@ export default function MascotBubble() {
     setOpen(false)
     const t = window.setTimeout(() => setText(''), 220) // keep the words while it fades out
     return () => clearTimeout(t)
-  }, [b])
+  }, [b, on])
 
   useLayoutEffect(() => {
     const bub = el.current
@@ -61,7 +63,7 @@ export default function MascotBubble() {
 
   return (
     <div id="mbubblew" aria-live="polite" role="status">
-      {text && mascotOn() && (
+      {text && on && (
         <div id="mbubble" ref={el} className={open ? 'on' : ''}>
           <span>{text}</span>
         </div>

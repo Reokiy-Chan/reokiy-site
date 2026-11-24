@@ -6,6 +6,8 @@ import CapsuleMachine, { type MachineHandle } from './CapsuleMachine'
 import MascotSlot from './MascotSlot'
 import RafflePopup from './RafflePopup'
 import { useRedeem } from './RedeemPopup'
+import { useArrival } from '../lib/useArrival'
+import { rememberedLine } from '../mascot/trip'
 import '../styles/sections/raffles.css'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -20,6 +22,8 @@ export default function Raffles() {
   const root = useRef<HTMLElement>(null)
   const head = useRef<HTMLHeadingElement>(null)
   const machine = useRef<MachineHandle>(null)
+  const slotEl = useRef<HTMLElement>(null)
+  useArrival('raffles', slotEl, { line: () => rememberedLine('raffles') })
   const redeem = useRedeem()
 
   const [split, setSplit] = useState(false)
@@ -137,7 +141,7 @@ export default function Raffles() {
         onEntries={setEntries}
         onCaption={setCap}
       />
-      <MascotSlot id="rm" w={190} h={370} label={<>3D mascot<br />hugging the machine</>} caption={cap} />
+      <MascotSlot id="rm" slotRef={slotEl} w={190} h={370} label={<>3D mascot<br />hugging the machine</>} caption={cap} />
       <div className="winners">
         <span className="lbl">past winners</span>
         {raffle.winners.slice(0, 4).map((w, i) => (
