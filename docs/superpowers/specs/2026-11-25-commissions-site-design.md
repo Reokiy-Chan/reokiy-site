@@ -45,11 +45,15 @@ Language: English only, same voice as the main site (lowercase, ♡ sparingly, n
 | Conversation | A two-way thread per order. Owner messages go to the order page and to the client's DMs. Client replies to the bot's DM land in the order thread. |
 | Capacity | A limit on active orders: when full, the site closes itself and opens a waitlist. The owner can also open or close it by hand. A public, anonymous queue view shows in progress, queued and an estimated time. |
 | Reviews | Both: clients leave a review with stars from a delivered order (the owner approves it before it shows), and the owner can add older reviews by hand in the admin. |
+| Pricing | Both ways, chosen per commission type in the admin: **fixed** (type price plus the add-ons picked; the client sees the total when ordering, and the owner can adjust it) or **quote** (the client describes it, the owner sends a price, the client accepts). |
+| Intake | Orders enter the queue directly while there is room. The owner can **ban** a client temporarily (until a date) or permanently. A banned client cannot order. Reuse the raffle blacklist pattern. |
+| Delivery | The final link goes out as a **redeem code** from the existing codes system: the owner creates a code whose reward is the delivery link, and the client gets it on the order page and by DM, then redeems it. |
+| Data retention | Keep everything; nothing is deleted automatically (owner). |
 | Admin | A new commissions area in the existing admin console: orders, statuses, messages, payments, reviews, capacity, gallery, FAQ, TOS and add-ons. |
 
 ## Bot host (owner decision)
 
-The bot runs on the owner's own **Arch Linux virtual machine**. It is free, with no provider terms to break.
+The bot runs on the owner's own **Arch Linux virtual machine**, a cloud server that is on 24/7. It is free, with no provider terms to break.
 
 - It runs as a `systemd` service with `Restart=always`, so it comes back after crashes and reboots.
 - It only makes **outbound** connections: the Discord gateway (a WebSocket) and HTTPS calls to the site's internal API, authenticated with a shared secret. No inbound ports or tunnel are needed.
@@ -81,7 +85,6 @@ Fallback that needs no provider: every bot DM carries a "reply" button that open
 
 ## Next
 
-- Where the Arch VM runs and whether it is on 24/7 (affects how long DMs may wait).
 - Visual design of the commissions site (directions, mockups).
 - Then the full spec, a builder check, and the plan.
 
