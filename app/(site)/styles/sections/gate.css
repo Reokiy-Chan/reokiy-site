@@ -31,3 +31,7 @@
 @keyframes gate-cue{50%{transform:translateY(-8px)}}
 #gate-fx .glaunch{position:absolute;left:50%;top:92px;translate:-50% 0;pointer-events:auto}
 @media (max-width:767px){#gate .gbub{display:none}}
+/* press act: two flat palm prints (bigger, rounder than the knuckle smudges) */
+#gate-fx .smudge.p0,#gate-fx .smudge.p1{width:260px;height:260px}
+#gate-fx .smudge.p0{left:16%;top:70%}
+#gate-fx .smudge.p1{left:84%;top:68%}

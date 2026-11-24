@@ -4,11 +4,14 @@ import { createPortal } from 'react-dom'
 import { reducedMotion } from '../lib/motion'
 import { getLoad, onLoad } from '../mascot/progress'
 import { setPose } from '../mascot/director'
+import { pickVariant } from '../mascot/variant'
 import MascotSlot from './MascotSlot'
 import '../styles/sections/gate.css'
 
 const DAY = 864e5
 const BACK = 'cubic-bezier(.34,1.56,.64,1)'
+/** where the glass slot starts per act variant (knock, press, wave-peek: a double-width slot slid in from the right edge) */
+const GLASS_FROM = ['scale(.35) translateY(30%)', 'scale(.35) translateY(30%)', 'translateX(35%)']
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /** True when the gate may be skipped: no ?gate, and a fresh rk-age timestamp (or the rk_age cookie). */
@@ -48,6 +51,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
   const [cue, setCue] = useState(false)
   const [hurry, setHurry] = useState(false)
   const [smudges, setSmudges] = useState<number[]>([])
+  const gv = useRef(0) // glass act variant: 0 knock, 1 press, 2 wave-peek
   const alive = useRef(true)
   const used = useRef(false)
   const launched = useRef(false)
@@ -100,7 +104,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
         setSignIn(true)
         play(gm, [{ transform: 'translateY(110%)' }, { transform: 'none' }], { duration: 700, easing: BACK })
         gm.style.opacity = '1'
-        setPose('holdSign')
+        setPose(pickVariant('gate', 2) ? 'leanSign' : 'holdSign')
         later(() => {
           if (used.current) return
           if (!matchMedia("(min-width:768px)").matches) return
@@ -139,19 +143,42 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
     play(g, [{ transform: 'none' }, { transform: `translate(${x}px, -140vh) rotate(${dir * 540}deg) scale(.6)` }], { duration: 700, easing: 'cubic-bezier(.3,-0.3,.7,.4)' }).then((ok) => ok && pass())
   }
 
-  // the fourth-wall act: she leans into the glass, knocks twice, then waits to be flicked
+  // the fourth-wall act: she leans into the glass (knocks, presses her palms, or waves in from the side), then waits to be flicked
   useEffect(() => {
     if (!glass) return
     let live = true
     const g = document.getElementById('gglass')!
+    const v = (gv.current = pickVariant('glass', 3))
     // no auto-launch (owner's call): she waits until the visitor flicks her or presses "launch her"
     ;(async () => {
       setPose('leanIn')
       for (let i = 0; i < 50 && live && !g.classList.contains('has-3d'); i++) await sleep(20) // let the canvas swap to the glass framing
       if (!live) return
-      await play(g, [{ transform: 'scale(.35) translateY(30%)' }, { transform: 'none' }], { duration: 650, easing: BACK })
+      if (v === 2) {
+        await play(g, [{ transform: GLASS_FROM[2] }, { transform: 'translateX(15%)' }], { duration: 600, easing: BACK })
+        if (!live || launched.current) return
+        setPose('waveGlass')
+        await sleep(2000)
+        if (!live || launched.current) return
+        setPose('leanIn')
+        await play(g, [{ transform: 'translateX(15%)' }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.45,0,.2,1)' })
+        if (!live || launched.current) return
+        setCue(true)
+        return
+      }
+      await play(g, [{ transform: GLASS_FROM[v] }, { transform: 'none' }], { duration: 650, easing: BACK })
       if (!live || launched.current) return
       await sleep(150)
+      if (v === 1) {
+        setPose('pressGlass')
+        await sleep(700)
+        if (!live || launched.current) return
+        setSmudges([0, 1])
+        await sleep(1500)
+        if (!live || launched.current) return
+        setCue(true) // stays pressed to the glass while the cue shows
+        return
+      }
       setPose('tapGlass')
       for (let i = 0; i < 2; i++) {
         await sleep(i ? 190 : 60)
@@ -236,6 +263,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
   }
 
   if (gone) return null
+  const wide = glass && pickVariant('glass', 3) === 2 // the wave-peek slot is twice as wide, so her arm is not cropped at the slot edge while she slides in
   return (
     <div id="gate" ref={gate} className={out ? "gate out" : "gate"} role="dialog" aria-modal="true" aria-label="Age check" aria-hidden={glass ? true : undefined}>
       <span className="g18">18+</span>
@@ -273,13 +301,13 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
         </div>
       </div>
       {glass && (
-        <MascotSlot id="gglass" intro shot="glass" w={innerWidth} h={innerHeight} label="" style={{ transform: 'scale(.35) translateY(30%)' }} />
+        <MascotSlot id="gglass" intro shot="glass" w={innerWidth * (wide ? 2 : 1)} h={innerHeight} label="" style={{ transform: GLASS_FROM[pickVariant('glass', 3)], left: wide ? -innerWidth / 2 : undefined }} />
       )}
       {glass && <div id="gglass-hit" onPointerDown={pd} onPointerMove={pm} onPointerUp={pu} onPointerCancel={pc} />}
       {glass &&
         createPortal(
           <div id="gate-fx" role="dialog" aria-modal="true" aria-label="Launch her">
-            {smudges.map((k) => <i key={k} className={`smudge s${k}`} />)}
+            {smudges.map((k) => <i key={k} className={`smudge ${gv.current === 1 ? 'p' : 's'}${k}`} />)}
             {cue && (
               <>
                 <span className="gcue" role="status" aria-live="polite">flick her away ↑</span>

@@ -47,7 +47,7 @@ type Side = 'Left' | 'Right'
 type Put = (name: string, ...rots: [THREE.Vector3, number][]) => void
 type Builder = (t: number, put: Put, s: (side: Side) => number) => void
 const SIDES: Side[] = ['Left', 'Right']
-const POSE_BONES = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'LeftUpperArm', 'RightUpperArm', 'LeftLowerArm', 'RightLowerArm', 'LeftUpperLeg', 'RightUpperLeg']
+const POSE_BONES = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'LeftUpperArm', 'RightUpperArm', 'LeftLowerArm', 'RightLowerArm', 'LeftUpperLeg', 'RightUpperLeg', 'LeftLowerLeg', 'RightLowerLeg', 'LeftHand', 'RightHand']
 
 export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Life {
   root.updateMatrixWorld(true)
@@ -109,6 +109,16 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
       put(`${side}LowerArm`, [X, -95 * DEG])
     }
   }
+  const stare: Builder = (t, put, s) => {
+    // looks at the camera, reaches a hand toward the screen, hesitates, pulls back (4.5 s loop)
+    const p = (t % 4.5) / 4.5
+    const ss = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
+    const reach = ss((p - 0.25) / 0.2) * (1 - ss((p - 0.8) / 0.15))
+    const e = reach * (1 - 0.35 * Math.sin(Math.min(1, Math.max(0, (p - 0.5) / 0.2)) * Math.PI))
+    put(`${rightArm}UpperArm`, [X, -82 * e * DEG], [Y, s(rightArm) * -35 * e * DEG])
+    put(`${rightArm}LowerArm`, [X, -20 * e * DEG])
+    put('Head', [X, 4 * e * DEG])
+  }
   const builders: Record<Exclude<Pose, 'idle'>, Builder> = {
     holdSign(_t, put, s) {
       // presents the sign: arm toward the sign (screen right) lifted out, the other hand resting at the hip
@@ -134,15 +144,59 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
       }
       put('Head', [X, -15 * DEG])
     },
-    stareTry(t, put, s) {
-      // looks at the camera, reaches a hand toward the screen, hesitates, pulls back (4.5 s loop)
-      const p = (t % 4.5) / 4.5
-      const ss = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
-      const reach = ss((p - 0.25) / 0.2) * (1 - ss((p - 0.8) / 0.15))
-      const e = reach * (1 - 0.35 * Math.sin(Math.min(1, Math.max(0, (p - 0.5) / 0.2)) * Math.PI))
-      put(`${rightArm}UpperArm`, [X, -82 * e * DEG], [Y, s(rightArm) * -35 * e * DEG])
-      put(`${rightArm}LowerArm`, [X, -20 * e * DEG])
-      put('Head', [X, 4 * e * DEG])
+    stareTry: stare,
+    leanSign(t, put, s) {
+      // rests on the sign: body rolls toward it (screen right), elbow on it, the free hand waves slowly
+      const free: Side = rightArm === 'Right' ? 'Left' : 'Right'
+      const w = Math.sin(t * 2.4)
+      put('Hips', [Z, s(rightArm) * -7 * DEG])
+      put('Spine', [Z, s(rightArm) * -10 * DEG])
+      put('Chest', [Z, s(rightArm) * -10 * DEG])
+      put('Head', [Z, s(rightArm) * 14 * DEG])
+      put(`${rightArm}UpperArm`, [Z, s(rightArm) * 34 * DEG], [X, -25 * DEG])
+      put(`${rightArm}LowerArm`, [X, -85 * DEG])
+      put(`${free}UpperArm`, [Z, s(free) * (112 * DEG + 6 * DEG * w)])
+      put(`${free}LowerArm`, [Z, s(free) * 38 * DEG * Math.sin(t * 4.8)])
+    },
+    pressGlass(t, put, s) {
+      // both palms flat on the glass, cheek-squish lean that breathes slowly
+      const sq = 0.5 + 0.5 * Math.sin(t * 1.1)
+      put('Spine', [X, (12 + 6 * sq) * DEG])
+      put('Chest', [X, (8 + 5 * sq) * DEG])
+      put('Head', [X, (-22 + 4 * sq) * DEG], [Z, -10 * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [X, -70 * DEG], [Z, s(side) * -24 * DEG])
+        put(`${side}LowerArm`, [X, -95 * DEG])
+        put(`${side}Hand`, [Y, s(side) * 75 * DEG]) // palm turned flat to the glass
+      }
+    },
+    waveGlass(t, put, s) {
+      // big friendly wave from the side
+      const w: Side = rightArm === 'Right' ? 'Left' : 'Right' // she peeks in from the right edge, so the inner arm waves
+      lean(t, put, s)
+      put('Head', [X, -20 * DEG], [Z, s(w) * -9 * DEG])
+      put(`${w}UpperArm`, [X, 28 * DEG], [Z, s(w) * 66 * DEG])
+      put(`${w}LowerArm`, [Z, s(w) * (104 + 26 * Math.sin(t * 9)) * DEG])
+    },
+    sitLogo(t, put, s) {
+      // sits on the logo: thighs forward, shins dangling and swinging, one hand reaching at the viewer
+      put('Spine', [X, -4 * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperLeg`, [X, -88 * DEG], [Z, s(side) * -4 * DEG])
+        put(`${side}LowerLeg`, [X, (82 + 18 * Math.sin(t * 2.6 + (side === rightArm ? 0 : Math.PI))) * DEG])
+      }
+      stare(t, put, s)
+    },
+    rubHead(t, put, s) {
+      // hand on the head, rubbing the bump
+      put('Head', [X, 10 * DEG], [Z, s(rightArm) * -7 * DEG])
+      put(`${rightArm}UpperArm`, [Z, s(rightArm) * 135 * DEG], [X, -20 * DEG])
+      put(`${rightArm}LowerArm`, [Z, s(rightArm) * (100 + 9 * Math.sin(t * 9)) * DEG])
+    },
+    waveHero(t, put, s) {
+      put('Head', [Z, s(rightArm) * -6 * DEG])
+      put(`${rightArm}UpperArm`, [Z, s(rightArm) * (138 * DEG + 7 * DEG * Math.sin(t * 5))])
+      put(`${rightArm}LowerArm`, [Z, s(rightArm) * 30 * DEG * Math.sin(t * 9)])
     },
     boopBack(t, put, s) {
       // head snaps back, arms fly up, the whole body tips backwards
@@ -254,7 +308,7 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
         idleD.set('Spine', idleQ.Spine.setFromAxisAngle(Z, -sw))
 
         // look-at (off in flail, stareTry and boopBack)
-        const lookScale = 1 - Math.min(1, poseW.flail + poseW.stareTry + poseW.boopBack)
+        const lookScale = 1 - Math.min(1, poseW.flail + poseW.stareTry + poseW.boopBack + poseW.sitLogo)
         const ty = pointer ? THREE.MathUtils.clamp(pointer.x * LOOK.yaw, -LOOK.yaw, LOOK.yaw) * lookScale : 0
         const tp = pointer ? THREE.MathUtils.clamp(pointer.y * LOOK.pitch, -LOOK.pitch, LOOK.pitch) * lookScale : 0
         ;[yaw, yawV] = damp(yaw, ty, yawV, dt)

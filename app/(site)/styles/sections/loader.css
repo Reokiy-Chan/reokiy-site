@@ -1,6 +1,6 @@
 /* Loader. Ported from docs/mockups/v11.html (LOADER block), scoped under #loader. */
 #loader{position:fixed;inset:0;z-index:300;pointer-events:none}
-#loader .sheetbg{position:absolute;inset:0;background:var(--straw);clip-path:inset(0 0 0 0 round 0px);transition:clip-path 1.1s var(--inout),opacity .5s ease 1s}
+#lsheet{position:fixed;inset:0;z-index:300;pointer-events:none;background:var(--straw);clip-path:inset(0 0 0 0 round 0px);transition:clip-path 1.1s var(--inout),opacity .5s ease 1s}
 #loader .word{position:absolute;left:0;top:0;transform-origin:0 0;font:900 clamp(120px,17vw,290px)/.74 var(--fd);letter-spacing:-.055em;white-space:nowrap;transition:transform 1.1s var(--inout)}
 #loader .word span{display:inline-block;transform:translateY(-120vh)}
 #loader .word span.drop{animation:loader-drop .9s var(--back) forwards}
@@ -12,6 +12,10 @@
 #loader .hint{position:absolute;left:4vw;bottom:4vh;font:600 13px var(--fb);letter-spacing:.1em;transition:opacity .3s}
 #loader.morph .count,#loader.morph .bar,#loader.morph .hint{opacity:0}
 #loader.done{display:none}
-#loader #lgm{position:fixed;left:calc(50% - 360px);top:max(8px,calc(50% - 390px));z-index:2}
+#loader #lgm{position:fixed;z-index:2}
+/* face layout: the loader sits above the intro canvas (z 450), the pink sheet stays behind her */
+#loader.lface{z-index:460}
 #loader .boop{position:fixed;width:300px;height:340px;z-index:3;pointer-events:auto;background:none;border:0;padding:0;cursor:pointer;border-radius:50%}
 #loader .boop:focus-visible{outline:2px dashed var(--ink);outline-offset:-6px}
+#loader.lface .word,#loader.lface .count,#loader.lface .hint{color:#fde8ef;text-shadow:0 3px 0 rgba(43,6,19,.55),0 0 24px rgba(43,6,19,.5)}
+#loader.lface .bar i{background:#fde8ef}

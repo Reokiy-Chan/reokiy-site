@@ -3,6 +3,8 @@ import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref
 import type { useDiscord } from '../../hooks/useDiscord'
 import { anim, dust, reducedMotion, wait } from '../lib/motion'
 import MascotSlot from './MascotSlot'
+import { setPose } from '../mascot/director'
+import { pickVariant } from '../mascot/variant'
 import '../styles/sections/home.css'
 
 export type HeroHandle = { start: () => Promise<void> }
@@ -179,7 +181,15 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
       await anim(b, [{ transform: 'scale(1.5,.5)' }, { transform: 'scale(.85,1.18)' }, { transform: 'scale(1.06,.95)' }, { transform: 'none' }], { duration: 650, easing: 'ease-out' })
       cap(2, 'Sits on the edge, swinging her legs.')
       await anim(b, [{ transform: 'none' }, { transform: 'scale(1.05,.68)' }], { duration: 320, easing: 'cubic-bezier(.34,1.56,.64,1)' })
-      await wait(1500)
+      if (pickVariant('hero', 2) === 1) {
+        // variant: she rubs the bump on her head, then waves, before the play bit
+        setPose('rubHead')
+        await wait(1500)
+        cap(2, 'Ow. Waves it off.')
+        setPose('waveHero')
+        await wait(1700)
+        setPose('idle')
+      } else await wait(1500)
       cap(3, 'Plays: kicks the letters under her.')
       const L = [...(titleRef.current?.querySelectorAll('.jl') ?? [])]
       for (let i = 0; i < 4; i++) {
@@ -199,6 +209,7 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
       cap(6, LAST_CAPTION)
     } catch {
       /* superseded by a newer run */
+      setPose('idle')
     }
   }, [panelRef, titleRef])
 

@@ -27,7 +27,7 @@ export default function StickerLab() {
   useEffect(() => {
     const q = new URLSearchParams(location.search)
     const sticker = q.get('style') === 'sticker'
-    const shot = (q.get('shot') ?? 'full') as 'full' | 'bust' | 'face'
+    const shot = (q.get('shot') ?? 'full') as 'full' | 'bust' | 'face' | 'glass'
     const theme = q.get('theme') === 'light' ? 'light' : 'dark'
     document.body.style.background = BG[theme]
     let disposed = false
@@ -71,7 +71,7 @@ export default function StickerLab() {
       const top = box.max.y
       const h = top - box.min.y
       // view height and centre per shot; close-ups let the frame crop her (she "peeks")
-      const frame = { full: { vh: h * 1.04, cy: (top + box.min.y) / 2 }, bust: { vh: h * 0.42, cy: top - h * 0.2 }, face: { vh: h * 0.22, cy: top - h * 0.1 } }[shot]
+      const frame = { full: { vh: h * 1.04, cy: (top + box.min.y) / 2 }, bust: { vh: h * 0.42, cy: top - h * 0.2 }, face: { vh: h * 0.22, cy: top - h * 0.1 }, glass: { vh: h * 0.24, cy: top - h * 0.15 } }[shot]
       const dist = frame.vh / 2 / Math.tan(THREE.MathUtils.degToRad(10))
       camera.position.set(0, frame.cy, dist)
       camera.lookAt(0, frame.cy, 0)
