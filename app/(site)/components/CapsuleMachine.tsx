@@ -241,7 +241,7 @@ export default function CapsuleMachine({ host, entries, onEntries, onCaption, re
 
   const crank = (given?: number): Promise<HTMLElement | null> =>
     new Promise((resolve) => {
-      void run(given, resolve).finally(() => resolve(null))
+      void run(given, resolve).catch(() => {}).finally(() => resolve(null))
     })
 
   const run = async (given: number | undefined, landed: (o: HTMLElement | null) => void) => {

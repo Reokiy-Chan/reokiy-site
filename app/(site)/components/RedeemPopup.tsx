@@ -24,6 +24,8 @@ export interface RedeemHooks {
   onCheck?: () => void
   /** The check ended: true when the code was accepted. */
   onResult?: (ok: boolean) => void
+  /** The popup closed or reopened before the check ended: no result will come. */
+  onAbort?: () => void
 }
 
 export interface RedeemApi {
@@ -148,6 +150,7 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
     () => ({
       open(from, c, h) {
         run.current++
+        hooks.current?.onAbort?.()
         hooks.current = h
         setOrigin(from)
         setCode(c ?? '')
@@ -212,6 +215,7 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
         open={open}
         onClose={() => {
           run.current++
+          hooks.current?.onAbort?.()
           setOpen(false)
         }}
         origin={origin}

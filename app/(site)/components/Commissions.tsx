@@ -5,8 +5,8 @@ import { backend, type ShopStatus } from '../lib/backend'
 import { anim, reducedMotion, wait } from '../lib/motion'
 import { useArrival } from '../lib/useArrival'
 import { hush, say } from '../mascot/bubble'
-import { setPose } from '../mascot/director'
-import { mascotOn } from '../mascot/presence'
+import { getPose, setPose } from '../mascot/director'
+import { isHolder, mascotOn, onMascotOn } from '../mascot/presence'
 import { markTrip } from '../mascot/trip'
 import { pickVariant } from '../mascot/variant'
 import CommissionPopup from './CommissionPopup'
@@ -39,8 +39,10 @@ export default function Commissions() {
   const slotEl = useRef<HTMLElement>(null)
   const { here, cancel } = useArrival('commissions', slotEl, { exitTo: 'right' })
   const [v, setV] = useState<number | null>(null)
+  const [on, setOn] = useState(false)
   const first = useRef(true)
   const acting = useRef(0)
+  const tagRun = useRef(0)
 
   const [split, setSplit] = useState(false)
   const [status, setStatus] = useState<ShopStatus>(DEFAULT_STATUS)
@@ -54,6 +56,8 @@ export default function Commissions() {
 
   useEffect(() => {
     setV(pickVariant('comm', 3))
+    setOn(mascotOn())
+    return onMascotOn(setOn)
   }, [])
 
   // When she leaves mid-act: drop the pose and the bubble.
@@ -63,6 +67,7 @@ export default function Commissions() {
     slotEl.current?.removeAttribute('data-down')
     const stop = () => {
       acting.current++
+      if (!isHolder('commissions')) return
       setPose('idle')
       hush()
     }
@@ -136,7 +141,8 @@ export default function Commissions() {
     if (acts()) {
       acting.current++
       const sig = cancel
-      if (!closed) wait(450).then(() => !sig?.aborted && alive.current && setPose('dozeCounter'))
+      const my = acting.current
+      if (!closed) wait(450).then(() => !sig?.aborted && alive.current && acting.current === my && setPose('dozeCounter'))
       else setPose('idle')
     }
   }
@@ -197,8 +203,15 @@ export default function Commissions() {
       rc.classList.remove('on')
       void rc.offsetWidth
       rc.style.transition = ''
+      const mine = ++tagRun.current
       tagAct(i, tag ?? null, cancel).then((go) => {
-        if (go && alive.current) rc.classList.add('on')
+        if (!alive.current) return
+        // cancelled because she left (not because another tag was picked): print the receipt anyway and drop the pose
+        if (go || tagRun.current === mine) rc.classList.add('on')
+        if (!go && tagRun.current === mine && isHolder('commissions')) {
+          const p = getPose()
+          if (p === 'takeTag' || p === 'readTag') setPose('idle')
+        }
       })
       return
     }
@@ -268,7 +281,7 @@ export default function Commissions() {
   const dots = (n: number) => Array.from({ length: status.slotsTotal }, (_, k) => <i key={k} className={k < n ? 'f' : undefined} />)
 
   return (
-    <section id="commissions" ref={root} data-v={v ?? undefined}>
+    <section id="commissions" ref={root} data-v={v ?? undefined} data-on={on ? '' : undefined}>
       <div className="head">
         <span className="kick">the shop is</span>
         <h2 className={split ? 'sh2 split in' : 'sh2 split'} ref={head} aria-label="commissions">

@@ -4,7 +4,7 @@ import { ARTIST, FALLBACK_TRACKS, toTracks, type Track } from '../content/songs'
 import { anim, reducedMotion, wait } from '../lib/motion'
 import { getPose, setPose } from '../mascot/director'
 import { mascotOn } from '../mascot/presence'
-import { isSleepy, markTrip } from '../mascot/trip'
+import { getTrip, isSleepy, markTrip } from '../mascot/trip'
 import MascotSlot from './MascotSlot'
 import Turntable, { type TurntableRefs } from './Turntable'
 import '../styles/sections/music.css'
@@ -347,7 +347,8 @@ export default function Music() {
       if (getPose() === 'sleepTurntable') setPose('idle')
     }
     const start = () => {
-      if (sleeping || !mascotOn() || !isSleepy()) return
+      // she dozes only until the first play, never again after a pause
+      if (sleeping || !mascotOn() || getTrip().musicPlayed || !isSleepy()) return
       sleeping = true
       setAsleep(true)
       setPose('sleepTurntable')

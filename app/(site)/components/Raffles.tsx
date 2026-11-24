@@ -10,7 +10,7 @@ import { anim, reducedMotion, wait } from '../lib/motion'
 import { useArrival } from '../lib/useArrival'
 import { hush, say } from '../mascot/bubble'
 import { getPose, setPose } from '../mascot/director'
-import { mascotOn } from '../mascot/presence'
+import { isHolder, mascotOn, onMascotOn } from '../mascot/presence'
 import { markTrip, rememberedLine } from '../mascot/trip'
 import { pickVariant } from '../mascot/variant'
 import '../styles/sections/raffles.css'
@@ -40,6 +40,7 @@ export default function Raffles() {
   const { here, cancel } = useArrival('raffles', slotEl, { exitTo: 'right', exitPose: 'rollAway', line: () => rememberedLine('raffles') })
   const redeem = useRedeem()
   const [v, setV] = useState<number | null>(null)
+  const [on, setOn] = useState(false)
   const acting = useRef(0)
   const flying = useRef<HTMLElement | null>(null)
   const alive = useRef(true)
@@ -60,6 +61,8 @@ export default function Raffles() {
 
   useEffect(() => {
     setV(pickVariant('raffle', 3))
+    setOn(mascotOn())
+    return onMascotOn(setOn)
   }, [])
 
   useEffect(() => {
@@ -77,6 +80,7 @@ export default function Raffles() {
       acting.current++
       flying.current?.remove()
       flying.current = null
+      if (!isHolder('raffles')) return
       setPose('idle')
       hush()
     }
@@ -140,6 +144,9 @@ export default function Raffles() {
       acting.current++
       setPose('magnifier')
     },
+    onAbort: () => {
+      if (isHolder('raffles') && getPose() === 'magnifier') setPose('idle')
+    },
     onResult: (ok) => {
       const sig = sigRef.current
       if (!actsRef.current() || !sig) return
@@ -157,9 +164,24 @@ export default function Raffles() {
     const my = ++acting.current
     const ok = () => !sig.aborted && alive.current && acting.current === my
     const el = slotEl.current
-    if (!el || !(await dialogClosed(ok))) return
+    // The machine cranks right away, whatever she is doing; only her pose and her say wait for the popup to close.
     const crank = machine.current?.crank(n)
-    if (!crank) return
+    if (!el || !crank) return
+    const st = { landed: false, got: null as HTMLElement | null }
+    void crank.then((c) => {
+      st.landed = true
+      st.got = c
+    })
+    if (!(await dialogClosed(ok))) return
+    if (st.landed) {
+      // the capsule already came and went while the popup was up: she only opens the number
+      if (!st.got) return
+      setPose('openCapsule')
+      say(`#${n} ♡`)
+      await wait(1800)
+      if (ok() && getPose() === 'openCapsule') setPose('idle')
+      return
+    }
     let move: Promise<void> = Promise.resolve()
     if (v === 1) {
       setPose('digDome')
@@ -198,7 +220,7 @@ export default function Raffles() {
   }
 
   return (
-    <section id="raffles" ref={root} data-v={v ?? undefined}>
+    <section id="raffles" ref={root} data-v={v ?? undefined} data-on={on ? '' : undefined}>
       <div className="head">
         <span className="kick">free stuff, lucky you</span>
         <h2 className={split ? 'sh2 split in' : 'sh2 split'} ref={head} aria-label="raffles">
