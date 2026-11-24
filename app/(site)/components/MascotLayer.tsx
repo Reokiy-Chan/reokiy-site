@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { getLoad, setLoad } from '../mascot/progress'
+import MascotBubble from './MascotBubble'
 
 // Chrome's failIfMajorPerformanceCaveat does not flag ANGLE+SwiftShader, so the renderer string is checked too.
 const SOFTWARE_GL = /swiftshader|llvmpipe|softpipe|software|basic render|warp/i
@@ -72,5 +73,10 @@ export default function MascotLayer({ ready }: { ready: boolean }) {
     }
   }, [show])
 
-  return show ? <canvas id="mascot3d" ref={canvas} aria-hidden="true" /> : null
+  return (
+    <>
+      {show ? <canvas id="mascot3d" ref={canvas} aria-hidden="true" /> : null}
+      <MascotBubble />
+    </>
+  )
 }
