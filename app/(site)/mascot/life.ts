@@ -47,6 +47,7 @@ type Side = 'Left' | 'Right'
 type Put = (name: string, ...rots: [THREE.Vector3, number][]) => void
 type Builder = (t: number, put: Put, s: (side: Side) => number) => void
 const SIDES: Side[] = ['Left', 'Right']
+const ROLE_POSES = new Set<string>(['runSkid', 'dropSquash', 'rideIn', 'outOfBreath', 'walkOff', 'sleepTurntable', 'yawnArrive', 'takeTag', 'readTag', 'ladderDown', 'countCash', 'slamDrawer', 'staple', 'dozeCounter', 'crank', 'catchCapsule', 'openCapsule', 'magnifier', 'digDome', 'kickCrank', 'rollAway', 'reachRow', 'plugCord', 'paperPlane', 'footFlick', 'cheekyCover', 'blush', 'holdCup', 'backAlready', 'sitWave'])
 const POSE_BONES = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'LeftUpperArm', 'RightUpperArm', 'LeftLowerArm', 'RightLowerArm', 'LeftUpperLeg', 'RightUpperLeg', 'LeftLowerLeg', 'RightLowerLeg', 'LeftHand', 'RightHand']
 
 export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Life {
@@ -119,6 +120,11 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
     put(`${rightArm}LowerArm`, [X, -20 * e * DEG])
     put('Head', [X, 4 * e * DEG])
   }
+  // once-poses read the time since they were asked for
+  let poseT = 0
+  const since = () => time - poseT
+  const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
+  const ss = (x: number) => { const c = clamp01(x); return c * c * (3 - 2 * c) }
   const builders: Record<Exclude<Pose, 'idle'>, Builder> = {
     holdSign(_t, put, s) {
       // presents the sign: arm toward the sign (screen right) lifted out, the other hand resting at the hip
@@ -206,6 +212,367 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
       put('Head', [X, -32 * DEG])
       for (const side of SIDES) put(`${side}UpperArm`, [Z, s(side) * (140 * DEG + 12 * DEG * Math.sin(t * 14))])
     },
+    // ---- section-role poses (procedural placeholders until mocap). ▶ poses read since() and hold their last frame
+    runSkid(_t, put, s) {
+      const u = since() / 1.5
+      const k = ss((u - 0.55) / 0.15) // 0 running, 1 skidding
+      const st = Math.sin(since() * 16) * (1 - k)
+      put('Spine', [X, (14 - 22 * k) * DEG])
+      put('Hips', [X, (6 - 10 * k) * DEG])
+      for (const side of SIDES) {
+        const ph = side === rightArm ? 1 : -1
+        put(`${side}UpperLeg`, [X, -45 * st * ph * DEG], [Z, s(side) * 22 * k * DEG])
+        put(`${side}LowerLeg`, [X, (30 + 25 * st * -ph) * (1 - k) * DEG])
+        put(`${side}UpperArm`, [X, -35 * st * -ph * (1 - k) * DEG], [Z, s(side) * (10 + 55 * k) * DEG])
+        put(`${side}LowerArm`, [X, -70 * (1 - k) * DEG])
+      }
+      put('Head', [X, -8 * k * DEG])
+    },
+    dropSquash(_t, put, s) {
+      const u = since() / 1
+      const fall = 1 - ss((u - 0.35) / 0.1)
+      const crouch = ss((u - 0.35) / 0.1) * (1 - ss((u - 0.65) / 0.2))
+      const up = ss((u - 0.65) / 0.2)
+      put('Spine', [X, 22 * crouch * DEG])
+      put('Head', [X, (-10 * crouch + 8 * fall) * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperLeg`, [X, (-18 * fall - 62 * crouch) * DEG], [Z, s(side) * 10 * crouch * DEG])
+        put(`${side}LowerLeg`, [X, (8 * fall + 105 * crouch) * DEG])
+        put(`${side}UpperArm`, [Z, s(side) * (70 * fall + 25 * crouch + 105 * up) * DEG], [X, -15 * crouch * DEG])
+      }
+    },
+    rideIn(_t, put, s) {
+      const u = since() / 2
+      const hop = ss((u - 0.72) / 0.18)
+      const glide = Math.sin(since() * 2.2)
+      put('Hips', [Z, s(rightArm) * -5 * glide * (1 - hop) * DEG])
+      put('Spine', [X, (8 - 14 * hop) * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperLeg`, [X, -85 * (1 - hop) * DEG], [Z, s(side) * -3 * DEG])
+        put(`${side}LowerLeg`, [X, 80 * (1 - hop) * DEG])
+        put(`${side}UpperArm`, [X, -50 * (1 - hop) * DEG], [Z, s(side) * (-8 + 85 * hop) * DEG])
+        put(`${side}LowerArm`, [X, -55 * (1 - hop) * DEG])
+      }
+    },
+    outOfBreath(_t, put, s) {
+      const u = since() / 2
+      const up = ss((u - 0.55) / 0.2)
+      const pant = Math.sin(since() * 11) * (1 - 0.6 * up)
+      const free: Side = rightArm === 'Right' ? 'Left' : 'Right'
+      put('Spine', [X, (36 + 4 * pant) * DEG])
+      put('Chest', [X, 6 * pant * DEG])
+      put('Head', [X, (-12 + 4 * pant) * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperLeg`, [X, -14 * DEG])
+        put(`${side}LowerLeg`, [X, 14 * DEG])
+        put(`${side}UpperArm`, [X, -55 * DEG], [Z, s(side) * -5 * DEG])
+        put(`${side}LowerArm`, [X, -12 * DEG])
+      }
+      // one finger up: the free arm lifts ("wait up")
+      put(`${free}UpperArm`, [X, (-55 + 55 * up) * DEG], [Z, s(free) * (-5 + 125 * up) * DEG])
+      put(`${free}LowerArm`, [Z, s(free) * 8 * up * Math.sin(since() * 8) * DEG])
+    },
+    walkOff(_t, put, s) {
+      const u = since() / 2
+      const turn = ss(u / 0.3)
+      const walk = Math.sin(since() * 7) * turn
+      const wave = ss((u - 0.55) / 0.15)
+      put('Hips', [Y, 82 * turn * DEG])
+      put('Head', [Y, -70 * wave * DEG])
+      put('Spine', [X, 4 * DEG])
+      for (const side of SIDES) {
+        const ph = side === rightArm ? 1 : -1
+        put(`${side}UpperLeg`, [X, -28 * walk * ph * DEG])
+        put(`${side}LowerLeg`, [X, (6 + 20 * Math.max(0, walk * -ph)) * turn * DEG])
+        put(`${side}UpperArm`, [X, 22 * walk * ph * DEG])
+      }
+      put(`${rightArm}UpperArm`, [Z, s(rightArm) * (6 + 130 * wave) * DEG])
+      put(`${rightArm}LowerArm`, [Z, s(rightArm) * 28 * wave * Math.sin(since() * 9) * DEG])
+    },
+    sleepTurntable(t, put, s) {
+      const br = Math.sin(t * 1.5)
+      put('Hips', [Z, s(rightArm) * 78 * DEG], [X, 6 * DEG])
+      put('Spine', [X, (30 + 2 * br) * DEG], [Z, s(rightArm) * 8 * DEG])
+      put('Head', [Z, s(rightArm) * -8 * DEG], [X, 18 * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperLeg`, [X, -85 * DEG], [Z, s(side) * -6 * DEG])
+        put(`${side}LowerLeg`, [X, 105 * DEG])
+        put(`${side}UpperArm`, [X, -60 * DEG], [Z, s(side) * -22 * DEG])
+        put(`${side}LowerArm`, [X, -95 * DEG])
+      }
+    },
+    yawnArrive(_t, put, s) {
+      const u = since() / 2.5
+      const walk = Math.sin(since() * 6) * (1 - ss((u - 0.35) / 0.1))
+      const yawn = ss((u - 0.4) / 0.12) * (1 - ss((u - 0.8) / 0.12))
+      const rub = 1 - ss((u - 0.38) / 0.08)
+      for (const side of SIDES) {
+        const ph = side === rightArm ? 1 : -1
+        put(`${side}UpperLeg`, [X, -22 * walk * ph * DEG])
+        put(`${side}LowerLeg`, [X, (4 + 16 * Math.max(0, walk * -ph)) * DEG])
+        put(`${side}UpperArm`, [Z, s(side) * 150 * yawn * DEG])
+      }
+      put(`${rightArm}UpperArm`, [X, -110 * rub * DEG], [Z, s(rightArm) * -8 * rub * DEG])
+      put(`${rightArm}LowerArm`, [X, (-118 + 10 * Math.sin(since() * 10)) * rub * DEG])
+      put('Spine', [X, (6 * (1 - yawn) - 10 * yawn) * DEG])
+      put('Head', [X, (14 * rub - 26 * yawn) * DEG])
+    },
+    takeTag(_t, put, s) {
+      const u = since() / 1.5
+      const reach = ss(u / 0.35) * (1 - ss((u - 0.55) / 0.25))
+      const face = ss((u - 0.55) / 0.25)
+      put(`${rightArm}UpperArm`, [Z, s(rightArm) * 165 * reach * DEG], [X, (-90 * face - 10 * reach) * DEG])
+      put(`${rightArm}LowerArm`, [X, -112 * face * DEG])
+      put('Head', [X, (-18 * reach + 16 * face) * DEG])
+      put('Spine', [X, -4 * reach * DEG])
+    },
+    readTag(_t, put, s) {
+      const u = since() / 2
+      const place = ss((u - 0.72) / 0.15)
+      const nod = Math.sin(clamp01((u - 0.4) / 0.25) * Math.PI * 2) * 7
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [X, (-68 + 22 * place) * DEG], [Z, s(side) * -14 * DEG])
+        put(`${side}LowerArm`, [X, (-100 + 50 * place) * DEG])
+      }
+      put('Spine', [X, (6 + 8 * place) * DEG])
+      put('Head', [X, (24 + nod) * DEG])
+    },
+    ladderDown(t, put, s) {
+      const sw = Math.sin(t * 5)
+      for (const side of SIDES) {
+        const ph = side === rightArm ? 1 : -1
+        put(`${side}UpperArm`, [Z, s(side) * (118 + 20 * sw * ph) * DEG], [X, -18 * DEG])
+        put(`${side}LowerArm`, [X, -15 * DEG])
+        put(`${side}UpperLeg`, [X, (-38 - 30 * sw * -ph) * DEG])
+        put(`${side}LowerLeg`, [X, (50 + 40 * sw * -ph) * DEG])
+      }
+      put('Spine', [X, 5 * DEG])
+      put('Head', [X, (-8 + 3 * sw) * DEG])
+    },
+    countCash(t, put, s) {
+      const a = Math.sin(t * 8)
+      put('Spine', [X, 8 * DEG])
+      put('Head', [X, 22 * DEG], [Y, 5 * Math.sin(t * 3) * DEG])
+      for (const side of SIDES) {
+        const ph = side === rightArm ? 1 : -1
+        put(`${side}UpperArm`, [X, -52 * DEG], [Z, s(side) * -12 * DEG])
+        put(`${side}LowerArm`, [X, (-100 + 8 * a * ph) * DEG])
+      }
+    },
+    slamDrawer(_t, put, s) {
+      const u = since() / 1
+      const push = ss(u / 0.3) * (1 - ss((u - 0.45) / 0.15))
+      const look = ss((u - 0.5) / 0.2)
+      put('Spine', [X, 22 * push * DEG])
+      put('Head', [X, (6 * push - 18 * look) * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [X, -(48 + 32 * push - 20 * look) * DEG], [Z, s(side) * -10 * DEG])
+        put(`${side}LowerArm`, [X, -25 * DEG])
+      }
+    },
+    staple(_t, put, s) {
+      const u = since() / 1
+      const raise = ss(u / 0.25)
+      const press = Math.sin(clamp01((u - 0.2) / 0.25) * Math.PI)
+      const nod = ss((u - 0.6) / 0.2)
+      put(`${rightArm}UpperArm`, [X, (-90 * raise + 12 * press) * DEG], [Z, s(rightArm) * -6 * DEG])
+      put(`${rightArm}LowerArm`, [X, (-30 * raise + 28 * press) * DEG])
+      put('Spine', [X, (4 + 10 * press) * DEG])
+      put('Head', [X, (8 * press + 10 * nod) * DEG])
+    },
+    dozeCounter(t, put, s) {
+      const br = Math.sin(t * 1.3)
+      put('Hips', [X, 4 * DEG])
+      put('Spine', [X, (38 + 2 * br) * DEG])
+      put('Head', [X, 42 * DEG], [Z, s(rightArm) * -12 * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [X, -78 * DEG], [Z, s(side) * -32 * DEG])
+        put(`${side}LowerArm`, [X, -100 * DEG])
+      }
+    },
+    crank(t, put, s) {
+      const a = t * Math.PI // 2 s per turn
+      put('Spine', [X, 7 * DEG])
+      put('Head', [X, 14 * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [X, (-38 + 8 * Math.cos(a)) * DEG], [Z, s(side) * -10 * DEG])
+        put(`${side}LowerArm`, [X, (-68 + 24 * Math.sin(a)) * DEG])
+      }
+      put('Chest', [Z, 3 * Math.sin(a) * DEG])
+    },
+    catchCapsule(_t, put, s) {
+      const u = since() / 1.5
+      const reach = ss(u / 0.3) * (1 - ss((u - 0.45) / 0.2))
+      const cup = ss((u - 0.45) / 0.2)
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [X, (-110 * reach - 52 * cup) * DEG], [Z, s(side) * (-8 - 8 * cup) * DEG])
+        put(`${side}LowerArm`, [X, (-20 * reach - 95 * cup) * DEG])
+      }
+      put('Head', [X, (-26 * reach + 24 * cup) * DEG])
+      put('Spine', [X, 6 * cup * DEG])
+    },
+    openCapsule(_t, put, s) {
+      const u = since() / 2
+      const twist = ss(u / 0.15) * (1 - ss((u - 0.5) / 0.1))
+      const show = ss((u - 0.55) / 0.2)
+      for (const side of SIDES) {
+        const ph = side === rightArm ? 1 : -1
+        put(`${side}UpperArm`, [X, -62 * DEG], [Z, s(side) * -12 * DEG])
+        put(`${side}LowerArm`, [X, -100 * DEG])
+        put(`${side}Hand`, [Y, s(side) * ph * 50 * Math.sin(since() * 9) * twist * DEG])
+      }
+      put(`${rightArm}UpperArm`, [X, (-62 - 22 * show) * DEG], [Z, s(rightArm) * (-12 + 6 * show) * DEG])
+      put(`${rightArm}LowerArm`, [X, (-100 + 38 * show) * DEG])
+      put('Head', [X, (20 * twist - 4 * show) * DEG])
+    },
+    magnifier(t, put, s) {
+      const free: Side = rightArm === 'Right' ? 'Left' : 'Right'
+      put('Spine', [X, 14 * DEG])
+      put('Head', [X, 8 * DEG], [Z, s(rightArm) * -8 * DEG], [Y, 16 * Math.sin(t * 2.1) * DEG])
+      put(`${rightArm}UpperArm`, [X, -88 * DEG], [Z, s(rightArm) * -14 * DEG])
+      put(`${rightArm}LowerArm`, [X, -108 * DEG])
+      put(`${free}UpperArm`, [X, -35 * DEG], [Z, s(free) * -12 * DEG])
+      put(`${free}LowerArm`, [X, -60 * DEG])
+    },
+    digDome(_t, put, s) {
+      const u = since() / 2.5
+      const pop = ss((u - 0.72) / 0.15)
+      const dig = Math.sin(since() * 9) * (1 - pop)
+      put('Spine', [X, (20 - 22 * pop) * DEG])
+      put('Head', [X, (14 - 30 * pop) * DEG])
+      for (const side of SIDES) {
+        const ph = side === rightArm ? 1 : -1
+        put(`${side}UpperLeg`, [X, -85 * DEG], [Z, s(side) * -4 * DEG])
+        put(`${side}LowerLeg`, [X, 80 * DEG])
+        put(`${side}UpperArm`, [X, (-48 + 22 * dig * ph) * (1 - pop) * DEG], [Z, s(side) * -12 * DEG])
+        put(`${side}LowerArm`, [X, -35 * (1 - pop) * DEG])
+      }
+      put(`${rightArm}UpperArm`, [X, (-48 + 22 * dig) * (1 - pop) * DEG], [Z, s(rightArm) * (-12 + 142 * pop) * DEG])
+    },
+    kickCrank(t, put, s) {
+      const kick = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 - Math.PI / 2)
+      const other: Side = rightArm === 'Right' ? 'Left' : 'Right'
+      put('Spine', [X, -4 * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperLeg`, [X, -82 * DEG], [Z, s(side) * -4 * DEG])
+        put(`${side}UpperArm`, [X, 18 * DEG], [Z, s(side) * -24 * DEG])
+      }
+      put(`${rightArm}LowerLeg`, [X, (20 + 90 * kick) * DEG])
+      put(`${other}LowerLeg`, [X, 25 * DEG])
+      put('Head', [X, -6 * DEG])
+    },
+    rollAway(_t, put, s) {
+      const u = since() / 2
+      const curl = ss(u / 0.2)
+      const roll = ss((u - 0.15) / 0.8)
+      put('Hips', [Z, s(rightArm) * -310 * roll * DEG])
+      put('Spine', [X, 40 * curl * DEG])
+      put('Head', [X, 30 * curl * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperLeg`, [X, -112 * curl * DEG])
+        put(`${side}LowerLeg`, [X, 130 * curl * DEG])
+        put(`${side}UpperArm`, [X, -70 * curl * DEG], [Z, s(side) * -18 * curl * DEG])
+        put(`${side}LowerArm`, [X, -105 * curl * DEG])
+      }
+    },
+    reachRow(_t, put, s) {
+      const r = ss(since() / 0.4)
+      const lf: Side = rightArm === 'Right' ? 'Left' : 'Right' // the arm on screen left
+      put('Spine', [Z, s(rightArm) * 8 * r * DEG])
+      put('Head', [Y, -20 * r * DEG])
+      put(`${lf}UpperArm`, [Z, s(lf) * 58 * r * DEG], [X, -18 * r * DEG])
+      put(`${lf}LowerArm`, [X, -18 * r * DEG])
+      put(`${lf}Hand`, [Z, s(lf) * 6 * r * DEG])
+    },
+    plugCord(_t, put, s) {
+      const u = since() / 1.5
+      const pull = ss(u / 0.3) * (1 - ss((u - 0.45) / 0.2))
+      const plug = ss((u - 0.45) / 0.2)
+      put('Spine', [X, (8 + 6 * plug) * DEG])
+      put('Head', [X, (-10 * pull + 18 * plug) * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperLeg`, [X, -85 * DEG])
+        put(`${side}LowerLeg`, [X, 80 * DEG])
+      }
+      put(`${rightArm}UpperArm`, [Z, s(rightArm) * 130 * pull * DEG], [X, (-10 * pull - 88 * plug) * DEG])
+      put(`${rightArm}LowerArm`, [X, (-30 * pull - 30 * plug) * DEG])
+    },
+    paperPlane(_t, put, s) {
+      const u = since() / 2.5
+      const fold = 1 - ss((u - 0.55) / 0.08)
+      const wind = ss((u - 0.55) / 0.08) * (1 - ss((u - 0.7) / 0.05))
+      const thr = ss((u - 0.7) / 0.1)
+      const jit = Math.sin(since() * 12) * 7 * fold
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [X, -60 * fold * DEG], [Z, s(side) * -12 * fold * DEG])
+        put(`${side}LowerArm`, [X, (-100 + jit) * fold * DEG])
+      }
+      put(`${rightArm}UpperArm`, [X, (-60 * fold + 40 * wind) * DEG], [Z, s(rightArm) * (-12 * fold + 40 * wind + 118 * thr) * DEG])
+      put(`${rightArm}LowerArm`, [X, -30 * thr * DEG])
+      put('Head', [X, (22 * fold - 28 * thr) * DEG], [Y, 14 * thr * DEG])
+      put('Spine', [X, 8 * fold * DEG], [Z, s(rightArm) * 4 * thr * DEG])
+    },
+    footFlick(_t, put, s) {
+      const u = since() / 1.5
+      const flick = Math.sin(clamp01((u - 0.4) / 0.35) * Math.PI)
+      put('Hips', [X, 82 * DEG])
+      put('Head', [X, -68 * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperLeg`, [X, -12 * DEG], [Z, s(side) * 6 * DEG])
+        put(`${side}LowerLeg`, [X, 38 * DEG])
+        put(`${side}UpperArm`, [X, -55 * DEG], [Z, s(side) * -8 * DEG])
+        put(`${side}LowerArm`, [X, -50 * DEG])
+      }
+      put(`${rightArm}LowerLeg`, [X, (38 + 70 * flick) * DEG])
+    },
+    cheekyCover(_t, put, s) {
+      const u = since() / 1.5
+      const cover = ss(u / 0.25)
+      const peek = ss((u - 0.55) / 0.2)
+      put(`${rightArm}UpperArm`, [X, (-108 + 8 * peek) * cover * DEG], [Z, s(rightArm) * -12 * cover * DEG])
+      put(`${rightArm}LowerArm`, [X, (-122 + 14 * peek) * cover * DEG])
+      put('Head', [Z, s(rightArm) * 8 * cover * DEG], [Y, s(rightArm) * -12 * peek * DEG])
+      put('Spine', [X, 3 * DEG])
+    },
+    blush(t, put, s) {
+      const sw = Math.sin(t * 2.2)
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [X, -82 * DEG], [Z, s(side) * 16 * DEG])
+        put(`${side}LowerArm`, [X, -128 * DEG])
+      }
+      put('Head', [X, 8 * DEG], [Y, s(rightArm) * -26 * DEG], [Z, 5 * sw * DEG])
+      put('Hips', [Z, 2 * sw * DEG])
+    },
+    holdCup(t, put, s) {
+      const bob = Math.sin(t * 3)
+      put('Spine', [X, 6 * DEG])
+      put('Head', [X, 4 * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [X, (-58 + 2 * bob) * DEG], [Z, s(side) * -10 * DEG])
+        put(`${side}LowerArm`, [X, -82 * DEG])
+        put(`${side}Hand`, [Y, s(side) * 30 * DEG])
+      }
+    },
+    backAlready(_t, put, s) {
+      const u = since() / 1.5
+      const sur = ss(u / 0.2)
+      put('Spine', [X, -5 * sur * DEG])
+      put('Head', [X, -8 * sur * DEG], [Y, 4 * Math.sin(since() * 14) * sur * (1 - ss((u - 0.5) / 0.1)) * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [Z, s(side) * 40 * sur * DEG])
+        put(`${side}LowerArm`, [Z, s(side) * -100 * sur * DEG])
+      }
+    },
+    sitWave(t, put, s) {
+      for (const side of SIDES) {
+        put(`${side}UpperLeg`, [X, -88 * DEG], [Z, s(side) * -3 * DEG])
+        put(`${side}LowerLeg`, [X, (78 + 20 * Math.sin(t * 3 + (side === rightArm ? 0 : Math.PI))) * DEG])
+      }
+      put('Spine', [X, -3 * DEG])
+      put('Head', [Z, s(rightArm) * -6 * DEG])
+      put(`${rightArm}UpperArm`, [Z, s(rightArm) * (138 * DEG + 7 * DEG * Math.sin(t * 5))])
+      put(`${rightArm}LowerArm`, [Z, s(rightArm) * 30 * DEG * Math.sin(t * 9)])
+    },
   }
   const poseNames = Object.keys(builders) as Exclude<Pose, 'idle'>[]
   const poseW: Record<string, number> = {}
@@ -217,6 +584,8 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
     poseOut[n] = new Map()
   }
   let target: Pose = 'idle'
+  // section-role poses all own the head, so the pointer look-at stays off while one is active
+  const roleW = () => poseNames.reduce((a, n) => (ROLE_POSES.has(n) ? a + poseW[n] : a), 0)
   const idleD = new Map<string, THREE.Quaternion>() // sway / look-at deltas, absent = identity
   const idleQ: Record<string, THREE.Quaternion> = {
     Hips: new THREE.Quaternion(),
@@ -271,6 +640,7 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
 
   return {
     setPose(p) {
+      if (p !== target) poseT = time
       target = p
     },
     update(dt, pointer) {
@@ -308,7 +678,7 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
         idleD.set('Spine', idleQ.Spine.setFromAxisAngle(Z, -sw))
 
         // look-at (off in flail, stareTry and boopBack)
-        const lookScale = 1 - Math.min(1, poseW.flail + poseW.stareTry + poseW.boopBack + poseW.sitLogo)
+        const lookScale = 1 - Math.min(1, poseW.flail + poseW.stareTry + poseW.boopBack + poseW.sitLogo + roleW())
         const ty = pointer ? THREE.MathUtils.clamp(pointer.x * LOOK.yaw, -LOOK.yaw, LOOK.yaw) * lookScale : 0
         const tp = pointer ? THREE.MathUtils.clamp(pointer.y * LOOK.pitch, -LOOK.pitch, LOOK.pitch) * lookScale : 0
         ;[yaw, yawV] = damp(yaw, ty, yawV, dt)
