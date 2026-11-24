@@ -78,3 +78,9 @@
 #links .tk{font-size:24px}
 #links .presence>span:not(.act){white-space:normal}
 }
+/* she reaches for the row; variant spots; switchboard glow */
+#links .lk[data-reach]{transform:translateX(-6px)}
+#links .lk[data-glow]{animation:links-glow 600ms ease-out}
+@keyframes links-glow{0%{box-shadow:0 0 0 0 var(--ac)}40%{box-shadow:0 0 28px 6px var(--ac)}100%{box-shadow:0 0 0 0 transparent}}
+#links[data-v="1"] #lm{left:auto;right:1vw;top:36vh;transition:none}
+#links[data-v="2"] #lm{left:calc(3vw + 110px);top:calc(13vh + 7vw - 70px);transition:none}

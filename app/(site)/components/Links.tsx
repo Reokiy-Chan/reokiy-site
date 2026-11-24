@@ -1,15 +1,19 @@
 'use client'
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
-import { FALLBACK_ACTIVITIES, FANSLY_LIVE_URL, ICONS, LINKS, MASCOT_IDLE, MASCOT_LEAVE, MASCOT_LIVE, MASCOT_SIT, MASCOT_THANKS, SOCIALS } from '../content/links'
+import { FALLBACK_ACTIVITIES, FANSLY_LIVE_URL, ICONS, LINKS, MASCOT_IDLE, MASCOT_LEAVE, MASCOT_LIVE, MASCOT_SIT, MASCOT_THANKS, ROW_LINES, SOCIALS } from '../content/links'
 import { trackLiveClick } from '../../components/FanslyLiveBanner'
 import type { useDiscord } from '../../hooks/useDiscord'
-import { anim, reducedMotion } from '../lib/motion'
+import { anim, reducedMotion, wait } from '../lib/motion'
 import { useMockupMode } from '../lib/useMockupMode'
 import type { HeroLive } from './Hero'
 import MascotSlot from './MascotSlot'
 import { useRedeem } from './RedeemPopup'
 import { useArrival } from '../lib/useArrival'
-import { rememberedLine } from '../mascot/trip'
+import { hush, say } from '../mascot/bubble'
+import { getPose, setPose, type Pose } from '../mascot/director'
+import { mascotOn } from '../mascot/presence'
+import { markTrip, rememberedLine } from '../mascot/trip'
+import { pickVariant } from '../mascot/variant'
 import '../styles/sections/links.css'
 
 const RING: Record<string, string> = { online: '#3ba55d', idle: '#faa61a', dnd: '#ed4245' }
@@ -40,7 +44,14 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
   const root = useRef<HTMLElement>(null)
   const head = useRef<HTMLHeadingElement>(null)
   const slotEl = useRef<HTMLElement>(null)
-  useArrival('links', slotEl, { line: () => rememberedLine('links') })
+  const { here, cancel } = useArrival('links', slotEl, { line: () => rememberedLine('links') })
+  const [v, setV] = useState<number | null>(null)
+  const [reach, setReach] = useState<string | null>(null)
+  const opened = useRef(false)
+  const openedAt = useRef(0)
+  const acting = useRef(0)
+  const reachRef = useRef<string | null>(null)
+  reachRef.current = reach
   const redeem = useRedeem()
   const mockup = useMockupMode()
   const { data, error, avatarUrl } = discord
@@ -59,6 +70,79 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
   const items = data ? lines(data.activities, data.spotify) : FALLBACK_ACTIVITIES
   // Presence needs live Lanyard data; hidden while it is unreachable.
   const showPresence = !error && !!data
+
+  useEffect(() => {
+    setV(pickVariant('links', 3))
+  }, [])
+
+  const acts = () => here && !!cancel && mascotOn() && !reducedMotion() && matchMedia('(min-width:768px)').matches
+  const actsRef = useRef(acts)
+  actsRef.current = acts
+
+  // A new stay starts with nothing opened; leaving mid-act drops the pose and the bubble.
+  useEffect(() => {
+    opened.current = false
+    if (!cancel) return
+    // The cursor may already rest on a row when she arrives (no mouseenter will fire): pick it up once she settles.
+    const sig = cancel
+    const t = window.setTimeout(() => {
+      const row = root.current?.querySelector('.list .lk:hover')
+      const key = LINKS.find((l) => row?.getAttribute('href') === hrefOf(l.key, l.href))?.key
+      if (key && !sig.aborted && actsRef.current() && getPose() === 'idle') reachFor(key)
+    }, 1800)
+    const stop = () => {
+      acting.current++
+      setReach(null)
+      setPose('idle')
+      hush()
+    }
+    cancel.addEventListener('abort', stop)
+    return () => {
+      clearTimeout(t)
+      cancel.removeEventListener('abort', stop)
+    }
+  }, [cancel])
+
+  // The visitor comes back from a link she delivered them to.
+  useEffect(() => {
+    if (!cancel) return
+    const back = () => {
+      if (!opened.current || cancel.aborted || !actsRef.current() || Date.now() - openedAt.current < 600) return
+      opened.current = false
+      const my = ++acting.current
+      setPose('backAlready')
+      say('back already?')
+      wait(2200).then(() => acting.current === my && !cancel.aborted && getPose() === 'backAlready' && setPose('idle'))
+    }
+    const vis = () => document.visibilityState === 'visible' && back()
+    document.addEventListener('visibilitychange', vis)
+    window.addEventListener('focus', back)
+    return () => {
+      document.removeEventListener('visibilitychange', vis)
+      window.removeEventListener('focus', back)
+    }
+  }, [cancel])
+
+  // End of the page: when the last row is in view she sits and waves.
+  useEffect(() => {
+    if (!here) return
+    const last = root.current?.querySelector('.list > div:last-child .lk')
+    if (!last) return
+    let inView = false
+    const io = new IntersectionObserver((es) => { inView = es[es.length - 1].isIntersecting }, { threshold: 0.6 })
+    io.observe(last)
+    // Re-checked on a tick so she settles into the wave once any other act has finished.
+    const tick = setInterval(() => {
+      const p = getPose()
+      if (inView && actsRef.current() && p === 'idle' && !reachRef.current) setPose('sitWave')
+      else if (!inView && p === 'sitWave') setPose('idle')
+    }, 500)
+    return () => {
+      io.disconnect()
+      clearInterval(tick)
+      if (getPose() === 'sitWave') setPose('idle')
+    }
+  }, [here])
 
   useEffect(() => {
     const el = head.current
@@ -90,20 +174,51 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
 
   const hrefOf = (key: string, href: string) => (key === 'Fansly' && isLive ? liveUrl : href)
 
-  const hover = (e: { currentTarget: HTMLElement }, say: string) => {
+  /** Hovering a row: she reaches for it and comments. */
+  const reachFor = (key: string) => {
+    if (!actsRef.current()) return
+    const r = ROW_LINES[key]
+    setReach(key)
+    setPose(r?.pose ?? 'reachRow')
+    if (r) say(r.line)
+  }
+  const unreach = () => {
+    setReach(null)
+    const p = getPose()
+    if (p === 'reachRow' || p === 'cheekyCover' || p === 'blush' || p === 'holdCup') setPose('idle')
+  }
+
+  /** The throw: she delivers the visitor to the row they picked. Runs after window.open / the anchor, never before. */
+  const deliver = (key: string, el: HTMLElement | null) => {
+    markTrip({ linksOpened: [key.toLowerCase()] })
+    opened.current = true
+    openedAt.current = Date.now()
+    const sig = cancel
+    if (!sig || !actsRef.current()) return
+    const my = ++acting.current
+    const pose: Pose = (['plugCord', 'paperPlane', 'footFlick'] as const)[v ?? 0]
+    setPose(pose)
+    if (v === 0 && el) {
+      el.setAttribute('data-glow', '')
+      wait(600).then(() => el.removeAttribute('data-glow'))
+    }
+    wait(1400).then(() => acting.current === my && !sig.aborted && getPose() === pose && setPose('idle'))
+  }
+
+  const hover = (e: { currentTarget: HTMLElement }, text: string) => {
     const sec = root.current
-    if (sec) {
+    if (sec && !v) {
       const ar = e.currentTarget.getBoundingClientRect()
       const sr = sec.getBoundingClientRect()
       setMTop(`${ar.top - sr.top + ar.height / 2 - 150}px`)
     }
-    setCap(say)
+    setCap(text)
   }
 
   // Counts clicks that actually lead to the live stream (the real stream state, not the mockup demo toggle).
   const countLive = (key: string) => { if (key === 'Fansly' && live.isLive) trackLiveClick(null) }
 
-  const click = (e: MouseEvent<HTMLAnchorElement>, confirm?: string) => {
+  const click = (e: MouseEvent<HTMLAnchorElement>, key: string, confirm?: string) => {
     if (confirm) {
       e.preventDefault()
       setConfirmOpen((o) => !o)
@@ -113,6 +228,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
       anim(e.currentTarget, [{ transform: 'translateX(10px)' }, { transform: 'translateX(10px) scale(.96)' }, { transform: 'translateX(10px)' }], { duration: 250 })
     }
     setCap(MASCOT_LEAVE)
+    deliver(key, e.currentTarget)
   }
 
   const toggleDemo = () => {
@@ -122,7 +238,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
   }
 
   return (
-    <section id="links" ref={root} className={isLive ? 'islive' : undefined}>
+    <section id="links" ref={root} className={isLive ? 'islive' : undefined} data-v={v ?? undefined}>
       <span className="bigword">links</span>
       <h2 className={split ? 'split in' : 'split'} ref={head} aria-label="links">
         {[...'links'].map((ch, i) => (
@@ -156,7 +272,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
         )}
         <div className="socials" id="socials">
           {SOCIALS.map((s) => (
-            <a key={s.key} className="glass" href={hrefOf(s.key, s.href)} title={s.label} aria-label={s.label} style={{ '--ac': s.color } as CSSProperties} onClick={() => countLive(s.key)} {...EXT}>
+            <a key={s.key} className="glass" href={hrefOf(s.key, s.href)} title={s.label} aria-label={s.label} style={{ '--ac': s.color } as CSSProperties} onClick={(e) => { countLive(s.key); deliver(s.key, e.currentTarget) }} onMouseEnter={() => reachFor(s.key)} onMouseLeave={unreach} {...EXT}>
               <Icon k={s.key} />
             </a>
           ))}
@@ -175,9 +291,12 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
               href={hrefOf(l.key, l.href)}
               style={{ '--ac': l.color } as CSSProperties}
               aria-expanded={l.confirm ? confirmOpen : undefined}
-              onMouseEnter={(e) => hover(e, l.mascot)}
-              onFocus={(e) => hover(e, l.mascot)}
-              onClick={(e) => { countLive(l.key); click(e, l.confirm) }}
+              data-reach={reach === l.key ? '' : undefined}
+              onMouseEnter={(e) => { hover(e, l.mascot); reachFor(l.key) }}
+              onFocus={(e) => { hover(e, l.mascot); reachFor(l.key) }}
+              onMouseLeave={unreach}
+              onBlur={unreach}
+              onClick={(e) => { countLive(l.key); click(e, l.key, l.confirm) }}
               {...EXT}
             >
               <span className="ic"><Icon k={l.key} /></span>
@@ -201,6 +320,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
                           setConfirmOpen(false)
                           setCap(MASCOT_THANKS)
                           window.open(l.href, '_blank', 'noopener,noreferrer')
+                          deliver(l.key, null)
                         }}
                       >
                         continue →
@@ -219,7 +339,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
           <span className="n">✦</span>
         </button>
       </div>
-      <MascotSlot id="lm" slotRef={slotEl} w={180} h={200} shot="bust" label="mascot" caption={cap} style={{ left: 'calc(36vw - 90px)', top: mTop }} />
+      <MascotSlot id="lm" slotRef={slotEl} w={180} h={v === 2 ? 300 : 200} shot={v === 2 ? 'full' : 'bust'} label="mascot" caption={cap} style={v ? undefined : { left: 'calc(36vw - 90px)', top: mTop }} />
     </section>
   )
 }

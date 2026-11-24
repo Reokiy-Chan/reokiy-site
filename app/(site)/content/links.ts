@@ -45,3 +45,12 @@ export const MASCOT_THANKS = 'Thank you!! Happy dance ✧'
 export const MASCOT_LIVE = 'Jumps up and points at the LIVE banner, bouncing!'
 export const MASCOT_SIT = 'Sits back down.'
 export const FALLBACK_ACTIVITIES = ['playing VRChat', 'listening to Lost Woods', 'editing avatar #7']
+
+/** What she does and says when the visitor hovers a row (keyed by LINKS key). Rows without an entry only reach. */
+export const ROW_LINES: Record<string, { pose: 'cheekyCover' | 'blush' | 'reachRow' | 'holdCup'; line: string }> = {
+  Fansly: { pose: 'cheekyCover', line: 'oh? that one ♡' },
+  Lovense: { pose: 'blush', line: "…don't look at me" },
+  Discord: { pose: 'reachRow', line: 'come say hi' },
+  Kofi: { pose: 'holdCup', line: 'a coffee for me?' },
+  Throne: { pose: 'reachRow', line: 'the wishlist ♡' },
+}
