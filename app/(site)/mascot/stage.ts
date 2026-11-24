@@ -1,7 +1,8 @@
 import { MASCOT_OUTFIT, mascotBase } from './config'
 import { onSlotsChange, slots } from './registry'
 import { getLoad, setLoad } from './progress'
-import { getPose, onPose } from './director'
+import { getPose, onPose, setPose, type Pose } from './director'
+import { direction, startBox, travel } from './travel'
 
 const FOV = 20
 const FIT = 1.04 // a little air around head-to-feet
@@ -166,11 +167,14 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
       legs: { vh: modelH * 0.55, cy: box.min.y + modelH * 0.28 },
       glass: { vh: modelH * 0.24, cy: top - modelH * 0.15 },
     }
-    // k widens the view so the slot box keeps its size inside a bled canvas
-    const frameShot = (shot: string | undefined, k = 1) => {
+    // k widens the view so the slot box keeps its size inside a bled canvas; t blends from one shot to another
+    const frameShot = (shot: string | undefined, k = 1, to?: string, t = 0) => {
       const f = SHOTS[shot as keyof typeof SHOTS] ?? SHOTS.full
-      camera.position.set(0, f.cy, (f.vh * k) / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2)))
-      camera.lookAt(0, f.cy, 0)
+      const g = to === undefined ? f : (SHOTS[to as keyof typeof SHOTS] ?? SHOTS.full)
+      const vh = f.vh + (g.vh - f.vh) * t
+      const cy = f.cy + (g.cy - f.cy) * t
+      camera.position.set(0, cy, (vh * k) / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2)))
+      camera.lookAt(0, cy, 0)
     }
     frameShot('full')
 
@@ -186,6 +190,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
   let vh = 0
   const clipCache = new Map<HTMLElement, HTMLElement[]>()
   let sized = ''
+  let bufKey = ''
   const layer = canvas.parentElement as HTMLElement // the fixed layer: home of the canvas when no slot hosts her
   const resize = () => {
     vw = window.innerWidth
@@ -211,8 +216,12 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
       canvas.style.top = `${top}px`
       canvas.style.width = `${cw}px`
       canvas.style.height = `${ch}px`
+    } else if (canvas.style.left) canvas.style.left = canvas.style.top = canvas.style.width = canvas.style.height = ''
+    const sk = `${cw}|${ch}`
+    if (sk !== bufKey) {
+      bufKey = sk
+      renderer.setSize(cw, ch, false) // reallocates the drawing buffer: only when the size really changed
     }
-    renderer.setSize(cw, ch, false)
   }
   const bodyOf = (el: HTMLElement) => (el.querySelector('.body') as HTMLElement | null) ?? el
   const visible = (el: HTMLElement): { full: Box; vis: Box } => {
@@ -246,6 +255,12 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
   let switching = false
   let pointer: { x: number; y: number } | null = null
   let last = performance.now()
+  // Travel: while she flies between slots she is on the fixed layer, in her own screen box.
+  let trav: { target: HTMLElement; ctrl: AbortController; mine: Pose | null } | null = null
+  let tb: DOMRect | null = null // her current box while travelling
+  let tshot: { from?: string; to?: string; t: number } = { t: 0 }
+  let seen: { box: DOMRect; shot?: string } | null = null // where she last was drawn in a slot
+  let gone: { box: DOMRect; shot?: string } | null = null // where she left from, while no slot shows her
 
   const setShown = (el: HTMLElement | null) => {
     shown?.classList.remove('has-3d')
@@ -254,44 +269,138 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     // Intro slots sit in the gate and loader stacking contexts (clip-path, z-index): she stays on the fixed layer for them.
     host(el && !el.hasAttribute('data-intro') ? el : null)
   }
+  const cancelTravel = () => {
+    if (!trav) return
+    trav.ctrl.abort()
+    if (trav.mine && getPose() === trav.mine) setPose('idle') // the flight pose must not outlive the flight
+    trav.target.classList.remove('has-3d')
+    trav = null
+    tb = null
+  }
   const blocked = () => document.hidden
+
+  /** Flies her to `target` from the old slot rect, her current travel box, or the screen edge nearest to where she left. */
+  const beginTravel = (target: HTMLElement, from: DOMRect | null, fromShot: string | undefined, near: DOMRect | null) => {
+    setShown(null)
+    const ctrl = new AbortController()
+    trav = { target, ctrl, mine: null }
+    target.classList.add('has-3d')
+    canvas.style.opacity = '1'
+    const toRect = () => bodyOf(target).getBoundingClientRect()
+    const start = startBox(from, toRect(), near)
+    tb = start
+    tshot = { from: fromShot, to: target.dataset.shot, t: 0 }
+    // A role pose a section already set on arrival keeps playing through the flight; otherwise pick one from the move.
+    const { dx, dy } = direction(start, toRect())
+    const want: Pose = Math.abs(dx) >= Math.abs(dy) ? 'runSkid' : dy > 0 ? 'dropSquash' : 'rideIn'
+    const cur = getPose()
+    const mine = cur === 'idle' || cur === 'walkOff' ? want : null
+    if (mine) setPose(mine)
+    trav.mine = mine
+    travel(start, toRect, {
+      fromShot,
+      toShot: target.dataset.shot,
+      near,
+      signal: ctrl.signal,
+      onFrame: (box, t) => {
+        tb = box
+        tshot.t = t
+        // the expo ease is visually there by now: the travel pose is done, the section's own pose can take over
+        if (t >= 0.98 && mine && getPose() === mine) setPose('idle')
+      },
+    }).then(() => {
+      if (ctrl.signal.aborted || disposed) return
+      trav = null
+      tb = null
+      setShown(target)
+      if (mine && getPose() === mine) setPose('idle')
+      wake()
+    })
+  }
 
   const frame = () => {
     raf = 0
     if (disposed) return
     if (blocked()) {
+      cancelTravel()
       canvas.style.opacity = '0'
       setShown(null)
+      gone = seen = null
       switching = false
       clearTimeout(timer)
       return // woken by visibilitychange / body class / IO
     }
     canvas.classList.toggle('intro', intro())
     const best = pick()
-    if (!best && !switching) {
-      canvas.style.opacity = '0'
-      setShown(null)
-      return
-    }
-    if (best && best !== shown && !switching) {
-      if (!shown || reduced) {
-        setShown(best)
-        canvas.style.opacity = '1'
+    const at = trav ? trav.target : shown
+    if (best !== at && !switching) {
+      const introShown = !!shown?.hasAttribute('data-intro')
+      if (!best) {
+        // She is leaving. Keep the canvas opaque and remember where, so the next slot is reached by travel, not a fade.
+        gone = introShown || reduced ? null : trav && tb ? { box: tb, shot: tshot.to } : seen
+        cancelTravel()
+        setShown(null)
+        if (introShown || reduced) canvas.style.opacity = '0'
+        else if (gone) {
+          // Park the empty canvas where she left, so its box never jumps across the page.
+          const pk = gone.box
+          canvas.style.left = `${Math.round(pk.left - pk.width * BLEED)}px`
+          canvas.style.top = `${Math.round(pk.top - pk.height * BLEED)}px`
+          canvas.style.width = `${Math.round(pk.width * (1 + 2 * BLEED))}px`
+          canvas.style.height = `${Math.round(pk.height * (1 + 2 * BLEED))}px`
+          sized = ''
+        }
+      } else if (reduced || intro() || introShown || (!shown && !trav && !gone)) {
+        cancelTravel()
+        gone = null
+        if (!shown || reduced) {
+          setShown(best)
+          canvas.style.opacity = '1'
+        } else {
+          // intro slots keep the fade; the intro travel is a separate piece of work
+          switching = true
+          canvas.style.opacity = '0'
+          timer = window.setTimeout(() => {
+            switching = false
+            if (disposed) return
+            setShown(pick())
+            canvas.style.opacity = shown ? '1' : '0'
+            wake()
+          }, FADE_MS)
+        }
       } else {
-        switching = true
-        canvas.style.opacity = '0'
-        timer = window.setTimeout(() => {
-          switching = false
-          if (disposed) return
-          setShown(pick())
-          canvas.style.opacity = shown ? '1' : '0'
-          wake()
-        }, FADE_MS)
+        const from = trav && tb ? tb : shown ? bodyOf(shown).getBoundingClientRect() : null
+        const fromShot = trav ? tshot.to : shown ? shown.dataset.shot : gone?.shot
+        const near = gone ? gone.box : null
+        // mid-flight the framing is a blend; restart from whichever end is nearer
+        const fs = trav && tshot.t < 0.5 ? tshot.from : fromShot
+        cancelTravel()
+        gone = null
+        beginTravel(best, from, fs, near)
       }
     }
     renderer.setScissorTest(false)
     renderer.clear()
-    if (shown) {
+    if (!shown && !trav) return // nothing to draw: the canvas stays cleared until a slot or a wake-up
+    if (trav && tb) {
+      // Travelling: her own box on the fixed layer, camera blended between the two shots.
+      const now = performance.now()
+      life.update((now - last) / 1000, pointer)
+      last = now
+      if (tb.width > 0 && tb.height > 0) {
+        const k = 1 + 2 * BLEED
+        const cw = Math.round(tb.width * k)
+        const ch = Math.round(tb.height * k)
+        fit(cw, ch, Math.round(tb.left - tb.width * BLEED), Math.round(tb.top - tb.height * BLEED))
+        frameShot(tshot.from, k, tshot.to, tshot.t)
+        camera.aspect = cw / ch
+        camera.updateProjectionMatrix()
+        if (area(inter(toBox(tb), { l: 0, t: 0, r: vw, b: vh })) > 0) {
+          renderer.setViewport(0, 0, cw, ch)
+          renderer.render(scene, camera)
+        }
+      }
+    } else if (shown) {
       const { full, vis } = visible(shown)
       const hosted = canvas.parentElement === shown
       const body = bodyOf(shown)
@@ -302,6 +411,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
         const now = performance.now()
         life.update((now - last) / 1000, pointer)
         last = now
+        if (!shown.hasAttribute('data-intro')) seen = { box: new DOMRect(full.l, full.t, full.r - full.l, full.b - full.t), shot: shown.dataset.shot }
         if (hosted) {
           const k = 1 + 2 * BLEED
           const cw = fw * k
@@ -381,6 +491,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
   canvas.addEventListener('webglcontextlost', onLost)
 
   cleanups.push(() => {
+    cancelTravel()
     io.disconnect()
     mo.disconnect()
     homeMo.disconnect()
