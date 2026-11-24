@@ -6,6 +6,7 @@ import { getPose, onPose } from './director'
 const FOV = 20
 const FIT = 1.04 // a little air around head-to-feet
 const FADE_MS = 100
+const BLEED = 0.35 // fraction of the slot size the hosted canvas adds on each side, so the old scissor crop shows
 
 type Box = { l: number; t: number; r: number; b: number }
 const area = (b: Box) => Math.max(0, b.r - b.l) * Math.max(0, b.b - b.t)
@@ -165,9 +166,10 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
       legs: { vh: modelH * 0.55, cy: box.min.y + modelH * 0.28 },
       glass: { vh: modelH * 0.24, cy: top - modelH * 0.15 },
     }
-    const frameShot = (shot: string | undefined) => {
+    // k widens the view so the slot box keeps its size inside a bled canvas
+    const frameShot = (shot: string | undefined, k = 1) => {
       const f = SHOTS[shot as keyof typeof SHOTS] ?? SHOTS.full
-      camera.position.set(0, f.cy, f.vh / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2)))
+      camera.position.set(0, f.cy, (f.vh * k) / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2)))
       camera.lookAt(0, f.cy, 0)
     }
     frameShot('full')
@@ -183,11 +185,34 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
   let vw = 0
   let vh = 0
   const clipCache = new Map<HTMLElement, HTMLElement[]>()
+  let sized = ''
+  const layer = canvas.parentElement as HTMLElement // the fixed layer: home of the canvas when no slot hosts her
   const resize = () => {
     vw = window.innerWidth
     vh = window.innerHeight
-    renderer.setSize(vw, vh, false)
+    sized = ''
     clipCache.clear()
+  }
+  /** Moves the canvas into a slot (el) or back to the fixed layer (null). Her slot carries her while the page scrolls. */
+  const host = (el: HTMLElement | null) => {
+    const to = el ?? layer
+    if (canvas.parentElement === to) return
+    to.appendChild(canvas)
+    sized = ''
+    if (!el) canvas.style.left = canvas.style.top = canvas.style.width = canvas.style.height = ''
+  }
+  // Fit the canvas and the drawing buffer to its box: the viewport when fixed, the slot plus bleed when hosted.
+  const fit = (cw: number, ch: number, left?: number, top?: number) => {
+    const key = `${cw}|${ch}|${left}|${top}`
+    if (key === sized) return
+    sized = key
+    if (left !== undefined && top !== undefined) {
+      canvas.style.left = `${left}px`
+      canvas.style.top = `${top}px`
+      canvas.style.width = `${cw}px`
+      canvas.style.height = `${ch}px`
+    }
+    renderer.setSize(cw, ch, false)
   }
   const bodyOf = (el: HTMLElement) => (el.querySelector('.body') as HTMLElement | null) ?? el
   const visible = (el: HTMLElement): { full: Box; vis: Box } => {
@@ -226,6 +251,8 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     shown?.classList.remove('has-3d')
     shown = el
     shown?.classList.add('has-3d')
+    // Intro slots sit in the gate and loader stacking contexts (clip-path, z-index): she stays on the fixed layer for them.
+    host(el && !el.hasAttribute('data-intro') ? el : null)
   }
   const blocked = () => document.hidden
 
@@ -266,20 +293,38 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     renderer.clear()
     if (shown) {
       const { full, vis } = visible(shown)
-      const fw = full.r - full.l
-      const fh = full.b - full.t
+      const hosted = canvas.parentElement === shown
+      const body = bodyOf(shown)
+      // Hosted: layout size (a transformed ancestor scales the canvas along with her). Fixed: the on-screen box.
+      const fw = hosted ? body.offsetWidth : full.r - full.l
+      const fh = hosted ? body.offsetHeight : full.b - full.t
       if (fw > 0 && fh > 0) {
         const now = performance.now()
         life.update((now - last) / 1000, pointer)
         last = now
-        frameShot(shown.dataset.shot)
-        camera.aspect = fw / fh
-        camera.updateProjectionMatrix()
-        if (area(vis) > 0) {
-          renderer.setViewport(full.l, vh - full.b, fw, fh)
-          renderer.setScissor(vis.l, vh - vis.b, vis.r - vis.l, vis.b - vis.t)
-          renderer.setScissorTest(true)
-          renderer.render(scene, camera)
+        if (hosted) {
+          const k = 1 + 2 * BLEED
+          const cw = fw * k
+          const ch = fh * k
+          fit(cw, ch, body.offsetLeft - fw * BLEED, body.offsetTop - fh * BLEED)
+          frameShot(shown.dataset.shot, k)
+          camera.aspect = cw / ch
+          camera.updateProjectionMatrix()
+          if (area(vis) > 0) {
+            renderer.setViewport(0, 0, cw, ch)
+            renderer.render(scene, camera)
+          }
+        } else {
+          fit(vw, vh)
+          frameShot(shown.dataset.shot)
+          camera.aspect = fw / fh
+          camera.updateProjectionMatrix()
+          if (area(vis) > 0) {
+            renderer.setViewport(full.l, vh - full.b, fw, fh)
+            renderer.setScissor(vis.l, vh - vis.b, vis.r - vis.l, vis.b - vis.t)
+            renderer.setScissorTest(true)
+            renderer.render(scene, camera)
+          }
         }
       }
     }
@@ -313,6 +358,13 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
   })
   const mo = new MutationObserver(wake)
   mo.observe(document.body, { attributes: true, attributeFilter: ['class'] })
+  // A slot removed from under her takes the canvas with it: bring her home.
+  const homeMo = new MutationObserver(() => {
+    if (disposed || canvas.isConnected) return
+    host(null)
+    wake()
+  })
+  homeMo.observe(document.body, { childList: true, subtree: true })
   resize()
   window.addEventListener('resize', onResize)
   window.addEventListener('scroll', wake, { passive: true })
@@ -331,6 +383,9 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
   cleanups.push(() => {
     io.disconnect()
     mo.disconnect()
+    homeMo.disconnect()
+    host(null)
+    if (!layer.isConnected) canvas.remove()
     offSlots()
     canvas.removeEventListener('webglcontextlost', onLost)
     window.removeEventListener('resize', onResize)

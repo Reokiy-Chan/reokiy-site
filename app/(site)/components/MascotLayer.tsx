@@ -75,7 +75,11 @@ export default function MascotLayer({ ready }: { ready: boolean }) {
 
   return (
     <>
-      {show ? <canvas id="mascot3d" ref={canvas} aria-hidden="true" /> : null}
+      {show ? (
+        <div id="mascot-layer">
+          <canvas id="mascot3d" ref={canvas} aria-hidden="true" />
+        </div>
+      ) : null}
       <MascotBubble />
     </>
   )
