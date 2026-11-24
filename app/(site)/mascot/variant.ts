@@ -2,7 +2,7 @@
 // Test override: ?var=gate:1,glass:2,loader:3,hero:0 forces indices (nothing stored).
 const memo = new Map<string, number>() // one pick per key per page load (StrictMode / double effects never re-roll)
 
-function forced(key: string): number | null {
+export function forced(key: string): number | null {
   try {
     const v = new URLSearchParams(location.search).get('var')
     for (const part of v?.split(',') ?? []) {

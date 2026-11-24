@@ -1,13 +1,13 @@
 // Whether the 3D mascot is on this visit: motion allowed, a wide screen and the model loaded.
 // Sections behave exactly as before without her when this is false.
+import { reducedMotion } from '../lib/motion'
 import { getLoad, onLoad } from './progress'
 
 const wide = () => typeof matchMedia !== 'undefined' && matchMedia('(min-width: 768px)').matches
-const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function mascotOn(): boolean {
   if (typeof window === 'undefined') return false
-  return !calm() && wide() && getLoad().state === 'ready'
+  return !reducedMotion() && wide() && getLoad().state === 'ready'
 }
 
 export function onMascotOn(cb: (on: boolean) => void): () => void {
@@ -37,10 +37,26 @@ export function glidePassed(id: string): boolean {
   const now = Date.now()
   let n = 0
   crossed.forEach((v, k) => {
-    if (v.gliding && now - v.at < 9000 && k !== id) n++
+    if (v.gliding && now - v.at < 2500 && k !== id) n++
   })
   return n >= 1
 }
 export function clearCross(): void {
   crossed.clear()
+}
+
+// Who has her now. Only the holder may reset her pose or hush her bubble, so a section on its way out
+// never clobbers the one that just arrived. Claiming force-leaves the previous holder.
+let holder: string | null = null
+const forceLeave = new Map<string, () => void>()
+export const isHolder = (id: string): boolean => holder === id
+export function claim(id: string, leave: () => void): void {
+  const prev = holder
+  holder = id
+  forceLeave.set(id, leave)
+  if (prev && prev !== id) forceLeave.get(prev)?.()
+}
+export function unclaim(id: string): void {
+  forceLeave.delete(id)
+  if (holder === id) holder = null
 }

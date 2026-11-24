@@ -2,9 +2,9 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { say } from '../mascot/bubble'
 import { getPose, setPose, type Pose } from '../mascot/director'
-import { clearCross, glidePassed, mascotOn, noteCross, onMascotOn } from '../mascot/presence'
+import { claim, clearCross, glidePassed, isHolder, mascotOn, noteCross, onMascotOn, unclaim } from '../mascot/presence'
 import { isSleepy, markTrip } from '../mascot/trip'
-import { pickVariant } from '../mascot/variant'
+import { forced } from '../mascot/variant'
 import { isGliding, wait } from './motion'
 
 type Id = 'commissions' | 'raffles' | 'links'
@@ -12,6 +12,20 @@ type Opts = { exitTo?: 'left' | 'right' | 'down'; exitPose?: Pose; line?: () => 
 
 const EXIT = { left: '-60vw 0', right: '60vw 0', down: '0 80vh' } as const
 const STEPS = Array.from({ length: 21 }, (_, i) => i / 20)
+
+/** How long each arrival pose plays before she settles to idle. */
+const HOLD: Partial<Record<Pose, number>> = { yawnArrive: 2500, rideIn: 2000, outOfBreath: 2000, runSkid: 1500, dropSquash: 1000 }
+
+/** The arrival run is re-rolled on every entry, never the same twice in a row per section. */
+const lastArrival = new Map<string, number>()
+function pickArrival(id: string): number {
+  const f = forced('arrive-' + id)
+  let v = f !== null ? f % 3 : Math.floor(Math.random() * 3)
+  const last = lastArrival.get(id)
+  if (f === null && v === last) v = (v + 1 + Math.floor(Math.random() * 2)) % 3
+  lastArrival.set(id, v)
+  return v
+}
 
 /** She travels to a section when it is half on screen and leaves when it scrolls away. `cancel` aborts when she leaves. */
 export function useArrival(sectionId: Id, slot: RefObject<HTMLElement | null>, opts?: Opts): { here: boolean; cancel: AbortSignal | null } {
@@ -44,10 +58,10 @@ export function useArrival(sectionId: Id, slot: RefObject<HTMLElement | null>, o
     }
     el.setAttribute('data-away', '')
 
-    const hold = (p: Pose, ms: number, my: number) => {
+    const hold = (p: Pose, my: number) => {
       setPose(p)
-      wait(ms).then(() => {
-        if (my === run && getPose() === p) setPose('idle')
+      wait((HOLD[p] ?? 1600) + 100).then(() => {
+        if (my === run && isHolder(sectionId) && getPose() === p) setPose('idle')
       })
     }
 
@@ -66,21 +80,24 @@ export function useArrival(sectionId: Id, slot: RefObject<HTMLElement | null>, o
         const passed = glidePassed(sectionId)
         clearCross()
         state = 'here'
+        claim(sectionId, () => state === 'here' && leave())
         ctrl = new AbortController()
         setSt({ here: true, cancel: ctrl.signal })
         stopMoving()
-        const v = pickVariant('arrive-' + sectionId, 3)
+        const v = pickArrival(sectionId)
         const kf: Keyframe[][] = [
           [{ translate: '-60vw 0' }, { translate: '2vw 0', offset: 0.7 }, { translate: '0 0' }],
           [{ translate: '0 -80vh', scale: '1' }, { translate: '0 0', scale: '1', offset: 0.7 }, { translate: '0 0', scale: '1.12 .88', offset: 0.82 }, { translate: '0 0', scale: '1' }],
           [{ translate: '60vw 0' }, { translate: '0 0' }],
         ]
         moving = [el.animate(kf[v], { duration: v === 2 ? 1100 : 900, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' })]
+        el.removeAttribute('data-down')
+        el.removeAttribute('data-chute')
         el.removeAttribute('data-away')
         window.dispatchEvent(new Event('scroll')) // wake the stage
         markTrip({ last: sectionId })
         const pose: Pose = sleepy ? 'yawnArrive' : passed ? 'outOfBreath' : (['runSkid', 'dropSquash', 'rideIn'] as const)[v]
-        hold(pose, 1600, my)
+        hold(pose, my)
         const text = passed ? 'wait up ♡' : (o.current?.line?.() ?? null)
         if (text) say(text)
       }, 600 + Math.random() * 600)
@@ -97,7 +114,7 @@ export function useArrival(sectionId: Id, slot: RefObject<HTMLElement | null>, o
       if (was !== 'here') return
       stopMoving()
       const out: Pose = o.current?.exitPose ?? 'walkOff'
-      setPose(out)
+      if (isHolder(sectionId)) setPose(out)
       const a = el.animate([{ translate: '0 0' }, { translate: EXIT[o.current?.exitTo ?? 'right'] }], { duration: 450, easing: 'ease-in', fill: 'forwards' })
       moving = [a]
       a.finished.then(
@@ -105,7 +122,7 @@ export function useArrival(sectionId: Id, slot: RefObject<HTMLElement | null>, o
           if (my !== run) return
           el.setAttribute('data-away', '')
           a.cancel()
-          if (getPose() === out) setPose('idle')
+          if (isHolder(sectionId) && getPose() === out) setPose('idle')
         },
         () => {},
       )
@@ -129,6 +146,7 @@ export function useArrival(sectionId: Id, slot: RefObject<HTMLElement | null>, o
       ctrl?.abort()
       stopMoving()
       el.removeAttribute('data-away')
+      unclaim(sectionId)
     }
   }, [on, sectionId, slot])
 
