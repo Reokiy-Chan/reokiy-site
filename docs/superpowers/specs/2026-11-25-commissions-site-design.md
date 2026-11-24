@@ -47,7 +47,23 @@ Language: English only, same voice as the main site (lowercase, ♡ sparingly, n
 | Reviews | Both: clients leave a review with stars from a delivered order (the owner approves it before it shows), and the owner can add older reviews by hand in the admin. |
 | Admin | A new commissions area in the existing admin console: orders, statuses, messages, payments, reviews, capacity, gallery, FAQ, TOS and add-ons. |
 
-## Open: where the always-on bot runs
+## Bot host (owner decision)
+
+The bot runs on the owner's own **Arch Linux virtual machine**. It is free, with no provider terms to break.
+
+- It runs as a `systemd` service with `Restart=always`, so it comes back after crashes and reboots.
+- It only makes **outbound** connections: the Discord gateway (a WebSocket) and HTTPS calls to the site's internal API, authenticated with a shared secret. No inbound ports or tunnel are needed.
+- **When the VM is off**, the site keeps working:
+  - orders, statuses and messages still land on the order page and in Web Push;
+  - outgoing DMs wait in a Redis queue, and the bot sends them when it reconnects;
+  - the admin shows "bot offline".
+- The bot code lives in this repo (`services/bot/`) and is deployed to the VM with a small script, so moving it to another host later is easy.
+
+Rejected:
+- InstaBox: its terms forbid scheduled pings that keep a free sandbox awake, and the free plan is not meant for production.
+- Paid providers: the owner does not want to pay.
+
+## Researched alternatives (for reference)
 
 Reading arbitrary DMs needs a process connected to Discord's gateway 24/7. Vercel Functions cannot do that. The owner wants a Vercel-like provider for this and for any future always-on backend.
 
@@ -65,7 +81,7 @@ Fallback that needs no provider: every bot DM carries a "reply" button that open
 
 ## Next
 
-- Pick the bot provider.
+- Where the Arch VM runs and whether it is on 24/7 (affects how long DMs may wait).
 - Visual design of the commissions site (directions, mockups).
 - Then the full spec, a builder check, and the plan.
 
