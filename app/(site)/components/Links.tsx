@@ -11,7 +11,7 @@ import { useRedeem } from './RedeemPopup'
 import { useArrival } from '../lib/useArrival'
 import { hush, say } from '../mascot/bubble'
 import { getPose, setPose, type Pose } from '../mascot/director'
-import { mascotOn, onMascotOn } from '../mascot/presence'
+import { isHolder, mascotOn, onMascotOn } from '../mascot/presence'
 import { markTrip, rememberedLine } from '../mascot/trip'
 import { pickVariant } from '../mascot/variant'
 import '../styles/sections/links.css'
@@ -57,6 +57,8 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
   const redeem = useRedeem()
   const mockup = useMockupMode()
   const { data, error, avatarUrl } = discord
+  // Variant layout only applies while she is on; with her off the section is exactly the base layout.
+  const vv = on ? (v ?? 0) : 0
 
   const [split, setSplit] = useState(false)
   const [demoLive, setDemoLive] = useState<boolean | null>(null)
@@ -97,6 +99,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
     const stop = () => {
       acting.current++
       setReach(null)
+      if (!isHolder('links')) return
       setPose('idle')
       hush()
     }
@@ -218,7 +221,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
 
   const hover = (e: { currentTarget: HTMLElement }, text: string) => {
     const sec = root.current
-    if (sec && !v) {
+    if (sec && !vv) {
       const ar = e.currentTarget.getBoundingClientRect()
       const sr = sec.getBoundingClientRect()
       setMTop(`${ar.top - sr.top + ar.height / 2 - 150}px`)
@@ -350,7 +353,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
           <span className="n">✦</span>
         </button>
       </div>
-      <MascotSlot id="lm" slotRef={slotEl} w={180} h={v === 2 ? 300 : 200} shot={v === 2 ? 'full' : 'bust'} label="mascot" caption={cap} style={v ? undefined : { left: 'calc(36vw - 90px)', top: mTop }} />
+      <MascotSlot id="lm" slotRef={slotEl} w={180} h={vv === 2 ? 300 : 200} shot={vv === 2 ? 'full' : 'bust'} label="mascot" caption={cap} style={vv ? undefined : { left: 'calc(36vw - 90px)', top: mTop }} />
     </section>
   )
 }
