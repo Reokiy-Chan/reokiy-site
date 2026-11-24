@@ -1,6 +1,6 @@
 # commissions.reokiy.com · design
 
-Status: in progress · 2026-11-25. This doc covers the stack and goals; the visual design comes next.
+Status: approved mockup · 2026-11-25. Stack, goals and the visual design of the landing page are settled; the open items are listed at the end.
 
 ## Why
 
@@ -87,9 +87,47 @@ Shape whatever the provider: the bot is a small service in this repo (for exampl
 
 Fallback that needs no provider: every bot DM carries a "reply" button that opens a text box in Discord (HTTP interactions run on Vercel). The cost: clients cannot type freely to the bot.
 
-## Next
+## Visual design (owner approved the mockup, 2026-11-25)
 
-- Visual design of the commissions site (directions, mockups).
-- Then the full spec, a builder check, and the plan.
+**Source of truth:** the lab mockup at `app/(lab)/lab/commissions/studio/` (`page.tsx`, `cine.tsx`, `cine2.tsx` and their CSS), served at `/lab/commissions/studio`. It uses the real mascot renderer, poses and bubble. If this text and the mockup disagree, the mockup wins.
+
+### Approaches tried
+
+| Round | Direction | Outcome |
+|---|---|---|
+| 1 | Static directions A and B ("Line") | Rejected: generic, did not inherit reokiy.com's palette |
+| 2 | Three concepts (shop, guide, studio) | "studio" chosen, with bits of "work" |
+| 3 | Studio as a cartoon room full of props | Rejected: cluttered, "basic", desk felt empty and meaningless |
+| 4 | Cinematic (references: moonshot.ai, nousresearch.com, perplexity.ai/hub, phycode.site) | Approved after the changes below |
+
+### Principles (owner)
+
+- **The wow comes from the mascot and how she acts on the page.** She touches, kicks, stamps, fills in and throws the real UI, and the page reacts. Atmosphere is support, never the point.
+- Few things on screen, each with a lot of atmosphere. Huge type, lots of air.
+- The palette, fonts and tokens of reokiy.com (`base.css`), in both themes.
+- The **collab avatars are animated 3D models** rendered like the mascot, never drawings or particle clouds. Until their GLBs exist, a dashed 3D capsule stands in. Showing them needs the renderer to draw more than one model.
+
+### Page, top to bottom
+
+| Section | What it is | What she does |
+|---|---|---|
+| Top bar | The same pill as reokiy.com's nav: logo, links, current section lit, theme toggle, glide on click | |
+| Hero | Her bust backlit by an eclipse whose bright edge follows the cursor; "an avatar / like mine?" flank her; photo strips drift far behind; a prompt box ("tell me your idea") with type chips | She peeks and talks; the prompt leads to the products |
+| Made here | One full scene per collab (two): the 3D model scans in as you reach it, name, details, photos, "bring them along" | The chosen one is born at the end of the process and follows you down the page |
+| How it works | One pinned shot from midnight to dawn (stars, setting moon, rising sun, hills); a giant word per step (ask, wait, pay, make, approve, yours) crosses behind her; an example ticket fills in; a timeline rail | One pose and line per step; at "yours" the chosen avatar appears next to her |
+| Products | Stacked, one block per type (no tabs), with an index at the top: photo carousel and price tag, pitch, you get / i need from you / how it goes, good for, extras with a live total, request button | She peeks from behind each product's photo |
+| Ordering | **The real configurator** (type, your idea, references, extras and timing, send), with the order summary and total live. Pinned: as you scroll she fills it in (picks the type, types the idea, tosses references in, pokes the extras, slams "sign in with discord and send", confetti and the order number). "skip, let me do it" gives you the same form | Every step is a physical action on the form |
+| Reviews | A constellation of client avatars orbiting a big quote; the client's photo blurs in behind; arrows and keys, a counter, drag to spin, "leave yours" | She reads them and blushes |
+| Ask me | She answers in big typed text. Chips for common questions, or free text matched by keywords; anything else sends you to DM her through the bot | Pose per answer |
+| Footer | "ready when you are" with the request button, link columns, live status, the fine print, a giant "reokiy" wordmark | She stands on the wordmark; headpats |
+
+The configurator in the mockup is the real component (`Configurator` in `cine2.tsx`): the same UI is the order flow on the site, with the fields per type coming from the admin.
+
+## Still open
+
+- The client's **order page** (status, payments, thread, files, redeem code) is not mocked yet. An earlier idea the owner liked: she acts on the order as it moves (kicks the queue number, stamps "paid", cranks the progress bar, pulls the cover off the preview, throws the code).
+- Not mocked: the gallery by type, the TOS page, the public queue view, the waitlist when full, the admin area.
+- Multi-model renderer support for the collab avatars.
+- Prices, add-ons, copy and reviews in the mockup are placeholders.
 
 Sources for the provider table: [discorder.tools](https://discorder.tools/blog/best-discord-bot-hosting/), [Render · Discord bots](https://render.com/hosting/discord-bots), [pethost.dev](https://pethost.dev/blog/always-on-hosting-no-cold-starts/), [Vercel Daemons docs](https://vercel.com/docs/daemons), [Vercel Daemons beta](https://vercel.com/changelog/vercel-daemons-is-now-in-public-beta), [PricingSaaS on Daemons billing](https://pricingsaas.com/news/article/vercel-adds-usage-based-daemons-billing-at-0-128-hour-active-cpu).
