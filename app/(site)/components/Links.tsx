@@ -11,7 +11,7 @@ import { useRedeem } from './RedeemPopup'
 import { useArrival } from '../lib/useArrival'
 import { hush, say } from '../mascot/bubble'
 import { getPose, setPose, type Pose } from '../mascot/director'
-import { mascotOn } from '../mascot/presence'
+import { mascotOn, onMascotOn } from '../mascot/presence'
 import { markTrip, rememberedLine } from '../mascot/trip'
 import { pickVariant } from '../mascot/variant'
 import '../styles/sections/links.css'
@@ -46,6 +46,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
   const slotEl = useRef<HTMLElement>(null)
   const { here, cancel } = useArrival('links', slotEl, { line: () => rememberedLine('links') })
   const [v, setV] = useState<number | null>(null)
+  const [on, setOn] = useState(false)
   const [reach, setReach] = useState<string | null>(null)
   const opened = useRef(false)
   const openedAt = useRef(0)
@@ -74,6 +75,8 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
 
   useEffect(() => {
     setV(pickVariant('links', 3))
+    setOn(mascotOn())
+    return onMascotOn(setOn)
   }, [])
 
   const acts = () => here && !!cancel && mascotOn() && !reducedMotion() && matchMedia('(min-width:768px)').matches
@@ -246,7 +249,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
   }
 
   return (
-    <section id="links" ref={root} className={isLive ? 'islive' : undefined} data-v={v ?? undefined}>
+    <section id="links" ref={root} className={isLive ? 'islive' : undefined} data-v={v ?? undefined} data-on={on ? '' : undefined}>
       <span className="bigword">links</span>
       <h2 className={split ? 'split in' : 'split'} ref={head} aria-label="links">
         {[...'links'].map((ch, i) => (
