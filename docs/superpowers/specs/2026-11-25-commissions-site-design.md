@@ -123,6 +123,21 @@ Fallback that needs no provider: every bot DM carries a "reply" button that open
 
 The configurator in the mockup is the real component (`Configurator` in `cine2.tsx`): the same UI is the order flow on the site, with the fields per type coming from the admin.
 
+## Builder calls (settled by the designer after the builder check; the owner can override)
+
+| Topic | Call |
+|---|---|
+| Session across hosts | One Discord OAuth callback on `reokiy.com`. In production the session cookie (signed, httpOnly) is set on `.reokiy.com`; on localhost and Vercel previews it is host-only, so both sites work in dev without the parent domain. |
+| Declined `guilds.join` or closed DMs | Login still works. The client gets updates on the order page and by Web Push; the admin shows "DM not delivered". |
+| Per-client push | A new subscription store keyed by Discord ID, with its own service worker on the commissions origin. The VAPID keys are shared with the existing Fansly push. |
+| Delivery code | Bound to the client's Discord ID and single use: only that client can redeem it, from the order page. The DM carries the code but it is useless to anyone else. |
+| DM replies to the bot | One active order: the reply goes to it. Several: the bot asks which, with buttons. Non-clients and banned users get a short auto-reply and nothing is stored. Images in a DM are attached to the thread. |
+| Capacity | In the admin, each status is flagged "counts as active" and/or "finished". Quotes waiting for acceptance do not count. The last slot is claimed atomically in Redis. The waitlist is first in, first out, and everyone on it is notified when the shop opens. The automatic estimate uses the time from order to the first "finished" status. |
+| Money | Euros, stored as integer cents. Two payments per order, the deposit and the rest, each marked paid in the admin. A quote has the states sent, accepted and declined; when the owner adjusts a fixed price, the client sees the new total on the order. A refund is a note plus a status. |
+| References | Images only (jpg, png, webp), up to 10 MB each and 8 per order. They are served through an authenticated route, so only the client and the admin can see them. |
+| Reviews | One per delivered order, editable until approved. The Discord name and avatar show publicly only if the client ticks "show my name and avatar"; otherwise the review is anonymous. A photo shows only if the client attaches one with that review. |
+| Admin | A new "commissions" permission in the existing permission system. Only holders see orders, threads and files. |
+
 ## Still open
 
 - The client's **order page** (status, payments, thread, files, redeem code) is not mocked yet. An earlier idea the owner liked: she acts on the order as it moves (kicks the queue number, stamps "paid", cranks the progress bar, pulls the cover off the preview, throws the code).
