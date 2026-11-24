@@ -8,7 +8,7 @@ import { pickVariant } from '../mascot/variant'
 import { isGliding, wait } from './motion'
 
 type Id = 'commissions' | 'raffles' | 'links'
-type Opts = { exitTo?: 'left' | 'right' | 'down'; line?: () => string | null }
+type Opts = { exitTo?: 'left' | 'right' | 'down'; exitPose?: Pose; line?: () => string | null }
 
 const EXIT = { left: '-60vw 0', right: '60vw 0', down: '0 80vh' } as const
 const STEPS = Array.from({ length: 21 }, (_, i) => i / 20)
@@ -96,7 +96,8 @@ export function useArrival(sectionId: Id, slot: RefObject<HTMLElement | null>, o
       setSt({ here: false, cancel: null })
       if (was !== 'here') return
       stopMoving()
-      setPose('walkOff')
+      const out: Pose = o.current?.exitPose ?? 'walkOff'
+      setPose(out)
       const a = el.animate([{ translate: '0 0' }, { translate: EXIT[o.current?.exitTo ?? 'right'] }], { duration: 450, easing: 'ease-in', fill: 'forwards' })
       moving = [a]
       a.finished.then(
@@ -104,7 +105,7 @@ export function useArrival(sectionId: Id, slot: RefObject<HTMLElement | null>, o
           if (my !== run) return
           el.setAttribute('data-away', '')
           a.cancel()
-          if (getPose() === 'walkOff') setPose('idle')
+          if (getPose() === out) setPose('idle')
         },
         () => {},
       )

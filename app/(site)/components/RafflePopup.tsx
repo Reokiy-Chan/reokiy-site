@@ -18,6 +18,8 @@ interface Props {
   entryNumber: number | null
   /** Called once the backend accepted the entry (count +1, machine turns). */
   onEntered: (entryNumber: number) => void
+  /** Called with the logged-in visitor's session once the check passed. */
+  onSession?: (session: RaffleSession) => void
 }
 
 const TXT_ERR: Record<string, string> = {
@@ -35,7 +37,7 @@ function endsIn(endsAt: number | null): string {
   return d > 0 ? `in ${d} ${d === 1 ? 'day' : 'days'} ${h} h` : `in ${h} h ${m} min`
 }
 
-export default function RafflePopup({ open, onClose, origin, raffleId, prize, endsAt, entered, entryNumber, onEntered }: Props) {
+export default function RafflePopup({ open, onClose, origin, raffleId, prize, endsAt, entered, entryNumber, onEntered, onSession }: Props) {
   const pop = useRef<PopupHandle>(null)
   const capRef = useRef<HTMLDivElement>(null)
   const mockup = useMockupMode()
@@ -87,6 +89,7 @@ export default function RafflePopup({ open, onClose, origin, raffleId, prize, en
       return
     }
     setSession(s)
+    onSession?.(s)
     if (s.entered) {
       setNum(s.entryNumber ?? null)
       pop.current?.step('already')

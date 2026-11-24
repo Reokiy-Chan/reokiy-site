@@ -5,9 +5,14 @@ import { backend, type RaffleView } from '../lib/backend'
 import CapsuleMachine, { type MachineHandle } from './CapsuleMachine'
 import MascotSlot from './MascotSlot'
 import RafflePopup from './RafflePopup'
-import { useRedeem } from './RedeemPopup'
+import { useRedeem, type RedeemHooks } from './RedeemPopup'
+import { anim, reducedMotion, wait } from '../lib/motion'
 import { useArrival } from '../lib/useArrival'
-import { rememberedLine } from '../mascot/trip'
+import { hush, say } from '../mascot/bubble'
+import { getPose, setPose } from '../mascot/director'
+import { mascotOn } from '../mascot/presence'
+import { markTrip, rememberedLine } from '../mascot/trip'
+import { pickVariant } from '../mascot/variant'
 import '../styles/sections/raffles.css'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -18,13 +23,26 @@ function left(endsAt: number): number[] {
   return [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60]
 }
 
+/** Her bubble stays hidden behind a modal popup, so her acts wait until the visitor closes it. */
+async function dialogClosed(live: () => boolean): Promise<boolean> {
+  for (let i = 0; i < 200 && live(); i++) {
+    if (!document.querySelector('dialog[open]')) return true
+    await wait(150)
+  }
+  return false
+}
+
 export default function Raffles() {
   const root = useRef<HTMLElement>(null)
   const head = useRef<HTMLHeadingElement>(null)
   const machine = useRef<MachineHandle>(null)
   const slotEl = useRef<HTMLElement>(null)
-  useArrival('raffles', slotEl, { line: () => rememberedLine('raffles') })
+  const { here, cancel } = useArrival('raffles', slotEl, { exitTo: 'right', exitPose: 'rollAway', line: () => rememberedLine('raffles') })
   const redeem = useRedeem()
+  const [v, setV] = useState<number | null>(null)
+  const acting = useRef(0)
+  const flying = useRef<HTMLElement | null>(null)
+  const alive = useRef(true)
 
   const [split, setSplit] = useState(false)
   const [raffle, setRaffle] = useState<RaffleView>(DEFAULT_RAFFLE)
@@ -39,6 +57,32 @@ export default function Raffles() {
   const [code, setCode] = useState('')
   const [popOpen, setPopOpen] = useState(false)
   const [origin, setOrigin] = useState<HTMLElement | null>(null)
+
+  useEffect(() => {
+    setV(pickVariant('raffle', 3))
+  }, [])
+
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+
+  // When she leaves mid-act: drop the pose, the bubble, a capsule in flight, and the chute spot.
+  useEffect(() => {
+    if (!cancel) return
+    slotEl.current?.removeAttribute('data-chute')
+    const stop = () => {
+      acting.current++
+      flying.current?.remove()
+      flying.current = null
+      setPose('idle')
+      hush()
+    }
+    cancel.addEventListener('abort', stop)
+    return () => cancel.removeEventListener('abort', stop)
+  }, [cancel])
 
   useEffect(() => {
     let live = true
@@ -83,10 +127,78 @@ export default function Raffles() {
     setPopOpen(true)
   }
 
-  const openRedeem = (from: HTMLElement) => redeem.open(from, code.trim())
+  const acts = () => here && !!cancel && mascotOn() && !reducedMotion() && matchMedia('(min-width:768px)').matches
+  const actsRef = useRef(acts)
+  actsRef.current = acts
+  const sigRef = useRef(cancel)
+  sigRef.current = cancel
+
+  // She checks the code with a magnifier, then reacts.
+  const hooks: RedeemHooks = {
+    onCheck: () => {
+      if (!actsRef.current()) return
+      acting.current++
+      setPose('magnifier')
+    },
+    onResult: (ok) => {
+      const sig = sigRef.current
+      if (!actsRef.current() || !sig) return
+      const my = acting.current
+      dialogClosed(() => !sig.aborted && alive.current && acting.current === my).then((shut) => {
+        if (shut) say(ok ? 'yay ♡' : 'nope…')
+      })
+      wait(1200).then(() => !sig.aborted && alive.current && getPose() === 'magnifier' && setPose('idle'))
+    },
+  }
+  const openRedeem = (from: HTMLElement) => redeem.open(from, code.trim(), hooks)
+
+  /** She turns the crank, catches the capsule and opens it: the number comes out of it. */
+  const runMachine = async (n: number, sig: AbortSignal) => {
+    const my = ++acting.current
+    const ok = () => !sig.aborted && alive.current && acting.current === my
+    const el = slotEl.current
+    if (!el || !(await dialogClosed(ok))) return
+    const crank = machine.current?.crank(n)
+    if (!crank) return
+    let move: Promise<void> = Promise.resolve()
+    if (v === 1) {
+      setPose('digDome')
+      // inside the dome she digs, then slides down to the chute
+      move = (async () => {
+        await wait(900)
+        if (!ok() || el.hasAttribute('data-chute')) return
+        const a = el.getBoundingClientRect()
+        el.setAttribute('data-chute', '')
+        const b = el.getBoundingClientRect()
+        await anim(el, [{ translate: `${a.left - b.left}px ${a.top - b.top}px` }, { translate: '0 0' }], { duration: 700, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'none' }).catch(() => {})
+      })()
+    } else setPose(v === 2 ? 'kickCrank' : 'crank')
+    const o = await crank
+    if (!o) {
+      if (ok()) setPose('idle')
+      return
+    }
+    o.dataset.keep = ''
+    flying.current = o
+    await move
+    if (!ok()) return o.remove()
+    setPose('catchCapsule')
+    const a = o.getBoundingClientRect()
+    const s = el.getBoundingClientRect()
+    const dx = s.left + s.width / 2 - (a.left + a.width / 2)
+    const dy = s.top + s.height * 0.55 - (a.top + a.height / 2)
+    await anim(o, [{ translate: '0 0', scale: '1' }, { translate: `${dx}px ${dy}px`, scale: '.6' }], { duration: 450, easing: 'ease-in-out' }).catch(() => {})
+    o.remove()
+    if (flying.current === o) flying.current = null
+    if (!ok()) return
+    setPose('openCapsule')
+    say(`#${n} ♡`)
+    await wait(1800)
+    if (ok() && getPose() === 'openCapsule') setPose('idle')
+  }
 
   return (
-    <section id="raffles" ref={root}>
+    <section id="raffles" ref={root} data-v={v ?? undefined}>
       <div className="head">
         <span className="kick">free stuff, lucky you</span>
         <h2 className={split ? 'sh2 split in' : 'sh2 split'} ref={head} aria-label="raffles">
@@ -145,7 +257,12 @@ export default function Raffles() {
       <div className="winners">
         <span className="lbl">past winners</span>
         {raffle.winners.slice(0, 4).map((w, i) => (
-          <span className="wcap" key={`${w.name}-${w.month}`} style={{ '--cc': WINNER_COLORS[i % WINNER_COLORS.length] } as CSSProperties}>
+          <span
+            className="wcap"
+            key={`${w.name}-${w.month}`}
+            onMouseEnter={() => actsRef.current() && getPose() === 'idle' && setPose('reachRow')}
+            onMouseLeave={() => getPose() === 'reachRow' && setPose('idle')}
+            style={{ '--cc': WINNER_COLORS[i % WINNER_COLORS.length] } as CSSProperties}>
             <span>
               {w.name} · {w.prize} · {w.month}
             </span>
@@ -165,7 +282,13 @@ export default function Raffles() {
           setEntered(true)
           setEntryNumber(n)
           setEntries(n)
-          void machine.current?.crank(n)
+          markTrip({ rafflEntered: true })
+          if (cancel && acts()) void runMachine(n, cancel)
+          else void machine.current?.crank(n)
+        }}
+        onSession={(s) => {
+          const me = s.user?.username.replace(/^@/, '').toLowerCase()
+          if (me && raffle.winners.some((w) => w.name.replace(/^@/, '').toLowerCase() === me)) markTrip({ won: true })
         }}
       />
     </section>

@@ -35,6 +35,10 @@
 #raffles .ticket small{display:block;font:600 12px var(--fb);letter-spacing:0;opacity:.7}
 #raffles .spill{position:absolute;z-index:9;width:54px;height:54px;border-radius:50%;background:linear-gradient(var(--cc) 0 50%,var(--ink) 50%);pointer-events:none}
 #raffles #rm{right:calc(12vw + min(380px,30vw) - 40px);bottom:0;z-index:5}
+/* variants: 0 hugs the machine (above); 1 digs inside the dome, then slides to the chute; 2 sits on top of the dome */
+#raffles[data-v="1"] #rm{right:calc(12vw + min(380px,30vw) / 2 - 95px);bottom:calc(186px + min(380px,30vw) * .12)}
+#raffles[data-v="1"] #rm[data-chute]{right:calc(12vw + min(380px,30vw) - 40px);bottom:0}
+#raffles[data-v="2"] #rm{right:calc(12vw + min(380px,30vw) / 2 - 95px);bottom:calc(min(380px,30vw) + 140px)}
 @media (max-width:767px){#raffles #rm{display:none}}
 #raffles .confetti{position:absolute;z-index:20;width:8px;height:12px;border-radius:2px;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#raffles .confetti{display:none}}

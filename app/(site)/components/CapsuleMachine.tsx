@@ -4,8 +4,12 @@ import { CAPSULE_COLORS } from '../content/raffles'
 import { anim, confetti, reducedMotion, wait } from '../lib/motion'
 
 export interface MachineHandle {
-  /** Turn the crank. With an entry number (popup entry) the count was already bumped by the caller. */
-  crank(entryNumber?: number): Promise<void>
+  /**
+   * Turn the crank. With an entry number (popup entry) the count was already bumped by the caller.
+   * Resolves as soon as the capsule has dropped, with its element (null when nothing dropped: shake gag,
+   * reduced motion, busy). A caller that sets `el.dataset.keep` takes it over and must remove it itself.
+   */
+  crank(entryNumber?: number): Promise<HTMLElement | null>
 }
 
 interface Cap {
@@ -235,7 +239,12 @@ export default function CapsuleMachine({ host, entries, onEntries, onCaption, re
     say('Someone refilled it. She is not allowed near the crank now.')
   }
 
-  const crank = async (given?: number) => {
+  const crank = (given?: number): Promise<HTMLElement | null> =>
+    new Promise((resolve) => {
+      void run(given, resolve).finally(() => resolve(null))
+    })
+
+  const run = async (given: number | undefined, landed: (o: HTMLElement | null) => void) => {
     const RF = host.current
     const cr = crankEl.current
     const ch = chute.current
@@ -251,6 +260,7 @@ export default function CapsuleMachine({ host, entries, onEntries, onCaption, re
       if (!calm) kick(14)
       // The shake gag needs the mascot: not on small screens, not with reduced motion.
       if (turns.current % 3 === 0 && !calm && !small()) {
+        landed(null)
         await shakeGag()
         return
       }
@@ -281,9 +291,14 @@ export default function CapsuleMachine({ host, entries, onEntries, onCaption, re
           { duration: 1000, easing: 'ease-out' },
         )
         if (!alive.current) return
+        landed(o)
+        await wait(0) // a caller that takes the capsule over flags it meanwhile
+        if (!alive.current) return
         const [t, b] = Array.from(o.children)
-        t.animate([{ transform: 'none' }, { transform: 'translate(-14px,-60px) rotate(-50deg)', opacity: 0 }], { duration: 600, fill: 'forwards', easing: 'cubic-bezier(.2,.8,.3,1)' })
-        b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, delay: 300, fill: 'forwards' })
+        if (!o.dataset.keep) {
+          t.animate([{ transform: 'none' }, { transform: 'translate(-14px,-60px) rotate(-50deg)', opacity: 0 }], { duration: 600, fill: 'forwards', easing: 'cubic-bezier(.2,.8,.3,1)' })
+          b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, delay: 300, fill: 'forwards' })
+        }
       }
       const n = given ?? entriesRef.current + 1
       const tk = add(document.createElement('div'))

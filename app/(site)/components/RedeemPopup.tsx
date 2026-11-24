@@ -1,6 +1,7 @@
 'use client'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { backend } from '../lib/backend'
+import { markTrip } from '../mascot/trip'
 import { confetti, reducedMotion, wait } from '../lib/motion'
 import { useMockupMode } from '../lib/useMockupMode'
 import Popup, { type PopupHandle } from './Popup'
@@ -17,9 +18,17 @@ export interface RedeemReward {
   scratchCard?: boolean
 }
 
+/** Lets a section react to a redeem attempt (the raffles mascot checks the code with a magnifier). */
+export interface RedeemHooks {
+  /** A code is being checked. */
+  onCheck?: () => void
+  /** The check ended: true when the code was accepted. */
+  onResult?: (ok: boolean) => void
+}
+
 export interface RedeemApi {
   /** Open the redeem popup out of `from`. With a `code` it submits itself after a beat. */
-  open(from: HTMLElement | null, code?: string): void
+  open(from: HTMLElement | null, code?: string, hooks?: RedeemHooks): void
 }
 
 const RedeemCtx = createContext<RedeemApi>({ open() {} })
@@ -58,6 +67,7 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
   const codeBox = useRef<HTMLDivElement>(null)
   const giftEl = useRef<HTMLDivElement>(null)
   const run = useRef(0)
+  const hooks = useRef<RedeemHooks | undefined>(undefined)
   const alive = useRef(true)
   const mockup = useMockupMode()
   const [open, setOpen] = useState(false)
@@ -94,6 +104,7 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
     const id = ++run.current
     setBusy(true)
     setErr(HINT)
+    hooks.current?.onCheck?.()
     let res: Response | null = null
     try {
       res = await backend.redeem(v)
@@ -111,18 +122,23 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
     if (!res) {
       setErr('Connection error. Please try again.')
       shake()
+      hooks.current?.onResult?.(false)
       return
     }
     if (!res.ok) {
       shake()
+      hooks.current?.onResult?.(false)
       return
     }
     const r = parseReward(data)
     if (!r) {
       setErr('Something went wrong.')
       shake()
+      hooks.current?.onResult?.(false)
       return
     }
+    markTrip({ redeemed: true })
+    hooks.current?.onResult?.(true)
     setReward(r)
     setGiftOpen(false)
     pop.current?.step(r.giftAnimation ? 'gift' : 'reward')
@@ -130,8 +146,9 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
 
   const api = useMemo<RedeemApi>(
     () => ({
-      open(from, c) {
+      open(from, c, h) {
         run.current++
+        hooks.current = h
         setOrigin(from)
         setCode(c ?? '')
         setErr(HINT)
