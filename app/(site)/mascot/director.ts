@@ -30,4 +30,8 @@ export function onPose(cb: (p: Pose) => void): () => void {
   }
 }
 
-if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') (window as unknown as { __setPose?: (p: Pose) => void }).__setPose = setPose
+if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') {
+  const w = window as unknown as { __setPose?: (p: Pose) => void; __pose?: () => Pose }
+  w.__setPose = setPose
+  w.__pose = getPose
+}

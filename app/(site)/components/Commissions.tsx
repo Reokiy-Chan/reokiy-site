@@ -4,12 +4,20 @@ import { BELL_CAPTIONS, COMM_IDLE_CAPTION, COMMISSION_TIERS, SIGN_CAPTIONS, TAG_
 import { backend, type ShopStatus } from '../lib/backend'
 import { anim, reducedMotion, wait } from '../lib/motion'
 import { useArrival } from '../lib/useArrival'
+import { hush, say } from '../mascot/bubble'
+import { setPose } from '../mascot/director'
+import { mascotOn } from '../mascot/presence'
+import { markTrip } from '../mascot/trip'
+import { pickVariant } from '../mascot/variant'
 import CommissionPopup from './CommissionPopup'
 import MascotSlot from './MascotSlot'
 import '../styles/sections/commissions.css'
 
 /** Mockup values, shown until (or if) the backend answers. */
 const DEFAULT_STATUS: ShopStatus = { open: true, slotsTotal: 5, slotsLeft: 2, working: 3, queued: 4 }
+
+const TAG_LINES = ['ooh, a photo set ♡', 'wrench time', 'lights, camera…']
+const KINDS = ['photo', 'edit', 'video']
 
 const onKey = (fn: () => void) => (e: KeyboardEvent) => {
   if (e.key === 'Enter' || e.key === ' ') {
@@ -29,7 +37,10 @@ export default function Commissions() {
   const bellBusy = useRef(false)
   const alive = useRef(true)
   const slotEl = useRef<HTMLElement>(null)
-  useArrival('commissions', slotEl)
+  const { here, cancel } = useArrival('commissions', slotEl, { exitTo: 'right' })
+  const [v, setV] = useState<number | null>(null)
+  const first = useRef(true)
+  const acting = useRef(0)
 
   const [split, setSplit] = useState(false)
   const [status, setStatus] = useState<ShopStatus>(DEFAULT_STATUS)
@@ -40,6 +51,34 @@ export default function Commissions() {
   const [popOpen, setPopOpen] = useState(false)
   const [origin, setOrigin] = useState<HTMLElement | null>(null)
   const [popTier, setPopTier] = useState<number | null>(null)
+
+  useEffect(() => {
+    setV(pickVariant('comm', 3))
+  }, [])
+
+  // When she leaves mid-act: drop the pose and the bubble.
+  useEffect(() => {
+    if (!cancel) return
+    first.current = true
+    slotEl.current?.removeAttribute('data-down')
+    const stop = () => {
+      acting.current++
+      setPose('idle')
+      hush()
+    }
+    cancel.addEventListener('abort', stop)
+    return () => cancel.removeEventListener('abort', stop)
+  }, [cancel])
+
+  // Variant 2: she counts the cash until the first tag is picked.
+  useEffect(() => {
+    if (!here || !cancel || v !== 2 || !mascotOn() || reducedMotion()) return
+    const sig = cancel
+    const t = setTimeout(() => {
+      if (!sig.aborted && first.current) setPose('countCash')
+    }, 1700)
+    return () => clearTimeout(t)
+  }, [here, cancel, v])
 
   useEffect(() => {
     alive.current = true
@@ -89,9 +128,17 @@ export default function Commissions() {
     root.current?.querySelectorAll('.ptag').forEach((t, i) => t.classList.toggle('sel', i === sel))
   }, [sel])
 
+  const acts = () => here && !!cancel && mascotOn() && !reducedMotion() && matchMedia('(min-width:768px)').matches
+
   const flip = () => {
     setCap(closed ? SIGN_CAPTIONS.open : SIGN_CAPTIONS.closed)
     setClosed(!closed)
+    if (acts()) {
+      acting.current++
+      const sig = cancel
+      if (!closed) wait(450).then(() => !sig?.aborted && alive.current && setPose('dozeCounter'))
+      else setPose('idle')
+    }
   }
 
   const hoverTag = (i: number) => (e: MouseEvent<HTMLElement>) => {
@@ -104,11 +151,57 @@ export default function Commissions() {
     setCap(TAG_CAPTIONS[i])
   }
 
-  const pickTag = (i: number) => {
+  /** The shopkeeper act for a tag click: resolves false if she left meanwhile. */
+  const tagAct = async (i: number, tag: HTMLElement | null, sig: AbortSignal): Promise<boolean> => {
+    const my = ++acting.current
+    const ok = () => !sig.aborted && alive.current && acting.current === my
+    const el = slotEl.current
+    if (first.current) {
+      first.current = false
+      if (v === 1 && el && !el.hasAttribute('data-down')) {
+        setPose('ladderDown')
+        const a = el.getBoundingClientRect()
+        el.setAttribute('data-down', '')
+        const b = el.getBoundingClientRect()
+        el.animate([{ translate: `0 ${a.top - b.top}px` }, { translate: '0 0' }], { duration: 900, easing: 'cubic-bezier(.4,0,.2,1)' })
+        await wait(900)
+        if (!ok()) return false
+      } else if (v === 2) {
+        setPose('slamDrawer')
+        await wait(550)
+        if (!ok()) return false
+      }
+    }
+    setPose('takeTag')
+    say(TAG_LINES[i])
+    const c = document.querySelector<HTMLElement>('#commissions .counter')?.getBoundingClientRect()
+    const s = el?.getBoundingClientRect()
+    if (tag && c && s) {
+      const t = tag.getBoundingClientRect()
+      const dx = s.left + s.width / 2 - (t.left + t.width / 2)
+      const dy = c.top - 40 - (t.top + t.height / 2)
+      await tag.animate([{ transform: 'none' }, { transform: `translate(${dx}px,${dy}px) scale(.7)` }, { transform: 'none' }], { duration: 500, easing: 'cubic-bezier(.4,0,.2,1)' }).finished.catch(() => {})
+    } else await wait(500)
+    if (!ok()) return false
+    setPose('readTag')
+    return true
+  }
+
+  const pickTag = (i: number, tag?: HTMLElement) => {
     setSel(i)
     const rc = rcpt.current
     if (!rc) return
     clearTimeout(reprint.current)
+    if (cancel && acts()) {
+      rc.style.transition = 'none'
+      rc.classList.remove('on')
+      void rc.offsetWidth
+      rc.style.transition = ''
+      tagAct(i, tag ?? null, cancel).then((go) => {
+        if (go && alive.current) rc.classList.add('on')
+      })
+      return
+    }
     const show = () => {
       void rc.offsetWidth
       rc.classList.add('on')
@@ -126,7 +219,7 @@ export default function Commissions() {
 
   const openPop = (e: MouseEvent<HTMLElement>) => {
     e.preventDefault()
-    setOrigin(e.currentTarget)
+    setOrigin(acts() ? slotEl.current : e.currentTarget)
     setPopTier(sel)
     setPopOpen(true)
   }
@@ -175,7 +268,7 @@ export default function Commissions() {
   const dots = (n: number) => Array.from({ length: status.slotsTotal }, (_, k) => <i key={k} className={k < n ? 'f' : undefined} />)
 
   return (
-    <section id="commissions" ref={root}>
+    <section id="commissions" ref={root} data-v={v ?? undefined}>
       <div className="head">
         <span className="kick">the shop is</span>
         <h2 className={split ? 'sh2 split in' : 'sh2 split'} ref={head} aria-label="commissions">
@@ -220,7 +313,7 @@ export default function Commissions() {
             role="button"
             tabIndex={0}
             onMouseEnter={hoverTag(i)}
-            onClick={() => pickTag(i)}
+            onClick={(e) => pickTag(i, e.currentTarget)}
             onKeyDown={onKey(() => pickTag(i))}
           >
             <span className="str" />
@@ -290,8 +383,14 @@ export default function Commissions() {
         shopClosed={closed}
         slotsLeft={status.slotsLeft}
         slotsTotal={status.slotsTotal}
-        onSubmitted={() => {
+        onSubmitted={(chosen) => {
           setQueued((q) => q + 1)
+          markTrip({ commissioned: KINDS[chosen] })
+          if (acts()) {
+            setPose('staple')
+            const sig = cancel
+            wait(1400).then(() => !sig?.aborted && alive.current && setPose('idle'))
+          }
           setCap('KA-CHUNK. Staples your request to the queue. Proud.')
         }}
       />

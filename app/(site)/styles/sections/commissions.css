@@ -38,6 +38,8 @@
 #commissions .bell.stuck{transition:none;transform:translate(30vw,-80vh) rotate(170deg)}
 #commissions #shm{left:55vw;bottom:9vh;z-index:6;flex-direction:column-reverse}
 #commissions #shm .act{max-width:200px}
+#commissions[data-v="1"] #shm:not([data-down]){bottom:auto;top:calc(44vh - 40px)}
+#commissions[data-v="2"] #shm{left:calc(95vw - min(300px,24vw) - 250px)}
 #commissions .reg{position:absolute;right:5vw;bottom:calc(22vh - 4px);z-index:8;width:min(300px,24vw)}
 #commissions .reg .box{height:110px;border-radius:18px 18px 6px 6px;background:var(--night);border:2px solid var(--rose);padding:14px;display:flex;justify-content:space-between;align-items:flex-end;color:var(--pink)}
 #commissions .reg .box b{font:900 38px/.8 var(--fd)}#commissions .reg .box small{display:block;font:600 11px var(--fb);opacity:.7;margin-top:4px}

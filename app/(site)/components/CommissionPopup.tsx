@@ -16,7 +16,7 @@ interface Props {
   slotsLeft: number
   slotsTotal: number
   /** Called after a request was accepted (queue counter +1, mascot caption). */
-  onSubmitted: () => void
+  onSubmitted: (chosen: number) => void
 }
 
 interface Slip { type: string; number: number; position: number }
@@ -81,7 +81,7 @@ export default function CommissionPopup({ open, onClose, origin, tier, shopClose
     await wait(350)
     if (!alive.current) return
     if (!reducedMotion()) slipRef.current?.animate([{ transform: 'none' }, { transform: 'scale(1.06,.92)' }, { transform: 'none' }], { duration: 300 })
-    onSubmitted()
+    onSubmitted(chosen)
   }
 
   const notify = (e: { currentTarget: HTMLElement }) => {
