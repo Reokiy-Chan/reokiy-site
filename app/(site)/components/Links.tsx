@@ -49,6 +49,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
   const [reach, setReach] = useState<string | null>(null)
   const opened = useRef(false)
   const openedAt = useRef(0)
+  const left = useRef(false)
   const acting = useRef(0)
   const reachRef = useRef<string | null>(null)
   reachRef.current = reach
@@ -109,17 +110,23 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
     const back = () => {
       if (!opened.current || cancel.aborted || !actsRef.current() || Date.now() - openedAt.current < 600) return
       opened.current = false
+      left.current = false
       const my = ++acting.current
       setPose('backAlready')
       say('back already?')
       wait(2200).then(() => acting.current === my && !cancel.aborted && getPose() === 'backAlready' && setPose('idle'))
     }
-    const vis = () => document.visibilityState === 'visible' && back()
+    // focus alone also fires on alt-tab round trips; it only counts after the page lost focus following the click
+    const vis = () => (document.visibilityState === 'visible' ? back() : opened.current && (left.current = true))
+    const blur = () => { if (opened.current) left.current = true }
+    const focus = () => left.current && back()
     document.addEventListener('visibilitychange', vis)
-    window.addEventListener('focus', back)
+    window.addEventListener('blur', blur)
+    window.addEventListener('focus', focus)
     return () => {
       document.removeEventListener('visibilitychange', vis)
-      window.removeEventListener('focus', back)
+      window.removeEventListener('blur', blur)
+      window.removeEventListener('focus', focus)
     }
   }, [cancel])
 
@@ -192,6 +199,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
   const deliver = (key: string, el: HTMLElement | null) => {
     markTrip({ linksOpened: [key.toLowerCase()] })
     opened.current = true
+    left.current = false
     openedAt.current = Date.now()
     const sig = cancel
     if (!sig || !actsRef.current()) return
@@ -272,7 +280,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
         )}
         <div className="socials" id="socials">
           {SOCIALS.map((s) => (
-            <a key={s.key} className="glass" href={hrefOf(s.key, s.href)} title={s.label} aria-label={s.label} style={{ '--ac': s.color } as CSSProperties} onClick={(e) => { countLive(s.key); deliver(s.key, e.currentTarget) }} onMouseEnter={() => reachFor(s.key)} onMouseLeave={unreach} {...EXT}>
+            <a key={s.key} className="glass" href={hrefOf(s.key, s.href)} title={s.label} aria-label={s.label} style={{ '--ac': s.color } as CSSProperties} onClick={() => countLive(s.key)} {...EXT}>
               <Icon k={s.key} />
             </a>
           ))}
@@ -320,7 +328,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
                           setConfirmOpen(false)
                           setCap(MASCOT_THANKS)
                           window.open(l.href, '_blank', 'noopener,noreferrer')
-                          deliver(l.key, null)
+                          deliver(l.key, root.current?.querySelector(`.list .lk[href="${l.href}"]`) as HTMLElement | null)
                         }}
                       >
                         continue →
