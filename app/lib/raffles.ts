@@ -51,7 +51,7 @@ export interface Raffle {
 const USE_KV = !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN)
 const KV_KEY = 'reokiy:raffles'
 
-const DATA_DIR     = process.env.VERCEL ? '/tmp' : path.join(process.cwd(), 'data')
+const DATA_DIR     = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
 const RAFFLES_FILE = path.join(DATA_DIR, 'raffles.json')
 const BLACKLIST_FILE = path.join(DATA_DIR, 'giveaway_blacklist.json')
 

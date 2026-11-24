@@ -56,7 +56,6 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   const anims = useRef<Animation[]>([])
   const idle = useRef<ReturnType<typeof setInterval>>(undefined)
-  const auto = useRef<ReturnType<typeof setTimeout>>(undefined)
   // with 3D coming, the slot stays out of sight until the model is ready
   const hidden0 = useRef(!getLoad().reduced && getLoad().state !== 'off')
   // the sign waits for her too (so they arrive together); 6 s cap so a slow model never hides the question
@@ -118,7 +117,6 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
       stop()
       timers.current.forEach(clearTimeout)
       clearInterval(idle.current)
-      clearTimeout(auto.current)
       anims.current.forEach((a) => a.cancel())
     }
   }, [])
@@ -130,7 +128,6 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
   const launch = (vx = 0, vy = -1, instant = false) => {
     if (launched.current || !alive.current) return
     launched.current = true
-    clearTimeout(auto.current)
     setCue(false)
     setPose("flail")
     setSmudges([])
@@ -147,10 +144,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
     if (!glass) return
     let live = true
     const g = document.getElementById('gglass')!
-    const onVis = () => document.hidden && launch(0, -1, true)
-    document.addEventListener('visibilitychange', onVis)
-    if (document.hidden) { launch(0, -1, true); return () => document.removeEventListener('visibilitychange', onVis) }
-    auto.current = setTimeout(() => launch(0, -1), 6000)
+    // no auto-launch (owner's call): she waits until the visitor flicks her or presses "launch her"
     ;(async () => {
       setPose('leanIn')
       for (let i = 0; i < 50 && live && !g.classList.contains('has-3d'); i++) await sleep(20) // let the canvas swap to the glass framing
@@ -172,7 +166,6 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
     })()
     return () => {
       live = false
-      document.removeEventListener('visibilitychange', onVis)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [glass])

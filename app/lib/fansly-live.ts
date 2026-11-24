@@ -82,7 +82,7 @@ export const DEFAULT_LIVE: FanslyLiveState = {
 // ─── Storage ──────────────────────────────────────────────────────────────────
 
 const KV_KEY = 'reokiy:fansly-live'
-const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(process.cwd(), 'data')
+const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
 const FILE = path.join(DATA_DIR, 'fansly-live.json')
 
 function merge(stored: Partial<FanslyLiveState> | null | undefined): FanslyLiveState {

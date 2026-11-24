@@ -28,7 +28,7 @@ export interface AuditEntry {
 
 const KV_KEY = 'reokiy:audit'
 const MAX_ENTRIES = 2000
-const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(process.cwd(), 'data')
+const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
 const AUDIT_FILE = path.join(DATA_DIR, 'audit.json')
 
 function fsRead(): AuditEntry[] {

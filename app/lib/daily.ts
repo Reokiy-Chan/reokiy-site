@@ -55,7 +55,7 @@ export function parseCityKey(k: string): { cc: string; city: string; lat: number
 // ─── Storage ──────────────────────────────────────────────────────────────────
 
 const TTL = 34_560_000 // 400 days
-const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(process.cwd(), 'data')
+const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
 const FILE = path.join(DATA_DIR, 'days.json')
 const FLAG = 'reokiy:d:backfilled'
 const CITY_SEEN = 'reokiy:dcityseen'

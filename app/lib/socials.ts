@@ -8,7 +8,7 @@ export type Platform = 'discord' | 'bluesky' | 'youtube' | 'twitch' | 'x' | 'fan
 export const MANUAL: readonly Platform[] = ['x', 'fansly', 'twitch']
 
 const AUTO_TIMEOUT = 8000
-const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(process.cwd(), 'data')
+const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
 const FILE = path.join(DATA_DIR, 'socials.json')
 const kvKey = (p: Platform) => `reokiy:social:${p}`
 const LAST_AUTO = 'reokiy:social:lastAuto'

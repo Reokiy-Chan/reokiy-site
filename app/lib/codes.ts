@@ -62,7 +62,7 @@ export interface RedeemCode {
 
 const KV_KEY = 'reokiy:codes'
 
-const DATA_DIR   = process.env.VERCEL ? '/tmp' : path.join(process.cwd(), 'data')
+const DATA_DIR   = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
 const CODES_FILE = path.join(DATA_DIR, 'codes.json')
 
 function fsRead(): RedeemCode[] {

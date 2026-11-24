@@ -103,7 +103,7 @@ const KV_KEY = 'reokiy:visits'
 const KV_DUR = 'reokiy:durations'
 const MAX_VISITS = 10000
 
-const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(process.cwd(), 'data')
+const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
 const VISITS_FILE = path.join(DATA_DIR, 'visits.json')
 
 function fsRead(): Visit[] {

@@ -7,7 +7,7 @@ export interface TodoItem { id: string; label: string; done: boolean; createdAt:
 const KV_KEY = 'reokiy:todo'
 const MAX_ITEMS = 30
 const DONE_TTL = 7 * 24 * 3600_000
-const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(process.cwd(), 'data')
+const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
 const FILE = path.join(DATA_DIR, 'todo.json')
 
 async function load(): Promise<TodoItem[]> {
