@@ -125,12 +125,14 @@ Do a first test with the card `idle` (Part 2): it's easy and shows whether every
 
 ### Intro
 
+Each visit picks a random version of every moment (never the same as last time). Cards without ⭐ are the extra versions.
+
 | Where it plays | Cards |
 |---|---|
-| ![18+ notice](img/intro-gate.jpg) **18+ notice** | ⭐ `idle` 🔁 4–6 s: relaxed, small weight shifts. Everything starts and ends here.<br>⭐ `holdSign` ▶ 2 s + 🔁 3 s: right arm out at chest height, presenting the sign ("ta-da"), small hip sway. |
-| ![Glass close-up](img/intro-glass.jpg) **After "yes": close-up on the glass** | ⭐ `leanIn` ▶ 1.5 s: lean (don't step) toward an imaginary glass, face ~30 cm away, hands at shoulder height.<br>⭐ `tapGlass` 🔁 2–3 s: knock-knock on the glass with the index finger, head tilt between knocks. |
-| ![Loader](img/intro-loader.jpg) **Loader** (the legs shown here get replaced) | ⭐ `stareTry` 🔁 4–6 s: close, staring into the lens; hand slowly reaches for the screen, hesitates, pulls back, tries again open-palmed.<br>⭐ `boopFallBack` ▶ 1.5–2 s: head snaps back from a forehead boop, eyes shut, arms fly up, fall backwards onto the bed (sit first, then fall). |
-| ![Hero](img/intro-hero-fall.jpg) **Hero: drops from the ceiling** | `flail` 🔁 1–1.5 s: lying on your back, wave arms and legs as if falling.<br>`landSquash` ▶ 1 s: land crouched, bounce up.<br>`pokeLetters` ▶ 1.5 s: curious pokes at something waist high.<br>`slipSplat` ▶ 1.5 s: slip backwards, arms windmilling, end face down on the mat. |
+| ![18+ notice](img/intro-gate.jpg) ![Lean variant](img/intro-gate-lean.jpg) **18+ notice** (2 versions) | ⭐ `idle` 🔁 4–6 s: relaxed, small weight shifts. Everything starts and ends here.<br>⭐ `holdSign` ▶ 2 s + 🔁 3 s: right arm out at chest height, presenting the sign ("ta-da"), small hip sway.<br>`leanSign` 🔁 3 s: lean your side/elbow on the sign (to your right), free hand waving slowly. |
+| ![Knock](img/intro-glass.jpg) ![Press](img/intro-glass-press.jpg) ![Wave](img/intro-glass-wave.jpg) **After "yes": close-up on the glass** (3 versions) | ⭐ `leanIn` ▶ 1.5 s: lean (don't step) toward an imaginary glass, face ~30 cm away, hands at shoulder height.<br>⭐ `tapGlass` 🔁 2–3 s: knock-knock with the knuckles, head tilt between knocks.<br>`pressGlass` 🔁 3 s: both palms flat on the glass at shoulder height, head tilted, slowly squish a cheek against it.<br>`waveGlass` ▶ 2 s: peek in from your right side, big friendly wave, then step to centre. |
+| ![Peek](img/intro-loader-peek.jpg) ![Beside](img/intro-loader-beside.jpg) ![Sit](img/intro-loader-sit.jpg) ![Face](img/intro-loader-face.jpg) **Loader** (4 layouts) | ⭐ `stareTry` 🔁 4–6 s: close, staring into the lens; hand slowly reaches for the screen, hesitates, pulls back, tries again open-palmed. Used in every layout.<br>⭐ `boopFallBack` ▶ 1.5–2 s: head snaps back from a forehead boop, eyes shut, arms fly up, fall backwards onto the bed (sit first, then fall).<br>`sitLogo` 🔁 4 s: sitting on a table edge, legs dangling and swinging, one hand reaching toward you (the "sitting on the logo" layout). |
+| ![Hero](img/intro-hero-fall.jpg) ![Wave landing](img/intro-hero-wave.jpg) **Hero: drops from the ceiling** (2 versions) | `flail` 🔁 1–1.5 s: lying on your back, wave arms and legs as if falling.<br>`landSquash` ▶ 1 s: land crouched, bounce up.<br>`pokeLetters` ▶ 1.5 s: curious pokes at something waist high.<br>`slipSplat` ▶ 1.5 s: slip backwards, arms windmilling, end face down on the mat.<br>`rubHead` ▶ 1.5 s + `waveHero` ▶ 1.5 s: sitting after the landing, rub the top of your head ("ow"), then wave at the viewer. |
 
 ### Section gags
 
