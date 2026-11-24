@@ -27,7 +27,7 @@ export default function MascotSlot({ id, w, h, caption, label = '3D mascot', cla
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => (root.current ? registerSlot(id, root.current) : undefined), [id])
   return (
-    <div ref={(n) => { root.current = n; if (slotRef) slotRef.current = n }} id={id} className={className ? `m ${className}` : 'm'} data-shot={shot} data-intro={intro ? '' : undefined} style={{ '--w': `${w}px`, '--h': `${h}px`, ...style } as CSSProperties}>
+    <div ref={(n) => { root.current = n; if (slotRef) slotRef.current = n }} id={id} className={className ? `m ${className}` : 'm'} data-shot={shot} data-intro={intro ? '' : undefined} data-mock={mockup ? '' : undefined} style={{ '--w': `${w}px`, '--h': `${h}px`, ...style } as CSSProperties}>
       <div className="body" ref={bodyRef}>{label}</div>
       {mockup && <div className="act" id={`${id}a`} ref={captionRef}>{caption ?? '…'}</div>}
     </div>

@@ -1,4 +1,4 @@
-#mbubble{position:fixed;left:0;top:0;z-index:460;pointer-events:none;visibility:hidden;max-width:min(260px,calc(100vw - 32px));padding:10px 16px;border-radius:18px;background:var(--milk);color:var(--night);font:900 18px/1.2 var(--fd);letter-spacing:-.02em;box-shadow:0 10px 24px oklch(0.3 0.05 15 / .22);opacity:0;transition:opacity .2s linear}
+#mbubble{position:fixed;left:0;top:0;z-index:460;pointer-events:none;visibility:hidden;max-width:min(260px,calc(100vw - 32px));padding:10px 16px;border-radius:18px;background:var(--pink);color:var(--night);font:900 18px/1.2 var(--fd);letter-spacing:-.02em;box-shadow:0 10px 24px oklch(0.3 0.05 15 / .22);opacity:0;transition:opacity .2s linear}
 #mbubble.on{opacity:1;animation:mbubble-in .32s var(--back)}
 #mbubble::after{content:"";position:absolute;top:100%;left:var(--tail,24px);width:14px;height:14px;margin:-8px 0 0 -7px;background:inherit;border-radius:0 0 4px 0;transform:rotate(45deg)}
 @keyframes mbubble-in{from{opacity:0;scale:.6}to{opacity:1;scale:1}}

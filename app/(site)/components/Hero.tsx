@@ -3,6 +3,7 @@ import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref
 import type { useDiscord } from '../../hooks/useDiscord'
 import { anim, dust, reducedMotion, wait } from '../lib/motion'
 import MascotSlot from './MascotSlot'
+import { useMockupMode } from '../lib/useMockupMode'
 import { setPose } from '../mascot/director'
 import { pickVariant } from '../mascot/variant'
 import '../styles/sections/home.css'
@@ -41,6 +42,7 @@ const jelly = (s: Element) => {
 export default function Hero({ images, live, discord, revealed, titleRef, panelRef, ref }: Props) {
   const home = useRef<HTMLElement>(null)
   const kb = useRef<HTMLDivElement>(null)
+  const mockup = useMockupMode()
   const hmBody = useRef<HTMLDivElement>(null)
   const hmCap = useRef<HTMLDivElement>(null)
   const story = useRef<HTMLDivElement>(null)
@@ -304,9 +306,11 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
         </div>
       ))}
       <MascotSlot id="hm" w={170} h={330} bodyRef={hmBody} captionRef={hmCap} />
-      <div className="story glass" id="story" title="replay" ref={story} onClick={() => void start()}>
-        {STORY.map((s) => <span key={s}>{s}</span>)}
-      </div>
+      {mockup && (
+        <div className="story glass" id="story" title="replay" ref={story} onClick={() => void start()}>
+          {STORY.map((s) => <span key={s}>{s}</span>)}
+        </div>
+      )}
       <span className="hint2 glass">hover the letters · throw the stickers</span>
       <div className="hand" ref={hand}>
         <svg viewBox="0 0 64 64"><path d="M14 40c-3-6-6-12-3-14s6 3 9 8V14c0-3 5-3 5 0v14-17c0-3 5-3 5 0v17-15c0-3 5-3 5 0v15-11c0-3 5-3 5 0v22c0 10-6 17-15 17-6 0-10-3-11-7z" /></svg>
