@@ -46,7 +46,7 @@
 .ck .prm{right:2vw;top:8vh}
 
 /* ---------- order: the real configurator, filled in by her ---------- */
-.ck .corder{height:640vh;position:relative}
+.ck .corder{height:740vh;position:relative}
 .ck .corder .stage{position:sticky;top:0;height:100vh;overflow:hidden;display:grid;grid-template-columns:minmax(260px,.62fr) 1.38fr;align-items:center;gap:4vw;padding:60px 4vw 0 5vw;background:radial-gradient(60% 60% at 66% 55%,color-mix(in oklch,var(--rose) 45%,transparent),transparent 75%)}
 .ck .otext .sh2{font-size:clamp(46px,5.6vw,96px);margin:12px 0 22px}
 .ck .otext p{font:500 17px/1.5 var(--fb);max-width:32ch;min-height:4.5em;margin-bottom:22px;animation:ck-rise-up .7s var(--expo) both}
@@ -198,3 +198,39 @@
 .ck .pbody h3{font:900 clamp(48px,6vw,110px)/.9 var(--fd);letter-spacing:-.06em;color:var(--pink);margin:8px 0 22px}
 [data-theme=light] .ck .pbody h3{color:var(--cherry)}
 @media (max-width:767px){.ck .cprod .phead{grid-template-columns:1fr}.ck .cprod .ppanel.alt{grid-template-columns:1fr}.ck .cprod .ppanel.alt .pmwrap{order:0}.ck .cprod .pmwrap{position:relative;top:auto}}
+
+/* configurator: the type's own step and the rights */
+.ck .cfg .pane{max-height:min(74vh,660px);overflow-y:auto;scrollbar-width:thin}
+.ck .cfg .fld > span{display:flex;align-items:center;gap:8px}
+.ck .cfg .fld > span a{color:var(--pink);letter-spacing:0;text-transform:none}
+.ck .cfg .fld > span small{font-weight:500;letter-spacing:0;text-transform:none;opacity:.8}
+.ck .cfg .req{font:700 9px var(--fb);font-style:normal;letter-spacing:.1em;padding:2px 6px;border-radius:5px;background:#fc4d50;color:#fff}
+.ck .cfg input.bad{border-color:#fc4d50;animation:ck-shake .4s}
+@keyframes ck-shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.ck .cfg .err{font-size:12px;color:#ff8a8c}
+.ck .cfg .xtras.grid2{grid-template-columns:1fr 1fr}
+.ck .cfg .seg.tall button{display:grid;gap:2px;text-align:left;border-radius:14px;padding:10px 14px}
+.ck .cfg .seg.tall b{font:800 15px var(--fd)}
+.ck .cfg .seg.tall small{font-size:11px;opacity:.7}
+.ck .cfg .qty{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ck .cfg .qty button{width:40px;height:40px;border-radius:12px;border:1.5px solid rgba(253,232,239,.2);background:none;font:800 20px var(--fd);cursor:pointer;transition:transform .3s var(--back),border-color .3s}
+.ck .cfg .qty button:not(:disabled):hover{border-color:var(--pink);transform:translateY(-2px)}
+.ck .cfg .qty button:not(:disabled):active{transform:translateY(2px)}
+.ck .cfg .qty button:disabled{opacity:.3}
+.ck .cfg .qty b{min-width:44px;text-align:center;font:900 38px var(--fd);letter-spacing:-.05em;color:var(--pink);animation:ck-pop .4s var(--back)}
+.ck .cfg .qty small{flex-basis:100%;font-size:11px;opacity:.55}
+.ck .cfg .fmts{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.ck .cfg .fmts button{display:grid;justify-items:center;gap:6px;font:700 11px var(--fb);padding:8px 10px;border-radius:12px;border:1.5px solid rgba(253,232,239,.14);background:none;cursor:pointer;opacity:.6;transition:opacity .3s,border-color .3s,transform .3s var(--back)}
+.ck .cfg .fmts i{height:34px;border:2px solid currentColor;border-radius:4px}
+.ck .cfg .fmts button.on{opacity:1;border-color:var(--pink);color:var(--pink);transform:translateY(-3px)}
+.ck .cfg .cast{display:flex;flex-wrap:wrap;gap:8px}
+.ck .cfg .cast button{display:flex;align-items:center;gap:7px;font:700 13px var(--fd);padding:7px 12px 7px 8px;border-radius:999px;border:1.5px solid rgba(253,232,239,.14);background:none;cursor:pointer;opacity:.55;transition:transform .4s var(--back),opacity .3s,border-color .3s}
+.ck .cfg .cast i{width:18px;height:18px;border-radius:50%;background:var(--c);box-shadow:inset 0 -3px 0 rgba(12,0,16,.25)}
+.ck .cfg .cast button.on{opacity:1;border-color:var(--c);transform:rotate(-2deg) translateY(-2px)}
+.ck .cfg .cast button.on:nth-child(even){transform:rotate(2deg) translateY(-2px)}
+.ck .cfg .rights{display:grid;gap:14px;padding:14px 16px;border-radius:14px;border:1px dashed rgba(253,232,239,.16)}
+.ck .cfg .sum li.info em{opacity:.75;text-align:right}
+/* link cards inside the always-dark configurator */
+.ck .cfg .cards{display:flex;flex-wrap:wrap;gap:8px}
+.ck .cfg .lnk{background:rgba(253,232,239,.05);color:#fde8ef;border-color:rgba(253,232,239,.14)}
+@media (max-width:767px){.ck .cfg .xtras.grid2,.ck .cfg .two{grid-template-columns:1fr}}

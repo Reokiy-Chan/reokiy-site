@@ -5,6 +5,7 @@ import MascotSlot from '../../../../(site)/components/MascotSlot'
 import { usePin, useSeen, Split, setPose, say, type Pose } from '../kit'
 import { Pat } from './scenes'
 import { ModelSlot, type Avatar } from './cine'
+import { sniff, LinkCard } from './orderpop'
 import './cine2.css'
 
 const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.jpg`)
@@ -24,7 +25,7 @@ const PRODUCTS: {
     includes: ['5 edited shots in 4k', 'two worlds to choose from', 'lighting and posing by me', 'two rounds of changes'],
     need: ['your avatar, public or shared', 'a mood or a few references', 'your world, if you have one'],
     steps: [['day 1', 'we plan the shoot'], ['day 3', 'the session in vrchat'], ['day 6', 'edits and your preview']],
-    addons: [['rush, 48 h', 15], ['3 extra shots', 10], ['second outfit', 8]],
+    addons: [['rush, 48 h', 15], ['second outfit', 8], ['raw files', 6]],
     good: ['profile pics', 'banners', 'a memory of you two'], pics: [2, 4, 6], pose: 'waveHero', line: 'photos? my favourite ♡',
   },
   {
@@ -33,7 +34,7 @@ const PRODUCTS: {
     includes: ['outfit swaps and toggles', 'shader and material fixes', 'a performance rank tune-up', 'the unity package back'],
     need: ['the .unitypackage or project', 'a list of what to change', 'your base license'],
     steps: [['day 1', 'i review it and quote'], ['day 2', 'the edit'], ['day 5', 'tested in vrchat, preview']],
-    addons: [['rush, 48 h', 15], ['extra toggle', 5], ['phys bones setup', 12]],
+    addons: [['rush, 48 h', 15], ['test session together', 10], ['priority fixes for a month', 12]],
     good: ['new outfits', 'broken uploads', 'quest versions'], pics: [1, 3, 5], pose: 'magnifier', line: 'let’s fix it up',
   },
   {
@@ -42,7 +43,7 @@ const PRODUCTS: {
     includes: ['15 to 60 s in 4k', 'script and shots planned together', 'music and sound design', 'vertical and horizontal cuts'],
     need: ['your avatar', 'an idea or a script', 'music you like'],
     steps: [['day 1', 'script and storyboard'], ['week 1', 'shooting'], ['week 2', 'the edit and your preview']],
-    addons: [['rush, 1 week', 25], ['extra 15 s', 15], ['a second cut', 10]],
+    addons: [['rush, 1 week', 25], ['a second cut', 10], ['project files', 12]],
     good: ['tiktoks', 'birthday surprises', 'your channel intro'], pics: [0, 2, 3], pose: 'sitWave', line: 'action ♡',
   },
 ]
@@ -129,18 +130,65 @@ export function Products() {
 /* CONFIGURATOR: the real order form. Here she fills it in as you      */
 /* scroll; the same component is the order flow on the real site.      */
 /* ------------------------------------------------------------------ */
-export type Draft = { type: number | null; idea: string; world: string; people: string; refs: number; extras: boolean[]; date: string; adult: boolean; terms: boolean; sent: boolean }
-export const EMPTY: Draft = { type: null, idea: '', world: '', people: '', refs: 0, extras: [false, false, false], date: '', adult: false, terms: false, sent: false }
-const STEPS_C = ['type', 'your idea', 'references', 'extras', 'send']
+export type Draft = {
+  type: number | null; idea: string; world: string; people: string; refs: number; extras: boolean[]; date: string; adult: boolean; terms: boolean; sent: boolean
+  // the type's own step: the shoot (photo, video) or the model (edit)
+  qty: number; format: string[]; cast: string[]; avatar: string; worldUrl: string; session: string
+  base: string; opts: boolean[]; files: string; license: string
+  // rights, on the send step
+  usage: string; gallery: string; credit: string; gift: boolean; giftTo: string
+}
+export const EMPTY: Draft = {
+  type: null, idea: '', world: '', people: '', refs: 0, extras: [false, false, false], date: '', adult: false, terms: false, sent: false,
+  qty: 0, format: [], cast: [], avatar: '', worldUrl: '', session: '',
+  base: '', opts: [false, false, false, false, false, false], files: '', license: 'personal',
+  usage: 'personal', gallery: 'yes', credit: '', gift: false, giftTo: '',
+}
+// per type: what the quantity counts, how many are included, the price of one more step
+const QTY = [{ unit: 'photos', base: 5, step: 1, max: 20, each: 3 }, null, { unit: 'seconds', base: 15, step: 15, max: 60, each: 15 }]
+const FORMATS = ['16:9', '9:16', '4:5', '1:1']
+const CAST = [['reokiy', '#f0a0b8'], ['airi', '#f2c879'], ['mira', '#c9a7e8'], ['noa', '#f5a37a'], ['yuki', '#9fc6ef'], ['rin', '#e48aa0'], ['hana', '#f7b6d2']] as const
+const SLOTS = ['fri 20:00', 'sat 15:00', 'sat 21:00', 'sun 18:00']
+const MODEL_OPTS: [string, number][] = [['sps', 20], ['toggles / outfit swap', 15], ['physbones tuning', 10], ['face tracking', 25], ['gogo loco', 5], ['quest / android', 30]]
+const LICENSES: [string, string][] = [['personal', 'wear it, no sharing'], ['creator', '+ streams and content'], ['commercial', '+ paid work, never resell']]
+const USAGE: [string, number][] = [['personal', 0], ['socials', 0], ['commercial', 20]]
+const GALLERY: [string, number][] = [['yes', 0], ['after 30 days', 0], ['never', 10]]
+const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone.split('/').pop()?.replace('_', ' ').toLowerCase() ?? 'your time' } catch { return 'your time' } }
+/** every line of the price, so the summary and the total never disagree */
+function priceLines(d: Draft): [string, number][] {
+  if (d.type === null) return []
+  const p = PRODUCTS[d.type]
+  const q = QTY[d.type]
+  const out: [string, number][] = [[q ? `base · ${q.base} ${q.unit}` : 'base', p.price]]
+  if (q && d.qty > q.base) out.push([`+${d.qty - q.base} ${q.unit}`, ((d.qty - q.base) / q.step) * q.each])
+  if (d.type === 1) MODEL_OPTS.forEach(([n, v], k) => { if (d.opts[k]) out.push([n, v]) })
+  p.addons.forEach(([n, v], k) => { if (d.extras[k]) out.push([n, v]) })
+  const u = USAGE.find(([n]) => n === d.usage)
+  if (u && u[1]) out.push([`${u[0]} use`, u[1]])
+  const g = GALLERY.find(([n]) => n === d.gallery)
+  if (g && g[1]) out.push(['keep it private', g[1]])
+  return out
+}
+const toggle = (xs: string[], x: string) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x])
+const LAST = 5
 export function Configurator({ d, step, set, pressing }: { d: Draft; step: number; set?: (f: (d: Draft) => Draft) => void; pressing?: boolean }) {
   const p = d.type === null ? null : PRODUCTS[d.type]
-  const total = p ? p.price + p.addons.reduce((s, a, i) => s + (d.extras[i] ? a[1] : 0), 0) : 0
+  const q = d.type === null ? null : QTY[d.type]
+  const lines = priceLines(d)
+  const total = lines.reduce((t, [, v]) => t + v, 0)
   const ro = !set
   const upd = (f: (d: Draft) => Draft) => set?.(f)
+  const edit = d.type === 1
+  const steps = ['type', 'your idea', edit ? 'the model' : 'the shoot', 'references', 'extras', 'send']
+  const base = d.base ? sniff(d.base) : null
+  const badBase = !!d.base && base?.kind !== 'booth'
+  const files = d.files ? sniff(d.files) : null
+  const world = d.worldUrl ? sniff(d.worldUrl) : null
+  const avatar = d.avatar ? sniff(d.avatar) : null
   return (
     <div className="cfg" data-step={step}>
       <ol className="rail">
-        {STEPS_C.map((s, k) => <li key={s} className={k < step ? 'done' : k === step ? 'now' : ''}><i>{k < step ? '✓' : k + 1}</i>{s}</li>)}
+        {steps.map((s, k) => <li key={s} className={k < step ? 'done' : k === step ? 'now' : ''}><i>{k < step ? '✓' : k + 1}</i>{s}</li>)}
       </ol>
       <div className="pane" key={d.sent ? 'sent' : step}>
         {d.sent ? (
@@ -155,7 +203,7 @@ export function Configurator({ d, step, set, pressing }: { d: Draft; step: numbe
             <h4>what are we making?</h4>
             <div className="types">
               {PRODUCTS.map((x, k) => (
-                <button key={x.key} disabled={ro} className={d.type === k ? 'on' : ''} onClick={() => upd((v) => ({ ...v, type: k }))} data-k={k}>
+                <button key={x.key} disabled={ro} className={d.type === k ? 'on' : ''} onClick={() => upd((v) => ({ ...v, type: k, qty: QTY[k]?.base ?? 0 }))} data-k={k}>
                   <i style={{ backgroundImage: `url(${PICS[x.pics[0]]})` }} />
                   <b>{x.name}</b><small>{x.from ? 'from ' : ''}€{x.price} · {x.time}</small>
                 </button>
@@ -164,16 +212,69 @@ export function Configurator({ d, step, set, pressing }: { d: Draft; step: numbe
           </>
         ) : step === 1 ? (
           <>
-            <h4>tell me about it</h4>
-            <label className="fld"><span>the mood, the pose, the story</span>
-              <textarea readOnly={ro} value={d.idea} onChange={(e) => upd((v) => ({ ...v, idea: e.target.value }))} placeholder="a sunset on a rooftop, soft and a little sad…" rows={4} />
+            <h4>{edit ? 'what should change?' : 'tell me about it'}</h4>
+            <label className="fld"><span>{edit ? 'the changes, as a list is fine' : 'the mood, the pose, the story'}</span>
+              <textarea readOnly={ro} value={d.idea} onChange={(e) => upd((v) => ({ ...v, idea: e.target.value }))} placeholder={edit ? 'swap the hoodie for the bunny outfit, add sps…' : 'a sunset on a rooftop, soft and a little sad…'} rows={4} />
             </label>
-            <div className="two">
-              <div className="fld"><span>world</span><div className="seg">{['yours', 'mine'].map((w) => <button key={w} disabled={ro} className={d.world === w ? 'on' : ''} onClick={() => upd((v) => ({ ...v, world: w }))}>{w}</button>)}</div></div>
+            {!edit && (
               <div className="fld"><span>people in it</span><div className="seg">{['just me', 'two', 'three +'].map((w) => <button key={w} disabled={ro} className={d.people === w ? 'on' : ''} onClick={() => upd((v) => ({ ...v, people: w }))}>{w}</button>)}</div></div>
+            )}
+          </>
+        ) : step === 2 && edit ? (
+          <>
+            <h4>the model</h4>
+            <div className="fld">
+              <span>base model <em className="req">booth link</em></span>
+              <input readOnly={ro} value={d.base} onChange={(e) => upd((v) => ({ ...v, base: e.target.value }))} placeholder="https://booth.pm/ja/items/…" className={badBase ? 'bad' : ''} />
+              {base?.kind === 'booth' && <div className="cards"><LinkCard l={base} /></div>}
+              {badBase && <small className="err">only booth links work here, so she can check the license</small>}
+            </div>
+            <div className="fld"><span>options</span>
+              <div className="xtras grid2">
+                {MODEL_OPTS.map(([n, v], k) => <button key={n} disabled={ro} className={d.opts[k] ? 'on' : ''} onClick={() => upd((x) => ({ ...x, opts: x.opts.map((e, j) => (j === k ? !e : e)) }))}><i />{n}<em>+€{v}</em></button>)}
+              </div>
+            </div>
+            <div className="fld"><span>your files</span>
+              <input readOnly={ro} value={d.files} onChange={(e) => upd((v) => ({ ...v, files: e.target.value }))} placeholder="drive or mega link to the unitypackage" />
+              {files && files.kind !== 'web' && <div className="cards"><LinkCard l={files} /></div>}
+            </div>
+            <div className="fld"><span>license <a href="#license">read it</a></span>
+              <div className="seg tall">{LICENSES.map(([n, t]) => <button key={n} disabled={ro} className={d.license === n ? 'on' : ''} onClick={() => upd((v) => ({ ...v, license: n }))}><b>{n}</b><small>{t}</small></button>)}</div>
             </div>
           </>
         ) : step === 2 ? (
+          <>
+            <h4>the shoot</h4>
+            {q && (
+              <div className="two">
+                <div className="fld"><span>how many {q.unit}</span>
+                  <div className="qty">
+                    <button disabled={ro || d.qty <= q.base} onClick={() => upd((v) => ({ ...v, qty: v.qty - q.step }))} aria-label="less">−</button>
+                    <b key={d.qty}>{d.qty || q.base}</b>
+                    <button disabled={ro || d.qty >= q.max} onClick={() => upd((v) => ({ ...v, qty: (v.qty || q.base) + q.step }))} aria-label="more">+</button>
+                    <small>{q.base} included · +€{q.each} per {q.step > 1 ? `${q.step} s` : 'photo'}</small>
+                  </div>
+                </div>
+                <div className="fld"><span>format</span>
+                  <div className="fmts">{FORMATS.map((f) => { const [w, h] = f.split(':').map(Number); return <button key={f} disabled={ro} className={d.format.includes(f) ? 'on' : ''} onClick={() => upd((v) => ({ ...v, format: toggle(v.format, f) }))}><i style={{ aspectRatio: `${w}/${h}` }} />{f}</button> })}</div>
+                </div>
+              </div>
+            )}
+            <div className="fld"><span>who&apos;s in it</span>
+              <div className="cast">{CAST.map(([n, c]) => <button key={n} disabled={ro} className={d.cast.includes(n) ? 'on' : ''} style={{ '--c': c } as React.CSSProperties} onClick={() => upd((v) => ({ ...v, cast: toggle(v.cast, n) }))}><i />{n}</button>)}</div>
+              <input readOnly={ro} value={d.avatar} onChange={(e) => upd((v) => ({ ...v, avatar: e.target.value }))} placeholder="and you? paste your vrchat avatar link" />
+              {avatar && <div className="cards"><LinkCard l={avatar} /></div>}
+            </div>
+            <div className="fld"><span>where</span>
+              <div className="seg">{['let her choose', 'one of hers', 'yours'].map((w) => <button key={w} disabled={ro} className={d.world === w ? 'on' : ''} onClick={() => upd((v) => ({ ...v, world: w }))}>{w}</button>)}</div>
+              {d.world === 'yours' && <input readOnly={ro} value={d.worldUrl} onChange={(e) => upd((v) => ({ ...v, worldUrl: e.target.value }))} placeholder="vrchat world link" />}
+              {world && <div className="cards"><LinkCard l={world} /></div>}
+            </div>
+            <div className="fld"><span>live session <small>optional · {tz()}</small></span>
+              <div className="seg">{['no, just send it', ...SLOTS].map((w) => <button key={w} disabled={ro} className={(d.session || 'no, just send it') === w ? 'on' : ''} onClick={() => upd((v) => ({ ...v, session: w === 'no, just send it' ? '' : w }))}>{w}</button>)}</div>
+            </div>
+          </>
+        ) : step === 3 ? (
           <>
             <h4>show me what you like</h4>
             <div className={`drop ${d.refs ? 'has' : ''}`}>
@@ -182,7 +283,7 @@ export function Configurator({ d, step, set, pressing }: { d: Draft; step: numbe
             </div>
             <small className="note">private. only you and i can see them.</small>
           </>
-        ) : step === 3 ? (
+        ) : step === 4 ? (
           <>
             <h4>extras and timing</h4>
             <div className="xtras">
@@ -195,6 +296,17 @@ export function Configurator({ d, step, set, pressing }: { d: Draft; step: numbe
         ) : (
           <>
             <h4>all good?</h4>
+            <div className="rights">
+              <div className="fld"><span>what&apos;s it for</span><div className="seg">{USAGE.map(([n, v]) => <button key={n} disabled={ro} className={d.usage === n ? 'on' : ''} onClick={() => upd((x) => ({ ...x, usage: n }))}>{n}{v ? ` +€${v}` : ''}</button>)}</div></div>
+              <div className="fld"><span>can she post it</span><div className="seg">{GALLERY.map(([n, v]) => <button key={n} disabled={ro} className={d.gallery === n ? 'on' : ''} onClick={() => upd((x) => ({ ...x, gallery: n }))}>{n}{v ? ` +€${v}` : ''}</button>)}</div></div>
+              <div className="two">
+                <label className="fld"><span>credit me as</span><input readOnly={ro} value={d.credit} onChange={(e) => upd((v) => ({ ...v, credit: e.target.value }))} placeholder="@you" /></label>
+                <div className="fld"><span>it&apos;s a gift</span>
+                  <div className="seg"><button disabled={ro} className={d.gift ? 'on' : ''} onClick={() => upd((v) => ({ ...v, gift: !v.gift }))}>{d.gift ? 'yes, for…' : 'no'}</button></div>
+                  {d.gift && <input readOnly={ro} value={d.giftTo} onChange={(e) => upd((v) => ({ ...v, giftTo: e.target.value }))} placeholder="their discord" />}
+                </div>
+              </div>
+            </div>
             <div className="checks">
               <button disabled={ro} className={d.adult ? 'on' : ''} onClick={() => upd((v) => ({ ...v, adult: !v.adult }))}><i />i&apos;m 18 or older</button>
               <button disabled={ro} className={d.terms ? 'on' : ''} onClick={() => upd((v) => ({ ...v, terms: !v.terms }))}><i />i read the terms: 50% up front, no reselling, credit her</button>
@@ -210,13 +322,14 @@ export function Configurator({ d, step, set, pressing }: { d: Draft; step: numbe
         <span className="kick">your order</span>
         <b className="t">{p ? p.name : 'nothing yet'}</b>
         <ul>
-          <li><span>base</span><em>{p ? `${p.from ? 'from ' : ''}€${p.price}` : '·'}</em></li>
-          {p && p.addons.map(([n, v], k) => d.extras[k] && <li key={n}><span>{n}</span><em>+€{v}</em></li>)}
-          <li><span>references</span><em>{d.refs || '·'}</em></li>
-          <li><span>world</span><em>{d.world || '·'}</em></li>
+          {lines.length ? lines.map(([n, v]) => <li key={n}><span>{n}</span><em>{n.startsWith('base') ? `${p?.from ? 'from ' : ''}€${v}` : `+€${v}`}</em></li>) : <li><span>base</span><em>·</em></li>}
+          {!edit && d.cast.length > 0 && <li className="info"><span>cast</span><em>{d.cast.join(', ')}</em></li>}
+          {!edit && d.format.length > 0 && <li className="info"><span>format</span><em>{d.format.join(' · ')}</em></li>}
+          {edit && <li className="info"><span>license</span><em>{d.license}</em></li>}
+          <li className="info"><span>references</span><em>{d.refs || '·'}</em></li>
         </ul>
         <div className="tot"><span>total</span><b key={total}>€{total}</b></div>
-        <small>{p ? `€${(total / 2).toFixed(2)} up front, the rest before delivery` : 'pick a type to see the price'}</small>
+        <small>{p ? (edit ? 'a quote: she confirms the price after looking at your model' : `€${(total / 2).toFixed(2)} up front, the rest before delivery`) : 'pick a type to see the price'}</small>
       </aside>
     </div>
   )
@@ -226,7 +339,8 @@ const IDEA = 'a sunset on a rooftop, me sitting on the edge with my legs hanging
 // what she does at each beat, where she stands (relative to the configurator), and what the form looks like
 const CBEATS: { pose: Pose; line: string; cap: string; at: { l: string; t: string } }[] = [
   { pose: 'reachRow', line: 'photos, obviously', cap: 'first, what are we making. three types, each with its own price and time.', at: { l: '4%', t: '-6%' } },
-  { pose: 'holdSign', line: 'tell me everything ♡', cap: 'then your idea. every type asks its own questions.', at: { l: '-12%', t: '6%' } },
+  { pose: 'holdSign', line: 'tell me everything ♡', cap: 'then your idea, in your own words.', at: { l: '-12%', t: '6%' } },
+  { pose: 'readTag', line: 'who\u2019s coming?', cap: 'every type asks its own questions. for photos: how many, which format, who\u2019s in it, where, and a live session if you want one.', at: { l: '-14%', t: '-2%' } },
   { pose: 'paperPlane', line: 'yoink, yoink, yoink', cap: 'your references go straight to her. private, only you two see them.', at: { l: '-14%', t: '14%' } },
   { pose: 'boopBack', line: 'boop. boop!', cap: 'extras and a date if you need one. the total updates as you go.', at: { l: '18%', t: '18%' } },
   { pose: 'slamDrawer', line: 'send it!', cap: 'sign in with discord and send. no payment yet, she reviews it first.', at: { l: '58%', t: '22%' } },
@@ -242,19 +356,29 @@ export function OrderRoom({ buddy, avatar }: { buddy: boolean; avatar: Avatar })
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => { if (active) { setPose(CBEATS[i].pose); say(CBEATS[i].line) } }, [i, active])
   // the form, as she has filled it in at this point of the scroll
+  // beats: 0 type, 1 idea, 2 the shoot, 3 references, 4 extras, 5 send, 6 sent
+  const after = (k: number, at = 0) => i > k || (i === k && lp > at)
   const d: Draft = {
+    ...EMPTY,
     type: i > 0 || lp > 0.45 ? 0 : null,
     idea: i < 1 ? '' : i > 1 ? IDEA : IDEA.slice(0, Math.round(clamp(lp * 1.3) * IDEA.length)),
-    world: i > 1 || (i === 1 && lp > 0.8) ? 'mine' : '',
-    people: i > 1 || (i === 1 && lp > 0.9) ? 'just me' : '',
-    refs: i < 2 ? 0 : i > 2 ? 4 : Math.min(4, Math.floor(lp * 5)),
-    extras: [i > 3 || (i === 3 && lp > 0.3), false, i > 3 || (i === 3 && lp > 0.6)],
-    date: i > 3 || (i === 3 && lp > 0.85) ? 'before dec 20' : '',
-    adult: i > 4 || (i === 4 && lp > 0.2), terms: i > 4 || (i === 4 && lp > 0.4),
-    sent: i === 5,
+    people: after(1, 0.9) ? 'just me' : '',
+    qty: after(2, 0.15) ? 8 : 5,
+    format: [...(after(2, 0.25) ? ['4:5'] : []), ...(after(2, 0.35) ? ['9:16'] : [])],
+    cast: [...(after(2, 0.45) ? ['reokiy'] : []), ...(after(2, 0.55) ? ['mira'] : [])],
+    world: after(2, 0.7) ? 'one of hers' : '',
+    session: after(2, 0.85) ? 'sat 21:00' : '',
+    refs: i < 3 ? 0 : i > 3 ? 4 : Math.min(4, Math.floor(lp * 5)),
+    extras: [after(4, 0.3), false, after(4, 0.6)],
+    date: after(4, 0.85) ? 'before dec 20' : '',
+    usage: after(5, 0.1) ? 'socials' : 'personal',
+    gallery: after(5, 0.2) ? 'after 30 days' : 'yes',
+    credit: after(5, 0.3) ? '@mochi.vr' : '',
+    adult: after(5, 0.45), terms: after(5, 0.55),
+    sent: i === 6,
   }
-  const step = Math.min(4, i)
-  const pressing = i === 4 && lp > 0.7
+  const step = Math.min(LAST, i)
+  const pressing = i === 5 && lp > 0.75
   useEffect(() => {
     if (!pressing || !box.current) return
     box.current.animate([{ transform: 'none' }, { transform: 'translateY(8px)' }, { transform: 'translateY(-2px)' }, { transform: 'none' }], { duration: 400, easing: 'cubic-bezier(.34,1.56,.64,1)' })
@@ -275,8 +399,8 @@ export function OrderRoom({ buddy, avatar }: { buddy: boolean; avatar: Avatar })
         <div className="cbox" ref={box}>
           <MascotSlot id="cs-order" w={240} h={400} shot="full" className="om" style={{ left: b.at.l, top: b.at.t }} />
           <Configurator d={d} step={step} pressing={pressing} />
-          {i === 2 && <span className="toss" key={d.refs} aria-hidden="true" style={{ backgroundImage: `url(${ALLP[(d.refs * 3 + 1) % ALLP.length]})` }} />}
-          {i === 5 && <div className="party" aria-hidden="true">{Array.from({ length: 24 }, (_, k) => <i key={k} style={{ '--k': k } as React.CSSProperties} />)}</div>}
+          {i === 3 && <span className="toss" key={d.refs} aria-hidden="true" style={{ backgroundImage: `url(${ALLP[(d.refs * 3 + 1) % ALLP.length]})` }} />}
+          {i === 6 && <div className="party" aria-hidden="true">{Array.from({ length: 24 }, (_, k) => <i key={k} style={{ '--k': k } as React.CSSProperties} />)}</div>}
         </div>
         <span className="can" aria-hidden="true"><b>MANGO</b><i /><i /></span>
         {buddy && <div className="buddy b-order"><ModelSlot name={avatar.name} /></div>}
@@ -288,7 +412,7 @@ export function OrderRoom({ buddy, avatar }: { buddy: boolean; avatar: Avatar })
             <Configurator d={mine} step={myStep} set={(f) => setMine((v) => f(v ?? EMPTY))} />
             <div className="minenav">
               <button className="ghost" disabled={myStep === 0} onClick={() => setMyStep((s) => s - 1)}>← back</button>
-              {myStep < 4 && <button className="btnp" disabled={myStep === 0 && mine.type === null} onClick={() => setMyStep((s) => s + 1)}>next →</button>}
+              {myStep < LAST && <button className="btnp" disabled={myStep === 0 && mine.type === null} onClick={() => setMyStep((s) => s + 1)}>next →</button>}
             </div>
           </div>
         </div>

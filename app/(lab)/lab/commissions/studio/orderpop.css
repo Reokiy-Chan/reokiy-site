@@ -103,22 +103,22 @@
 .ck .opane .ghostb.danger{border-color:var(--cherry)}
 
 /* recognized links */
-.ck .opop .cards{display:flex;flex-wrap:wrap;gap:8px}
-.ck .opop .lnk{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:10px;min-width:220px;max-width:320px;padding:6px 12px 6px 6px;border-radius:12px;background:var(--milk);border:1.5px solid var(--glass-line);color:var(--ink);text-decoration:none;font:500 13px/1.25 var(--fb);transition:transform .4s var(--back),border-color .3s;animation:ck-rise .5s var(--expo) both}
-.ck .opop .lnk:hover{transform:translateY(-2px) rotate(-.6deg);border-color:var(--pink)}
-.ck .opop .lnk > i{width:44px;height:44px;border-radius:8px;background:center/cover color-mix(in oklch,var(--ink) 8%,transparent);display:grid;place-items:center}
-.ck .opop .lnk > i span{font:800 10px var(--fd);letter-spacing:.04em;text-transform:uppercase;opacity:.85}
-.ck .opop .lnk .lt{display:grid;min-width:0}
-.ck .opop .lnk .lt b,.ck .opop .lnk .lt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ck .opop .lnk .lt b{font:800 14px var(--fd)}
-.ck .opop .lnk .lt small{opacity:.55;font-size:11px}
-.ck .opop .lnk em{font:800 13px var(--fd);font-style:normal}
-.ck .opop .lnk.booth{border-color:color-mix(in oklch,#fc4d50 45%,transparent)}
-.ck .opop .lnk.booth em{color:#fc4d50}
-.ck .opop .lnk em.tag{font:700 10px var(--fb);text-transform:uppercase;letter-spacing:.1em;padding:2px 6px;border-radius:5px;background:#fc4d50;color:#fff}
-.ck .opop .lnk.drive > i{background:#1fa463;color:#fff}
-.ck .opop .lnk.mega > i{background:#d9272e;color:#fff}
-.ck .opop .lnk.world > i{background:var(--night);color:#fde8ef}
+.ck :is(.opop,.cfg) .cards{display:flex;flex-wrap:wrap;gap:8px}
+.ck :is(.opop,.cfg) .lnk{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:10px;min-width:220px;max-width:320px;padding:6px 12px 6px 6px;border-radius:12px;background:var(--milk);border:1.5px solid var(--glass-line);color:var(--ink);text-decoration:none;font:500 13px/1.25 var(--fb);transition:transform .4s var(--back),border-color .3s;animation:ck-rise .5s var(--expo) both}
+.ck :is(.opop,.cfg) .lnk:hover{transform:translateY(-2px) rotate(-.6deg);border-color:var(--pink)}
+.ck :is(.opop,.cfg) .lnk > i{width:44px;height:44px;border-radius:8px;background:center/cover color-mix(in oklch,var(--ink) 8%,transparent);display:grid;place-items:center}
+.ck :is(.opop,.cfg) .lnk > i span{font:800 10px var(--fd);letter-spacing:.04em;text-transform:uppercase;opacity:.85}
+.ck :is(.opop,.cfg) .lnk .lt{display:grid;min-width:0}
+.ck :is(.opop,.cfg) .lnk .lt b,.ck :is(.opop,.cfg) .lnk .lt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck :is(.opop,.cfg) .lnk .lt b{font:800 14px var(--fd)}
+.ck :is(.opop,.cfg) .lnk .lt small{opacity:.55;font-size:11px}
+.ck :is(.opop,.cfg) .lnk em{font:800 13px var(--fd);font-style:normal}
+.ck :is(.opop,.cfg) .lnk.booth{border-color:color-mix(in oklch,#fc4d50 45%,transparent)}
+.ck :is(.opop,.cfg) .lnk.booth em{color:#fc4d50}
+.ck :is(.opop,.cfg) .lnk em.tag{font:700 10px var(--fb);text-transform:uppercase;letter-spacing:.1em;padding:2px 6px;border-radius:5px;background:#fc4d50;color:#fff}
+.ck :is(.opop,.cfg) .lnk.drive > i{background:#1fa463;color:#fff}
+.ck :is(.opop,.cfg) .lnk.mega > i{background:#d9272e;color:#fff}
+.ck :is(.opop,.cfg) .lnk.avatar > i,.ck :is(.opop,.cfg) .lnk.world > i{background:var(--night);color:#fde8ef}
 
 /* chat */
 .ck .opane .msgs{display:grid;gap:10px}

@@ -15,7 +15,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /* ------------------------------------------------------------------ */
 /* links: pasted urls become cards (same recognizer as the admin)      */
 /* ------------------------------------------------------------------ */
-type Kind = 'booth' | 'drive' | 'mega' | 'world' | 'image' | 'web'
+type Kind = 'booth' | 'drive' | 'mega' | 'world' | 'avatar' | 'image' | 'web'
 type Link = { kind: Kind; url: string; title: string; sub?: string; price?: string; img?: string }
 // mockup stand-in for booth's public item json (booth.pm/ja/items/<id>.json, fetched server-side later)
 const BOOTH: Record<string, { name: string; shop: string; price: string; img: string }> = {
@@ -36,11 +36,13 @@ export function sniff(raw: string): Link | null {
   if (h === 'mega.nz') return { kind: 'mega', url: raw, title: 'mega', sub: u.pathname.startsWith('/folder') ? 'folder' : 'file' }
   const w = h.endsWith('vrchat.com') && raw.match(/wrld_[\w-]+/)
   if (w) return { kind: 'world', url: raw, title: 'vrchat world', sub: w[0].slice(0, 13) + '…' }
+  const av = h.endsWith('vrchat.com') && raw.match(/avtr_[\w-]+/)
+  if (av) return { kind: 'avatar', url: raw, title: 'vrchat avatar', sub: av[0].slice(0, 13) + '…' }
   if (/\.(jpe?g|png|webp|gif)$/i.test(u.pathname)) return { kind: 'image', url: raw, title: u.pathname.split('/').pop() ?? 'image', sub: h, img: raw }
   return { kind: 'web', url: raw, title: h, sub: u.pathname.length > 1 ? u.pathname.slice(0, 24) : undefined }
 }
-const GLYPH: Record<Kind, string> = { booth: 'booth', drive: 'drive', mega: 'mega', world: 'world', image: 'img', web: 'link' }
-function LinkCard({ l }: { l: Link }) {
+const GLYPH: Record<Kind, string> = { booth: 'booth', drive: 'drive', mega: 'mega', world: 'world', avatar: 'avi', image: 'img', web: 'link' }
+export function LinkCard({ l }: { l: Link }) {
   return (
     <a className={`lnk ${l.kind}`} href={l.url} target="_blank" rel="noreferrer">
       {l.img ? <i style={{ backgroundImage: `url(${l.img})` }} /> : <i><span>{GLYPH[l.kind]}</span></i>}
@@ -337,7 +339,7 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
                   <span className="sub">who&apos;s in it</span>
                   <div className="who">
                     {CAST.map((c) => <span key={c.n} className={c.on ? 'on' : ''} style={{ '--c': c.c } as React.CSSProperties}><i />{c.n}</span>)}
-                    <LinkCard l={{ kind: 'world', url: '#', title: 'your avatar', sub: 'avtr_8f2c…', img: PICS[0] }} />
+                    <LinkCard l={{ kind: 'avatar', url: '#', title: 'your avatar', sub: 'avtr_8f2c…', img: PICS[0] }} />
                   </div>
                   <span className="sub">where</span>
                   <div className="cards"><LinkCard l={sniff('https://vrchat.com/home/world/wrld_4cf554b4-430c-4f8f-b53e-1f294eed230b')!} /></div>
