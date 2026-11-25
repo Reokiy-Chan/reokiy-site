@@ -252,7 +252,6 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
   }
 
   let shown: HTMLElement | null = null
-  let switching = false
   let pointer: { x: number; y: number } | null = null
   let last = performance.now()
   // Travel: while she flies between slots she is on the fixed layer, in her own screen box.
@@ -326,21 +325,20 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
       canvas.style.opacity = '0'
       setShown(null)
       gone = seen = null
-      switching = false
       clearTimeout(timer)
       return // woken by visibilitychange / body class / IO
     }
     canvas.classList.toggle('intro', intro())
     const best = pick()
     const at = trav ? trav.target : shown
-    if (best !== at && !switching) {
-      const introShown = !!shown?.hasAttribute('data-intro')
+    if (best !== at) {
       if (!best) {
         // She is leaving. Keep the canvas opaque and remember where, so the next slot is reached by travel, not a fade.
-        gone = introShown || reduced ? null : trav && tb ? { box: tb, shot: tshot.to } : seen
+        // Intro slots too: she stays up, opaque and empty, until the next slot (the loader's, then the hero's) calls her down.
+        gone = reduced ? null : trav && tb ? { box: tb, shot: tshot.to } : seen
         cancelTravel()
         setShown(null)
-        if (introShown || reduced) canvas.style.opacity = '0'
+        if (reduced) canvas.style.opacity = '0'
         else if (gone) {
           // Park the empty canvas where she left, so its box never jumps across the page.
           const pk = gone.box
@@ -350,24 +348,11 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
           canvas.style.height = `${Math.round(pk.height * (1 + 2 * BLEED))}px`
           sized = ''
         }
-      } else if (reduced || intro() || introShown || (!shown && !trav && !gone)) {
+      } else if (reduced || (!shown && !trav && !gone)) {
         cancelTravel()
         gone = null
-        if (!shown || reduced) {
-          setShown(best)
-          canvas.style.opacity = '1'
-        } else {
-          // intro slots keep the fade; the intro travel is a separate piece of work
-          switching = true
-          canvas.style.opacity = '0'
-          timer = window.setTimeout(() => {
-            switching = false
-            if (disposed) return
-            setShown(pick())
-            canvas.style.opacity = shown ? '1' : '0'
-            wake()
-          }, FADE_MS)
-        }
+        setShown(best)
+        canvas.style.opacity = '1'
       } else {
         let sr: DOMRect | null = shown ? bodyOf(shown).getBoundingClientRect() : null
         // a detached slot (re-render, HMR) measures as an all-zero rect: use where she was last drawn instead
@@ -415,7 +400,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
         const now = performance.now()
         life.update((now - last) / 1000, pointer)
         last = now
-        if (!shown.hasAttribute('data-intro')) seen = { box: new DOMRect(full.l, full.t, full.r - full.l, full.b - full.t), shot: shown.dataset.shot }
+        seen = { box: new DOMRect(full.l, full.t, full.r - full.l, full.b - full.t), shot: shown.dataset.shot }
         if (hosted) {
           const k = 1 + 2 * BLEED
           const cw = Math.round(fw * k)
