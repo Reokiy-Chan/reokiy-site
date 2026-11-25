@@ -53,6 +53,8 @@
 #music .sleeve:hover .tag{opacity:1;transform:none}
 #music .sleeve.busy{pointer-events:none}
 #music #mm{z-index:6}
+/* sleeping on the platter: lies across the record, above the grooves, below the tonearm */
+#music #mms{left:50%;top:50%;translate:-50% -50%;z-index:4}
 #music .m .body{border-color:var(--milk);color:var(--milk)}
 #music #climb{position:absolute;right:3vw;bottom:5vh;z-index:7;border:0;font:600 13px var(--fb);padding:10px 16px;border-radius:999px;cursor:pointer;color:var(--ink)}
 #music .splat{position:absolute;right:0;width:30px;height:90px;border-radius:50% 0 0 50%;background:rgba(240,160,184,.45);z-index:5;pointer-events:none;transform-origin:100% 50%;animation:music-splat .4s var(--back) forwards}

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ARTIST, FALLBACK_TRACKS, toTracks, type Track } from '../content/songs'
 import { anim, reducedMotion, wait } from '../lib/motion'
 import { getPose, setPose } from '../mascot/director'
-import { mascotOn } from '../mascot/presence'
+import { mascotOn, onMascotOn } from '../mascot/presence'
 import { getTrip, isSleepy, markTrip } from '../mascot/trip'
 import MascotSlot from './MascotSlot'
 import Turntable, { type TurntableRefs } from './Turntable'
@@ -29,6 +29,7 @@ export default function Music() {
   const head = useRef<HTMLHeadingElement>(null)
   const aud = useRef<HTMLAudioElement>(null)
   const mmBody = useRef<HTMLDivElement>(null)
+  const mmSlot = useRef<HTMLElement | null>(null)
   const mmCap = useRef<HTMLDivElement>(null)
   const [asleep, setAsleep] = useState(false) // sleepy visit: she lies on the turntable until a song plays
   const an = useRef<AnalyserNode | null>(null)
@@ -353,19 +354,36 @@ export default function Music() {
       setAsleep(true)
       setPose('sleepTurntable')
     }
-    const io = new IntersectionObserver((es) => {
-      const e = es[es.length - 1]
-      const r = e.intersectionRect.height / (Math.min(e.boundingClientRect.height, innerHeight) || 1)
+    let r = 0
+    const check = () => {
       if (r >= 0.5) start()
       else if (r < 0.15) stop()
+    }
+    const io = new IntersectionObserver((es) => {
+      const e = es[es.length - 1]
+      r = e.intersectionRect.height / (Math.min(e.boundingClientRect.height, innerHeight) || 1)
+      check()
     }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) })
     io.observe(sec)
-    off = () => io.disconnect()
+    // the model may finish loading after she is already in view
+    const offOn = onMascotOn((on) => (on ? check() : stop()))
+    off = () => {
+      io.disconnect()
+      offOn()
+    }
     return () => {
       off()
       stop()
     }
   }, [playing])
+
+  // While she sleeps on the platter, her normal spot steps aside so the stage picks the platter slot.
+  useEffect(() => {
+    const el = mmSlot.current
+    if (!el) return
+    if (asleep) el.setAttribute('data-away', '')
+    else el.removeAttribute('data-away')
+  }, [asleep])
 
   // Track list: failure keeps the mockup sleeves with play disabled.
   useEffect(() => {
@@ -448,7 +466,9 @@ export default function Music() {
           ))}
         </h2>
       </div>
-      <Turntable refs={refs} an={an} title={title} artist={artist} state={state} playing={playing} disabled={!live} onToggle={() => api.current.play(!ctl.current.on)} />
+      <Turntable refs={refs} an={an} title={title} artist={artist} state={state} playing={playing} disabled={!live} onToggle={() => api.current.play(!ctl.current.on)}>
+        {asleep && <MascotSlot id="mms" w={340} h={250} shot="full" caption="Asleep on the platter…" />}
+      </Turntable>
       <div className="crate" id="crate">
         {tracks.map((t, i) => (
           <div
@@ -466,7 +486,7 @@ export default function Music() {
           </div>
         ))}
       </div>
-      <MascotSlot id="mm" w={200} h={470} shot={asleep ? 'full' : undefined} caption="Eyes the turntable…" bodyRef={mmBody} captionRef={mmCap} style={{ right: 0, bottom: 'calc(5vh + 56px)' }} />
+      <MascotSlot id="mm" w={200} h={470} caption="Eyes the turntable…" slotRef={mmSlot} bodyRef={mmBody} captionRef={mmCap} style={{ right: 0, bottom: 'calc(5vh + 56px)' }} />
       {!reduced && (
         <button className="glass" id="climb" type="button" onClick={() => api.current.climb()}>
           let her try to climb ↻

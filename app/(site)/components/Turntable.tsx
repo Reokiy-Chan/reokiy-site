@@ -1,5 +1,5 @@
 'use client'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import Visualizer from './Visualizer'
 
 export interface TurntableRefs {
@@ -24,10 +24,12 @@ interface Props {
   playing: boolean
   disabled: boolean
   onToggle: () => void
+  /** Sits on the platter, above the grooves (the sleeping mascot's slot). */
+  children?: ReactNode
 }
 
 /** Plinth, platter with vinyl + tonearm, and the info panel (visualiser, progress, play button). */
-export default function Turntable({ refs, an, title, artist, state, playing, disabled, onToggle }: Props) {
+export default function Turntable({ refs, an, title, artist, state, playing, disabled, onToggle, children }: Props) {
   return (
     <div className="tt" id="tt" ref={refs.tt}>
       <div className="plinth" />
@@ -39,6 +41,7 @@ export default function Turntable({ refs, an, title, artist, state, playing, dis
           <div className="rider" id="rider" ref={refs.rider} />
         </div>
         <i className="spindle" />
+        {children}
         <div className="tarm" id="tarm" ref={refs.tarm}>
           <span className="cw" />
           <span className="rod" />
