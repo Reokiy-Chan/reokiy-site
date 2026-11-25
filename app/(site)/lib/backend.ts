@@ -24,7 +24,7 @@ const notYet = (what: string): never => {
 /** Live implementation: only redeem has an API today; the rest arrives with the backend plan. */
 const liveBackend: Backend = {
   getActiveRaffle: async () => notYet('getActiveRaffle'),
-  discordLoginUrl: () => notYet('discordLoginUrl'),
+  discordLoginUrl: (returnTo) => `/api/auth/discord/login?returnTo=${encodeURIComponent(returnTo)}`,
   getRaffleSession: async () => notYet('getRaffleSession'),
   enterRaffle: async () => notYet('enterRaffle'),
   getShopStatus: async () => notYet('getShopStatus'),
