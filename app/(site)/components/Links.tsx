@@ -224,7 +224,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
     if (sec && !vv) {
       const ar = e.currentTarget.getBoundingClientRect()
       const sr = sec.getBoundingClientRect()
-      setMTop(`${ar.top - sr.top + ar.height / 2 - 150}px`)
+      setMTop(`${ar.top - sr.top + ar.height / 2 - 165}px`)
     }
     setCap(text)
   }
@@ -353,7 +353,7 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
           <span className="n">✦</span>
         </button>
       </div>
-      <MascotSlot id="lm" slotRef={slotEl} w={180} h={vv === 2 ? 300 : 200} shot={vv === 2 ? 'full' : 'bust'} label="mascot" caption={cap} style={vv ? undefined : { left: 'calc(36vw - 90px)', top: mTop }} />
+      <MascotSlot id="lm" slotRef={slotEl} w={vv === 2 ? 240 : 310} h={vv === 2 ? 470 : 330} shot={vv === 2 ? 'full' : 'bust'} fade={vv === 2 ? undefined : 'bottom'} label="mascot" caption={cap} style={vv ? undefined : { left: 'calc(41.6vw - 224px)', top: mTop }} />
     </section>
   )
 }

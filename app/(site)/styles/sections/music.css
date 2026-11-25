@@ -3,7 +3,7 @@
 #music .floor{position:absolute;left:0;right:0;bottom:0;height:15vh;background:#1c0420}
 #music .mu-head{position:absolute;left:auto;right:3vw;top:10vh;z-index:6;text-align:right}
 #music .mu-head h2{font-size:9vw;line-height:.78;color:var(--pink)}
-#music .tt{position:absolute;left:52%;top:55%;translate:-50% -50%;width:min(118vh,1040px);height:min(64vh,540px);z-index:3;color:var(--ink)}
+#music .tt{position:absolute;left:48%;top:55%;translate:-50% -50%;width:min(118vh,1040px);height:min(64vh,540px);z-index:3;color:var(--ink)}
 #music .plinth{position:absolute;inset:0;border-radius:44px;background:var(--milk);box-shadow:0 26px 0 -6px #2a0716,0 50px 90px rgba(0,0,0,.6);border:1px solid rgba(240,160,184,.15)}
 #music .plinth:after{content:'';position:absolute;inset:14px;border-radius:32px;border:2px solid rgba(43,6,19,.07)}
 #music .platter{position:absolute;left:5%;top:50%;width:min(54vh,440px);aspect-ratio:1;translate:0 -50%;border-radius:50%;background:#24081a;box-shadow:0 8px 0 #1a0512}

@@ -466,7 +466,7 @@ export default function Music() {
           </div>
         ))}
       </div>
-      <MascotSlot id="mm" w={160} h={310} shot={asleep ? 'full' : undefined} caption="Eyes the turntable…" bodyRef={mmBody} captionRef={mmCap} style={{ right: '3vw', bottom: 'calc(5vh + 56px)' }} />
+      <MascotSlot id="mm" w={200} h={470} shot={asleep ? 'full' : undefined} caption="Eyes the turntable…" bodyRef={mmBody} captionRef={mmCap} style={{ right: 0, bottom: 'calc(5vh + 56px)' }} />
       {!reduced && (
         <button className="glass" id="climb" type="button" onClick={() => api.current.climb()}>
           let her try to climb ↻

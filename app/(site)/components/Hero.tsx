@@ -160,9 +160,11 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
     const run = ++heroRun.current
     m.getAnimations().forEach((a) => a.cancel())
     b.getAnimations().forEach((a) => a.cancel())
-    const pr = P.getBoundingClientRect(), hr = H.getBoundingClientRect(), W = 110, Hh = 210
-    const top = pr.top - hr.top - Hh + 6, x = pr.left - hr.left + pr.width * 0.6, ex = pr.right - hr.left - W * 0.55, fy = hr.height - Hh - 34
-    const lx = Math.min(ex + 150, hr.width * 0.5 - W / 2)
+    const pr = P.getBoundingClientRect(), hr = H.getBoundingClientRect(), W = b.offsetWidth, Hh = b.offsetHeight
+    // her slot is 240x470: she stands on the glass below the nav, then slips to the floor left of the live chip
+    const chip = H.querySelector('.chip')?.getBoundingClientRect()
+    const top = Math.max(pr.top - hr.top - Hh + 6, 76), x = pr.left - hr.left + pr.width * 0.6, ex = pr.right - hr.left - W * 0.55, fy = hr.height - Hh - 34
+    const lx = chip ? chip.left - hr.left - W - 6 : Math.min(ex + 150, hr.width * 0.5 - W / 2)
     const st = [...(story.current?.children ?? [])]
     const cap = (i: number, t: string) => {
       if (run !== heroRun.current) throw 0
@@ -305,7 +307,7 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
           </svg>
         </div>
       ))}
-      <MascotSlot id="hm" w={170} h={330} bodyRef={hmBody} captionRef={hmCap} />
+      <MascotSlot id="hm" w={240} h={470} bodyRef={hmBody} captionRef={hmCap} />
       {mockup && (
         <div className="story glass" id="story" title="replay" ref={story} onClick={() => void start()}>
           {STORY.map((s) => <span key={s}>{s}</span>)}

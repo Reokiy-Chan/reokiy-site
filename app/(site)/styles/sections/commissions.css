@@ -36,10 +36,11 @@
 @keyframes commissions-ding{30%{transform:scale(1.2,.8)}60%{transform:rotate(-12deg)}}
 #commissions .bell.gone{transition:transform .9s cubic-bezier(.3,1.5,.6,1);transform:translate(30vw,-80vh) rotate(720deg)}
 #commissions .bell.stuck{transition:none;transform:translate(30vw,-80vh) rotate(170deg)}
-#commissions #shm{left:55vw;bottom:9vh;z-index:6;flex-direction:column-reverse}
+#commissions #shm{left:calc(50vw + 74px);bottom:9vh;z-index:6;flex-direction:column-reverse}
 #commissions #shm .act{max-width:200px}
-#commissions[data-on][data-v="1"] #shm:not([data-down]){bottom:auto;top:calc(44vh - 40px)}
-#commissions[data-on][data-v="2"] #shm{left:calc(95vw - min(300px,24vw) - 250px)}
+/* bust slot: wide enough at 1440, narrows so it never covers the bell or the receipt button at 1280 */
+#commissions #shm .body{width:min(310px,calc(45vw - 344px))}
+#commissions[data-on][data-v="1"] #shm:not([data-down]){bottom:auto;top:calc(44vh + 6px)}
 #commissions .reg{position:absolute;right:5vw;bottom:calc(22vh - 4px);z-index:8;width:min(300px,24vw)}
 #commissions .reg .box{height:110px;border-radius:18px 18px 6px 6px;background:var(--night);border:2px solid var(--rose);padding:14px;display:flex;justify-content:space-between;align-items:flex-end;color:var(--pink)}
 #commissions .reg .box b{font:900 38px/.8 var(--fd)}#commissions .reg .box small{display:block;font:600 11px var(--fb);opacity:.7;margin-top:4px}
