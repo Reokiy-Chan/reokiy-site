@@ -236,6 +236,17 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     let best: HTMLElement | null = null
     let bestA = 0
     const inIntro = intro()
+    // A gag slot (data-overlay) in view wins over every section slot.
+    if (!inIntro)
+      for (const el of slots().values()) {
+        if (!el.hasAttribute('data-overlay') || el.hasAttribute('data-away')) continue
+        const a = area(visible(el).vis)
+        if (a > bestA) {
+          best = el
+          bestA = a
+        }
+      }
+    if (best) return best
     for (const el of slots().values()) {
       if (inIntro !== el.hasAttribute('data-intro')) continue
       if (el.hasAttribute('data-away')) continue
@@ -271,6 +282,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     trav.ctrl.abort()
     if (trav.mine && getPose() === trav.mine) setPose('idle') // the flight pose must not outlive the flight
     trav.target.classList.remove('has-3d')
+    delete canvas.dataset.trav
     trav = null
     tb = null
   }
@@ -281,6 +293,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     setShown(null)
     const ctrl = new AbortController()
     trav = { target, ctrl, mine: null }
+    canvas.dataset.trav = ''
     target.classList.add('has-3d')
     canvas.style.opacity = '1'
     const toRect = () => bodyOf(target).getBoundingClientRect()
@@ -308,6 +321,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     }).then(() => {
       if (ctrl.signal.aborted || disposed) return
       trav = null
+      delete canvas.dataset.trav
       tb = null
       setShown(target)
       if (mine && getPose() === mine) setPose('idle')

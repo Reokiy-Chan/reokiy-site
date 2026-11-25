@@ -9,6 +9,8 @@ export type Pose = 'idle' | 'holdSign' | 'leanIn' | 'tapGlass' | 'flail' | 'star
   | 'crank' | 'catchCapsule' | 'openCapsule' | 'magnifier' | 'digDome' | 'kickCrank' | 'rollAway'
   // links
   | 'reachRow' | 'plugCord' | 'paperPlane' | 'footFlick' | 'cheekyCover' | 'blush' | 'holdCup' | 'backAlready' | 'sitWave'
+  // gags
+  | 'knockScreen'
 
 let pose: Pose = 'idle'
 const subs = new Set<(p: Pose) => void>()

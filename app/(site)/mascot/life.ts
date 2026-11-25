@@ -47,7 +47,7 @@ type Side = 'Left' | 'Right'
 type Put = (name: string, ...rots: [THREE.Vector3, number][]) => void
 type Builder = (t: number, put: Put, s: (side: Side) => number) => void
 const SIDES: Side[] = ['Left', 'Right']
-const ROLE_POSES = new Set<string>(['runSkid', 'dropSquash', 'rideIn', 'outOfBreath', 'walkOff', 'sleepTurntable', 'yawnArrive', 'takeTag', 'readTag', 'ladderDown', 'countCash', 'slamDrawer', 'staple', 'dozeCounter', 'crank', 'catchCapsule', 'openCapsule', 'magnifier', 'digDome', 'kickCrank', 'rollAway', 'reachRow', 'plugCord', 'paperPlane', 'footFlick', 'cheekyCover', 'blush', 'holdCup', 'backAlready', 'sitWave'])
+const ROLE_POSES = new Set<string>(['runSkid', 'dropSquash', 'rideIn', 'outOfBreath', 'walkOff', 'sleepTurntable', 'yawnArrive', 'takeTag', 'readTag', 'ladderDown', 'countCash', 'slamDrawer', 'staple', 'dozeCounter', 'crank', 'catchCapsule', 'openCapsule', 'magnifier', 'digDome', 'kickCrank', 'rollAway', 'reachRow', 'plugCord', 'paperPlane', 'footFlick', 'cheekyCover', 'blush', 'holdCup', 'backAlready', 'sitWave', 'knockScreen'])
 const POSE_BONES = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'LeftUpperArm', 'RightUpperArm', 'LeftLowerArm', 'RightLowerArm', 'LeftUpperLeg', 'RightUpperLeg', 'LeftLowerLeg', 'RightLowerLeg', 'LeftHand', 'RightHand']
 
 export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Life {
@@ -141,6 +141,18 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
       const knock = Math.max(0, Math.sin((t / 0.18) * Math.PI * 2)) // 0.18 s knock cycle
       put(`${rightArm}UpperArm`, [X, -95 * DEG], [Z, s(rightArm) * -6 * DEG])
       put(`${rightArm}LowerArm`, [X, (-30 + 22 * knock) * DEG])
+    },
+    knockScreen(t, put, s) {
+      // close-up, leaning to the glass: one fist knocks in bursts, the other hand rests, head tilted to listen
+      const burst = Math.max(0, Math.sin(t * 3.4)) // two knocks, a beat, repeat
+      const hit = Math.max(0, Math.sin((t / 0.16) * Math.PI * 2)) * burst
+      put('Spine', [X, 10 * DEG])
+      put('Head', [X, -8 * DEG], [Z, s(rightArm) * 7 * DEG])
+      put(`${rightArm}UpperArm`, [X, -100 * DEG], [Z, s(rightArm) * -8 * DEG])
+      put(`${rightArm}LowerArm`, [X, (-40 + 28 * hit) * DEG])
+      const other: Side = rightArm === 'Right' ? 'Left' : 'Right'
+      put(`${other}UpperArm`, [Z, s(other) * -6 * DEG])
+      put(`${other}LowerArm`, [X, -50 * DEG])
     },
     flail(t, put, s) {
       const flap = 25 * DEG * Math.sin(t * 6 * Math.PI * 2)

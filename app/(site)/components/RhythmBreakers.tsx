@@ -1,6 +1,9 @@
 'use client'
 import { useEffect, useRef } from 'react'
 import { reducedMotion, wait } from '../lib/motion'
+import { getPose, setPose } from '../mascot/director'
+import { hush, say } from '../mascot/bubble'
+import MascotSlot from './MascotSlot'
 import '../styles/sections/breakers.css'
 
 const IDLE_MS = 9000
@@ -8,12 +11,13 @@ const off = () => reducedMotion() || innerWidth < 768
 
 /** Page-wide mascot gags: idle knock on the screen, and a one-time swing off the nav on entering #collabs. */
 export default function RhythmBreakers() {
-  const knockRef = useRef<HTMLDivElement>(null)
+  const knockRef = useRef<HTMLElement | null>(null)
   const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const kn = knockRef.current
     const host = root.current
+    // the slot registers in its own effect; it is in the DOM by now
+    const kn = knockRef.current ?? document.getElementById('kn')
     if (!kn || !host) return
     let dead = false
     let idleT: ReturnType<typeof setTimeout> | undefined
@@ -23,23 +27,47 @@ export default function RhythmBreakers() {
       document.body.classList.contains('locked') ||
       !!document.getElementById('gate') ||
       !!document.querySelector('dialog[open]')
+    // she is only worth knocking with when the 3D mascot is up and not mid-flight
+    const travelling = () => !!document.getElementById('mascot3d')?.hasAttribute('data-trav')
+    const has3d = () => !!document.querySelector('.m.has-3d')
 
+    let tok = 0 // bumped by every abort: a knock in flight checks it after each await
+    let knocking = false
+    const up = () => {
+      knocking = false
+      kn.setAttribute('data-away', '')
+      if (getPose() === 'knockScreen') setPose('idle')
+      hush()
+    }
     const knock = async () => {
-      if (off() || blocked()) return resetIdle()
-      kn.classList.add('on')
+      if (off() || !has3d()) return resetIdle()
+      if (blocked() || travelling()) return retry() // waits for a popup or a flight to finish
+      const my = ++tok
+      const stop = () => dead || my !== tok
+      knocking = true
+      kn.removeAttribute('data-away')
+      // she rises from the bottom edge: the stage's travel lands her here
+      await new Promise<void>((res) => {
+        const t = setTimeout(res, 2500)
+        kn.addEventListener('mascot:landed', () => { clearTimeout(t); res() }, { once: true })
+      })
+      if (stop()) return
+      setPose('knockScreen')
+      say('hellooo? still there??', { ms: 3200 })
       for (let i = 0; i < 2; i++) {
         await wait(550)
-        if (dead || !kn.classList.contains('on')) return
-        document.body.animate(
+        if (stop() || blocked()) return stop() ? undefined : up()
+        // main, not body: a transformed body would become the containing block of the fixed #kn
+        document.querySelector('main')?.animate(
           [{ transform: 'none' }, { transform: 'translate(-7px,4px)' }, { transform: 'translate(6px,-3px)' }, { transform: 'none' }],
           { duration: 160, iterations: 2 },
         )
-        kn.querySelectorAll<HTMLElement>('.tap').forEach((t) => {
-          t.style.animation = 'none'
-          void t.offsetWidth
-          t.style.animation = ''
-        })
       }
+    }
+    function retry() {
+      clearTimeout(idleT)
+      if (dead) return
+      idleT = setTimeout(knock, 600)
     }
     function resetIdle() {
       clearTimeout(idleT)
@@ -47,13 +75,19 @@ export default function RhythmBreakers() {
       idleT = setTimeout(knock, IDLE_MS)
     }
     const onInput = () => {
-      kn.classList.remove('on')
+      if (knocking) {
+        tok++
+        up()
+      }
       resetIdle()
     }
     const evs = ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchstart', 'scroll'] as const
     evs.forEach((e) => addEventListener(e, onInput, { passive: true }))
     const onResize = () => {
-      if (off()) kn.classList.remove('on')
+      if (off() && knocking) {
+        tok++
+        up()
+      }
     }
     addEventListener('resize', onResize)
     resetIdle()
@@ -100,6 +134,7 @@ export default function RhythmBreakers() {
     return () => {
       dead = true
       clearTimeout(idleT)
+      if (knocking) up()
       evs.forEach((e) => removeEventListener(e, onInput))
       removeEventListener('resize', onResize)
       io.disconnect()
@@ -109,16 +144,7 @@ export default function RhythmBreakers() {
 
   return (
     <div id="breakers" ref={root}>
-      <div className="knock" ref={knockRef} aria-hidden="true">
-        <div className="who m" style={{ position: 'absolute' }}>
-          <div className="body" style={{ '--w': '220px', '--h': '400px', backgroundColor: 'rgba(254,240,244,.6)' } as React.CSSProperties}>
-            3D mascot<br />(huge, close-up)
-          </div>
-        </div>
-        <i className="tap" style={{ left: '44%', top: '40%' }} />
-        <i className="tap" style={{ left: '52%', top: '46%', animationDelay: '.25s' }} />
-        <span className="say glass">hellooo? still there??</span>
-      </div>
+      <MascotSlot id="kn" w={540} h={540} shot="face" overlay away slotRef={knockRef} label="3D mascot (close-up)" className="kn" />
     </div>
   )
 }
