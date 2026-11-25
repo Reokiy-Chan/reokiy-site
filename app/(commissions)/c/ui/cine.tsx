@@ -17,7 +17,7 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 /* TOP BAR: the same pill as the main site, current section lit        */
 /* ------------------------------------------------------------------ */
 const NAV: [string, string][] = [['top', 'home'], ['models', 'models'], ['how', 'process'], ['order', 'products'], ['order-page', 'ordering'], ['reviews', 'reviews'], ['faq', 'ask']]
-export function TopBar({ flip, light, onOrder, news = 0 }: { flip: (e: React.MouseEvent) => void; light: boolean; onOrder?: (r: DOMRect) => void; news?: number }) {
+export function TopBar({ flip, light, onOrder, news = 0, number }: { flip: (e: React.MouseEvent) => void; light: boolean; onOrder?: (r: DOMRect) => void; news?: number; number?: number }) {
   const ref = useRef<HTMLElement>(null)
   useEffect(() => {
     const nav = ref.current!
@@ -46,7 +46,7 @@ export function TopBar({ flip, light, onOrder, news = 0 }: { flip: (e: React.Mou
       {NAV.map(([id, label]) => (
         <a key={id} data-id={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); const t = document.getElementById(id); if (t) glideTo(t) }}>{label}</a>
       ))}
-      {onOrder && <button className="myorder" onClick={(e) => onOrder(e.currentTarget.getBoundingClientRect())}>#0043{news > 0 && <em>{news}</em>}</button>}
+      {onOrder && number !== undefined && <button className="myorder" onClick={(e) => onOrder(e.currentTarget.getBoundingClientRect())}>#{String(number).padStart(4, '0')}{news > 0 && <em>{news}</em>}</button>}
       <button className="themebtn" onClick={flip} aria-label="switch theme">
         {light
           ? <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>

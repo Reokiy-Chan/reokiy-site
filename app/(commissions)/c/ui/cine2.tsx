@@ -157,7 +157,7 @@ export type ClientInfo = { id: string; name: string; avatar: string | null }
 export type Cfg = { config: ShopConfig; client: ClientInfo | null; estimates: Record<string, number> }
 const CfgCtx = createContext<Cfg | null>(null)
 export const ConfigProvider = CfgCtx.Provider
-const useCfg = () => useContext(CfgCtx) as Cfg
+export const useCfg = () => useContext(CfgCtx) as Cfg
 
 const DISCORD = 'M20 4.5a17 17 0 0 0-4.3-1.3l-.5 1a16 16 0 0 0-4.4 0l-.5-1A17 17 0 0 0 6 4.5C3.3 8.6 2.5 12.6 2.9 16.5a17 17 0 0 0 5.2 2.6l1.1-1.8-1.7-.8.4-.3a12 12 0 0 0 10.2 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.5-4.5-.8-8.5-3.1-12zM9.3 14.1c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm5.4 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z'
 const typeOf = (cfg: ShopConfig, d: Draft) => cfg.types.find((t) => t.key === d.type)
@@ -368,11 +368,11 @@ function LineName({ label }: { label: string }) {
 }
 
 /** the price, line by line, from the same function the server uses. extra: lines the order picks up later (a code) */
-export function OrderSum({ d, label = 'your order', extra = [], note, children }: { d: Draft; label?: string; extra?: Line[]; note?: ReactNode; children?: ReactNode }) {
+export function OrderSum({ d, label = 'your order', extra = [], note, children, lines: fixed }: { d: Draft; label?: string; extra?: Line[]; note?: ReactNode; children?: ReactNode; lines?: Line[] }) {
   const { config } = useCfg()
   const t = typeOf(config, d)
   const booth = useBoothCents(boothIdsOf(config, d))
-  const lines = [...priceLines(config, d, booth), ...extra]
+  const lines = fixed ?? [...priceLines(config, d, booth), ...extra] // fixed: an order's own lines, priced when it was sent
   const total = totalCents(lines)
   const fields = t?.steps.flatMap((s) => s.fields) ?? []
   const info = fields.flatMap((f) => {
@@ -517,7 +517,7 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
   }
   const close = () => {
     setOpen(false)
-    if (sent) { setGateNow({ ...gate, state: 'limit', order: sent.number }); setSent(null); setMine(emptyDraft()); setMyStep(0) }
+    if (sent) { window.dispatchEvent(new CustomEvent('ck:sent', { detail: { id: String(sent.number), number: sent.number } })); setGateNow({ ...gate, state: 'limit', order: sent.number }); setSent(null); setMine(emptyDraft()); setMyStep(0) }
   }
   const last = stepNames(config, mine).length - 1
   // full: quotes take no slot until accepted, so they still go through; closed, banned and limit block everything

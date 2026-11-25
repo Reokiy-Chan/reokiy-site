@@ -74,7 +74,7 @@ export default function Gate({ info, client, onClose, quote, onQuote }: { info: 
           )}
           {view === 'waiting' && info.open && slots.taken >= slots.max && quote && onQuote && <button className="ghostb" onClick={onQuote}>{quote}s still take quotes meanwhile →</button>}
           {view === 'banned' && <a className="ghost" href="#discord">write to her on discord →</a>}
-          {view === 'limit' && <a className="btnp" href="#your-order" onClick={onClose}>{info.order ? `open #${String(info.order).padStart(4, '0')}` : 'open your order'} →</a>}
+          {view === 'limit' && <a className="btnp" href="#your-order" onClick={(e) => { e.preventDefault(); onClose(); window.dispatchEvent(new Event('ck:order')) }}>{info.order ? `open #${String(info.order).padStart(4, '0')}` : 'open your order'} →</a>}
         </div>
 
         <div className="hang">

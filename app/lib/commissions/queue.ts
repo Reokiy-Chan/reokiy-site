@@ -8,16 +8,18 @@ import { claimRefs } from './files'
 import { consumeCode, previewDiscount } from '../codes'
 import type { Draft, Line, ShopConfig } from './types'
 
-export type Pay = { cents: number; paid: boolean; claimed?: boolean; paidAt?: number }
-export type Msg = { from: 'client' | 'owner'; text: string; at: number; images?: string[] }
+export type Pay = { cents: number; paid: boolean; claimed?: boolean; paidAt?: number; method?: string }
+export type Pin = { x: number; y: number; s: number }
+export type Msg = { from: 'client' | 'owner'; text: string; at: number; images?: string[]; pins?: Pin[] }
 export type Preview = { id: string; kind: 'image' | 'video'; at: number }
-export type Ev = { at: number; text: string; status?: string }
+/** act: the thing she performs on the order page for this event (a status's act, or one of the Status acts by name) */
+export type Ev = { at: number; text: string; status?: string; act?: string }
 export type Order = {
   id: string; number: number; clientId: string; client: { name: string; avatar: string | null }
   type: string; draft: Draft; lines: Line[]; totalCents: number; status: string
   quote?: { cents: number; state: 'sent' | 'accepted' | 'declined' }
   payments: { deposit: Pay; rest: Pay }; thread: Msg[]; previews: Preview[]; rounds: number
-  delivery?: { codeId: string }; createdAt: number; events: Ev[]; skipLine: boolean
+  delivery?: { codeId: string; redeemedAt?: number }; loved?: number; createdAt: number; events: Ev[]; skipLine: boolean
 }
 export type Ban = { until: number | null }
 export type Verdict = 'ok' | 'closed' | 'full' | 'banned' | 'limit'
@@ -91,6 +93,13 @@ export async function gateInfo(cfg: ShopConfig, clientId: string | null): Promis
   }
 }
 
+/** the price lines of a draft, with the booth prices read now */
+export async function priceDraft(cfg: ShopConfig, draft: Draft): Promise<Line[]> {
+  const booth: Record<string, number | null> = {}
+  for (const id of pricedBoothIds(cfg, draft)) { const it = await boothItem(id); booth[id] = it?.priceJpy == null ? null : toEurCents(it.priceJpy, cfg.jpyToEur) }
+  return priceLines(cfg, draft, booth)
+}
+
 export type SubmitResult =
   | { ok: true; id: string; number: number; waitlisted: false; ahead: number; estimate: number }
   | { ok: true; waitlisted: true; place: number }
@@ -102,9 +111,7 @@ export async function submitOrder(clientId: string, draft: Draft, who: { name: s
   const v = validateDraft(cfg, draft)
   if (!v.ok) return { ok: false, error: v.error }
   const t = cfg.types.find((x) => x.key === draft.type)!
-  const booth: Record<string, number | null> = {}
-  for (const id of pricedBoothIds(cfg, draft)) { const it = await boothItem(id); booth[id] = it?.priceJpy == null ? null : toEurCents(it.priceJpy, cfg.jpyToEur) }
-  const lines = priceLines(cfg, draft, booth)
+  const lines = await priceDraft(cfg, draft)
   let total = totalCents(lines)
   let codeId = ''
   if (draft.code) {
