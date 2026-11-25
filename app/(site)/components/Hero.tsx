@@ -158,6 +158,7 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
     const m = b?.parentElement
     if (!m || !b) return
     const run = ++heroRun.current
+    const arriving = document.getElementById('mascot3d')?.dataset.arrive !== undefined // she is still on the intro's stage travel
     m.getAnimations().forEach((a) => a.cancel())
     b.getAnimations().forEach((a) => a.cancel())
     const pr = P.getBoundingClientRect(), hr = H.getBoundingClientRect(), W = b.offsetWidth, Hh = b.offsetHeight
@@ -180,7 +181,11 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
     }
     try {
       cap(0, 'Falls from the sky, stretched like taffy!')
-      await Promise.all([anim(m, [{ transform: at(x, -500) }, { transform: at(x, top) }], { duration: 700, easing: 'cubic-bezier(.55,0,1,.45)' }), anim(b, [{ transform: 'scale(.75,1.45)' }, { transform: 'scale(.75,1.45)' }], { duration: 700 })])
+      if (arriving) {
+        // She falls in on the stage's own travel from the loader: hold her slot on the glass and wait for her to land.
+        await Promise.all([anim(m, [{ transform: at(x, top) }, { transform: at(x, top) }], { duration: 1 }), new Promise<void>((r) => { m.addEventListener('mascot:landed', () => r(), { once: true }); setTimeout(r, 4000) })])
+        if (run !== heroRun.current) throw 0
+      } else await Promise.all([anim(m, [{ transform: at(x, -500) }, { transform: at(x, top) }], { duration: 700, easing: 'cubic-bezier(.55,0,1,.45)' }), anim(b, [{ transform: 'scale(.75,1.45)' }, { transform: 'scale(.75,1.45)' }], { duration: 700 })])
       cap(1, 'SPLAT onto the glass.'); dust(H, x + W / 2, top + Hh)
       await anim(b, [{ transform: 'scale(1.5,.5)' }, { transform: 'scale(.85,1.18)' }, { transform: 'scale(1.06,.95)' }, { transform: 'none' }], { duration: 650, easing: 'ease-out' })
       cap(2, 'Sits on the edge, swinging her legs.')

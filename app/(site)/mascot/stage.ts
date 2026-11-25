@@ -57,14 +57,12 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
   // Declared before anything can use them, so an early throw or a late observer callback never hits a TDZ.
   let disposed = false
   let raf = 0
-  let timer = 0
   let wake: () => void = () => {}
   const cleanups: (() => void)[] = []
   const dispose = () => {
     if (disposed) return
     disposed = true
     cancelAnimationFrame(raf)
-    clearTimeout(timer)
     for (const fn of cleanups.reverse()) {
       try {
         fn()
@@ -313,6 +311,8 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
       tb = null
       setShown(target)
       if (mine && getPose() === mine) setPose('idle')
+      if (!target.hasAttribute('data-intro')) delete canvas.dataset.arrive
+      target.dispatchEvent(new Event('mascot:landed'))
       wake()
     })
   }
@@ -325,10 +325,11 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
       canvas.style.opacity = '0'
       setShown(null)
       gone = seen = null
-      clearTimeout(timer)
       return // woken by visibilitychange / body class / IO
     }
     canvas.classList.toggle('intro', intro())
+    // Marks the intro's hand-off: until she lands in her first post-intro slot, the hero gag lets the stage's travel do the fall.
+    if (intro() && !reduced) canvas.dataset.arrive = ''
     const best = pick()
     const at = trav ? trav.target : shown
     if (best !== at) {
@@ -358,9 +359,11 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
         // a detached slot (re-render, HMR) measures as an all-zero rect: use where she was last drawn instead
         const dead = !!shown && (!shown.isConnected || !sr || sr.width <= 0 || sr.height <= 0)
         if (dead) sr = seen ? seen.box : null
-        const from = trav && tb ? tb : sr
+        // fresh out of the intro she drops in from straight above the hero slot, not up from the loader or below the screen
+        const drop = canvas.dataset.arrive !== undefined && !best.hasAttribute('data-intro')
+        const from = drop ? null : trav && tb ? tb : sr
         const fromShot = trav ? tshot.to : dead ? seen?.shot ?? gone?.shot : shown ? shown.dataset.shot : gone?.shot
-        const near = gone ? gone.box : null
+        const near = drop ? new DOMRect(bodyOf(best).getBoundingClientRect().left + bodyOf(best).getBoundingClientRect().width / 2, -1, 0, 0) : gone ? gone.box : null
         // mid-flight the framing is a blend; restart from whichever end is nearer
         const fs = trav && tshot.t < 0.5 ? tshot.from : fromShot
         cancelTravel()
