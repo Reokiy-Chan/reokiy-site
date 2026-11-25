@@ -82,7 +82,7 @@
 #links .lk[data-reach]{transform:translateX(-6px)}
 #links .lk[data-glow]{animation:links-glow 600ms ease-out}
 @keyframes links-glow{0%{box-shadow:0 0 0 0 var(--ac)}40%{box-shadow:0 0 28px 6px var(--ac)}100%{box-shadow:0 0 0 0 transparent}}
-#links[data-on][data-v="1"] #lm{left:auto;right:0;top:34vh;transition:none}
+#links[data-on][data-v="1"] #lm{left:auto;right:3vw;top:34vh;transition:none}
 #links[data-on][data-v="0"] :is(.list,.tickets){padding-left:90px}
 #links[data-on][data-v="1"] :is(.list,.tickets){padding-right:340px}
 #links[data-on][data-v="2"] :is(.list,.tickets){padding-left:30px}
