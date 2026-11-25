@@ -32,7 +32,7 @@ export function ageRemembered(): boolean {
 }
 
 export function setAgeCookie() {
-  try { document.cookie = 'rk_age=1; max-age=' + 30 * 86400 + '; path=/; SameSite=Lax' } catch {}
+  try { document.cookie = 'rk_age=1; max-age=' + 30 * 86400 + '; path=/; SameSite=Lax' + (process.env.NODE_ENV === 'production' ? '; Domain=.reokiy.com' : '') } catch {}
 }
 
 function remember() {

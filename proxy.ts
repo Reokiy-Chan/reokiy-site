@@ -84,6 +84,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/', request.url))
   }
 
+  // commissions.* host: /admin does not exist here, everything else is served from the /c route group
+  const host = (request.headers.get('host') ?? '').toLowerCase()
+  const onCommissions = host.startsWith('commissions.')
+  if (onCommissions && pathname.startsWith('/admin')) return new NextResponse('Not Found', { status: 404 })
+
   // Old panel pages moved under /admin/classic (runs before auth so logged-out users still end at login)
   const moved = pathname.match(/^\/admin\/(account|audit|codes|fansly|geography|live|raffles|sessions|settings|traffic|users)(\/.*)?$/)
   if (moved) {
@@ -125,6 +130,11 @@ export async function proxy(request: NextRequest) {
   // Inject x-pathname for any layouts that still need it
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set('x-pathname', pathname)
+  if (onCommissions && pathname !== '/maintenance' && pathname !== '/c' && !pathname.startsWith('/c/') && !/\.[a-z0-9]+$/i.test(pathname)) {
+    const url = request.nextUrl.clone()
+    url.pathname = pathname === '/' ? '/c' : `/c${pathname}`
+    return NextResponse.rewrite(url, { request: { headers: requestHeaders } })
+  }
   return NextResponse.next({ request: { headers: requestHeaders } })
 }
 
