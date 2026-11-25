@@ -4,6 +4,7 @@ import { withLock } from './lock'
 import { boothItem, toEurCents } from './booth'
 import { priceLines, pricedBoothIds, totalCents, validateDraft } from './price'
 import { clearDraft } from './drafts'
+import { claimRefs } from './files'
 import { consumeCode, previewDiscount } from '../codes'
 import type { Draft, Line, ShopConfig } from './types'
 
@@ -124,6 +125,7 @@ export async function submitOrder(clientId: string, draft: Draft, who: { name: s
     if (verdict !== 'ok') return { ok: false, error: verdict === 'closed' ? 'the shop is closed right now' : verdict === 'banned' ? 'you can not order right now' : 'you already have an order in the works' }
     if (codeId && !(await consumeCode(codeId))) return { ok: false, error: 'that code was already used' } // last: nothing can fail after it is spent
     const number = 42 + (await store.incr('seq'))
+    draft = { ...draft, refs: await claimRefs(clientId, draft.refs, String(number)) } // only the client's own uploads count
     const first = cfg.statuses[0]?.id ?? 'new'
     const half = Math.ceil(total / 2)
     const now = Date.now()

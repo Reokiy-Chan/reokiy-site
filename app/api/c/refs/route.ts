@@ -1,0 +1,31 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { getClient } from '@/app/lib/commissions/session'
+import { fileMeta, pendingRefs, putPrivate, removePrivate } from '@/app/lib/commissions/files'
+
+export const runtime = 'nodejs'
+
+const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const MAX = 10 * 1024 * 1024
+const MAX_REFS = 8
+
+export async function POST(req: NextRequest) {
+  const c = await getClient(req)
+  if (!c) return NextResponse.json({ error: 'sign in first' }, { status: 401 })
+  const f = (await req.formData().catch(() => null))?.get('file')
+  if (!(f instanceof Blob)) return NextResponse.json({ error: 'no file' }, { status: 400 })
+  if (!TYPES.has(f.type)) return NextResponse.json({ error: 'jpg, png or webp only' }, { status: 400 })
+  if (f.size > MAX) return NextResponse.json({ error: 'at most 10 MB per image' }, { status: 400 })
+  if ((await pendingRefs(c.id)).length >= MAX_REFS) return NextResponse.json({ error: `at most ${MAX_REFS} references` }, { status: 400 })
+  const id = await putPrivate(Buffer.from(await f.arrayBuffer()), f.type, { clientId: c.id, kind: 'ref' })
+  return NextResponse.json({ id })
+}
+
+/** takes back a reference that is not part of an order yet */
+export async function DELETE(req: NextRequest) {
+  const c = await getClient(req)
+  if (!c) return NextResponse.json({ error: 'sign in first' }, { status: 401 })
+  const m = await fileMeta(req.nextUrl.searchParams.get('id') ?? '')
+  if (!m || m.clientId !== c.id || m.kind !== 'ref' || m.orderId) return NextResponse.json({ error: 'not found' }, { status: 404 })
+  await removePrivate(m)
+  return NextResponse.json({ ok: true })
+}

@@ -234,6 +234,17 @@ export function StepBody({ d, k, set, pressing, review, send, codeMsg }: { d: Dr
   const setVal = (id: string, v: unknown) => upd((x) => ({ ...x, values: { ...x.values, [id]: v } }))
   const boothy = !!t?.steps.some((s) => s.fields.some((f) => f.boothPriced))
   const ideaLinks = (d.idea.match(URLS) ?? []).slice(0, 20).map(sniff).filter((l) => l !== null)
+  const [refErr, setRefErr] = useState('')
+  const addRefs = async (files: FileList | null) => {
+    setRefErr('')
+    for (const f of [...(files ?? [])]) {
+      if (d.refs.length >= 8) { setRefErr('at most 8 references'); break }
+      const body = new FormData(); body.append('file', f)
+      const r = await fetch('/api/c/refs', { method: 'POST', body }).then((x) => x.json()).catch(() => ({ error: 'could not upload, try again' }))
+      if (r.id) upd((x) => (x.refs.length >= 8 ? x : { ...x, refs: [...x.refs, r.id] })); else { setRefErr(r.error ?? 'could not upload'); break }
+    }
+  }
+  const dropRef = async (id: string) => { upd((x) => ({ ...x, refs: x.refs.filter((y) => y !== id) })); await fetch(`/api/c/refs?id=${id}`, { method: 'DELETE' }).catch(() => {}) }
   if (k === 0 && set && !client) return (
     <>
       <h4>sign in to start</h4>
@@ -285,10 +296,12 @@ export function StepBody({ d, k, set, pressing, review, send, codeMsg }: { d: Dr
   if (k === n + 2) return (
     <>
       <h4>show me what you like</h4>
-      <div className={`drop ${d.refs.length ? 'has' : ''}`}>
-        {d.refs.length === 0 && <span>{ro ? 'drop images here, or click to choose · up to 8' : 'image uploads open soon. paste image links in your idea for now'}</span>}
-        {d.refs.map((_, i) => <i key={i} style={{ backgroundImage: `url(${ALLP[(i * 3 + 1) % ALLP.length]})`, '--r': `${(i % 2 ? 1 : -1) * (3 + i)}deg` } as React.CSSProperties} />)}
-      </div>
+      <label className={`drop ${d.refs.length ? 'has' : ''}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void addRefs(e.dataTransfer.files) }}>
+        {d.refs.length === 0 && <span>{!client && !ro ? 'sign in with discord to add images · or paste image links in your idea' : 'drop images here, or click to choose · up to 8'}</span>}
+        {d.refs.map((r, i) => <i key={r + i} title={ro ? undefined : 'click to remove'} onClick={(e) => { if (ro) return; e.preventDefault(); void dropRef(r) }} style={{ backgroundImage: `url(${r.length > 8 ? `/api/c/files/${r}` : ALLP[(i * 3 + 1) % ALLP.length]})`, '--r': `${(i % 2 ? 1 : -1) * (3 + i)}deg` } as React.CSSProperties} />)}
+        {!ro && client && <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { void addRefs(e.target.files); e.target.value = '' }} />}
+      </label>
+      {refErr && <small className="note">{refErr}</small>}
       <small className="note">private. only you and i can see them.</small>
     </>
   )
