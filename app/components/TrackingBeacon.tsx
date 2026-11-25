@@ -37,13 +37,22 @@ function markOnce(key: string): boolean {
   return true
 }
 
+// Set once the server answers 204: stats are switched off, stop sending until reload.
+let statsOff = false
+
+function beacon(body: Record<string, unknown>) {
+  if (statsOff) return
+  navigator.sendBeacon('/api/tracking', JSON.stringify(body))
+}
+
 function post(body: Record<string, unknown>, keepalive = false) {
+  if (statsOff) return
   fetch('/api/tracking', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     keepalive,
-  }).catch(() => {})
+  }).then(r => { if (r.status === 204) statsOff = true }).catch(() => {})
 }
 
 export default function TrackingBeacon() {
@@ -61,9 +70,9 @@ export default function TrackingBeacon() {
       if (lastTracked.current && lastTracked.current !== pathname) {
         const duration = Math.round((Date.now() - pageStartRef.current) / 1000)
         if (duration > 2) {
-          navigator.sendBeacon('/api/tracking', JSON.stringify({
+          beacon({
             type: 'duration', page: lastTracked.current, sessionId: touchSession(), duration,
-          }))
+          })
         }
       }
       lastTracked.current = pathname
@@ -123,9 +132,9 @@ export default function TrackingBeacon() {
       if (document.visibilityState === 'hidden' && lastTracked.current) {
         const duration = Math.round((Date.now() - pageStartRef.current) / 1000)
         if (duration > 2) {
-          navigator.sendBeacon('/api/tracking', JSON.stringify({
+          beacon({
             type: 'duration', page: lastTracked.current, sessionId: touchSession(), duration,
-          }))
+          })
         }
       }
     }
@@ -148,9 +157,9 @@ export default function TrackingBeacon() {
     // Explicit disconnect on page unload
     const onLeave = () => {
       if (lastTracked.current) {
-        navigator.sendBeacon('/api/tracking', JSON.stringify({
+        beacon({
           type: 'leave', page: lastTracked.current, sessionId: touchSession(),
-        }))
+        })
       }
     }
     window.addEventListener('pagehide', onLeave)

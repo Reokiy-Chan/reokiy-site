@@ -16,6 +16,8 @@ export async function POST(request: NextRequest) {
     if (page.startsWith('/admin')) return NextResponse.json({ ok: true })
 
     const settings = await readSettings()
+    // Stats switched off from the admin console: accept and drop, store nothing.
+    if (!settings.trackingEnabled) return new NextResponse(null, { status: 204 })
     const ip = getTrueClientIp(request.headers)
 
     if (settings.attackMode) {
@@ -50,8 +52,6 @@ export async function POST(request: NextRequest) {
       await updateVisitDuration(sessionId, page, duration)
       return NextResponse.json({ ok: true })
     }
-
-    if (!settings.trackingEnabled) return NextResponse.json({ ok: true })
 
     const ua = request.headers.get('user-agent') ?? ''
     const { browser, os, device } = parseUA(ua)

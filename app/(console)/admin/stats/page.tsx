@@ -29,6 +29,23 @@ export default function ConsoleStats() {
   const [hide, setHide] = useState<Record<string, boolean>>({})
   const [inputs, setInputs] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
+  const [statsOn, setStatsOn] = useState<boolean | null>(null)
+  useEffect(() => {
+    fetch('/api/admin/settings').then(r => (r.ok ? r.json() : null))
+      .then(j => { if (j?.settings) setStatsOn(j.settings.trackingEnabled !== false) }).catch(() => {})
+  }, [])
+  const toggleStats = async () => {
+    if (statsOn == null) return
+    const next = !statsOn
+    try {
+      const res = await fetch('/api/admin/settings', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trackingEnabled: next }),
+      })
+      if (!res.ok) throw new Error(String(res.status))
+      setStatsOn(next)
+      say(next ? 'statistics are on again ♡' : "statistics are off. i'm not counting anyone ♡")
+    } catch { toast("that didn't work, try again") }
+  }
   const { data, error, refresh } = usePoll<StatsData>(`/api/admin/console/stats?range=${range}`, 60_000)
 
   const view = data && data.range === range ? data : null
@@ -114,7 +131,12 @@ export default function ConsoleStats() {
               {RANGES.map(r => (
                 <button type="button" key={r} className={`chip${r === range ? ' on' : ''}`} aria-pressed={r === range} onClick={() => setRange(r)}>{r}</button>
               ))}
-              <small className="dim" style={{ marginLeft: 'auto' }}>{error && !view ? "can't reach the server" : 'hover the line ♡'}</small>
+              {statsOn != null && (
+                <button type="button" className={`chip${statsOn ? ' on' : ' warn'}`} role="switch" aria-checked={statsOn} style={{ marginLeft: 'auto' }} onClick={toggleStats}>
+                  statistics: {statsOn ? 'on' : 'off'}
+                </button>
+              )}
+              <small className="dim">{error && !view ? "can't reach the server" : 'hover the line ♡'}</small>
             </div>
             <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
               {web && view && (
