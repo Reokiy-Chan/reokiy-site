@@ -369,8 +369,12 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
           }, FADE_MS)
         }
       } else {
-        const from = trav && tb ? tb : shown ? bodyOf(shown).getBoundingClientRect() : null
-        const fromShot = trav ? tshot.to : shown ? shown.dataset.shot : gone?.shot
+        let sr: DOMRect | null = shown ? bodyOf(shown).getBoundingClientRect() : null
+        // a detached slot (re-render, HMR) measures as an all-zero rect: use where she was last drawn instead
+        const dead = !!shown && (!shown.isConnected || !sr || sr.width <= 0 || sr.height <= 0)
+        if (dead) sr = seen ? seen.box : null
+        const from = trav && tb ? tb : sr
+        const fromShot = trav ? tshot.to : dead ? seen?.shot ?? gone?.shot : shown ? shown.dataset.shot : gone?.shot
         const near = gone ? gone.box : null
         // mid-flight the framing is a blend; restart from whichever end is nearer
         const fs = trav && tshot.t < 0.5 ? tshot.from : fromShot
@@ -414,9 +418,11 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
         if (!shown.hasAttribute('data-intro')) seen = { box: new DOMRect(full.l, full.t, full.r - full.l, full.b - full.t), shot: shown.dataset.shot }
         if (hosted) {
           const k = 1 + 2 * BLEED
-          const cw = fw * k
-          const ch = fh * k
-          fit(cw, ch, body.offsetLeft - fw * BLEED, body.offsetTop - fh * BLEED)
+          const cw = Math.round(fw * k)
+          const ch = Math.round(fh * k)
+          const ox = body === shown ? 0 : body.offsetLeft
+          const oy = body === shown ? 0 : body.offsetTop
+          fit(cw, ch, ox - fw * BLEED, oy - fh * BLEED)
           frameShot(shown.dataset.shot, k)
           camera.aspect = cw / ch
           camera.updateProjectionMatrix()
