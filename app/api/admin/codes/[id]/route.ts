@@ -13,10 +13,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const EDITABLE = ['code','label','adminNote','rewardType','rewardContent','rewardTitle',
     'giftAnimation','giftStyle','giftBoxColor','giftRibbonColor','giftPattern','giftPatternColor','giftPatternImage',
     'scratchCard','scratchStyle','scratchCardColor','scratchCardLabel','scratchTextColor','scratchAccentColor',
-    'scratchCardWidth','scratchCardHeight','scratchRevealThreshold','scratchDifficulty','maxUses'] as const
+    'scratchCardWidth','scratchCardHeight','scratchRevealThreshold','scratchDifficulty','maxUses','discount'] as const
   const patch: Record<string, unknown> = {}
   for (const key of EDITABLE) {
     if (key in body) patch[key] = body[key]
+  }
+  if ('discount' in patch) {
+    const d = patch.discount as { cents?: unknown; percent?: unknown; type?: unknown } | null
+    const cents = Math.round(Number(d?.cents)), percent = Math.round(Number(d?.percent))
+    if (!(cents > 0) && !(percent > 0 && percent <= 100)) delete patch.discount
+    else patch.discount = { ...(cents > 0 ? { cents } : { percent }), ...(typeof d?.type === 'string' && d.type ? { type: d.type.slice(0, 40) } : {}) }
   }
   const code = await updateCode(id, patch)
   if (!code) return NextResponse.json({ error: 'Not found' }, { status: 404 })

@@ -12,6 +12,7 @@ const BADGE: Record<RewardType | 'used', { label: string; color: string }> = {
   text:   { label: 'text',   color: '#ff8030' },
   image:  { label: 'image',  color: '#a855f7' },
   fansly: { label: 'fansly', color: '#1da1f2' },
+  discount: { label: 'discount', color: '#2fb67c' },
   used:   { label: 'used',   color: 'rgba(254,240,244,0.18)' },
 }
 
@@ -64,7 +65,13 @@ const CONTENT_META: Record<RewardType, { label: string; placeholder: string; isC
   link:   { label: 'URL',                placeholder: 'https://…',                      isUrl: true },
   image:  { label: 'Image URL',          placeholder: 'https://i.imgur.com/…',          isUrl: true },
   fansly: { label: 'Subscription code', placeholder: 'e.g. FANSLY-XXXX-XXXX',         isCode: true },
+  discount: { label: 'Commission discount', placeholder: 'euros or percent off a commission, used on commissions.reokiy.com' },
 }
+
+// the discount fields, shared by the editor and the wizard
+type DiscountFields = { eur: string; pct: string; type: string }
+const discountOf = (d?: RedeemCode['discount']): DiscountFields => ({ eur: d?.cents ? String(d.cents / 100) : '', pct: d?.percent ? String(d.percent) : '', type: d?.type ?? '' })
+const discountBody = (f: DiscountFields) => ({ cents: Math.round(Number(f.eur) * 100) || undefined, percent: Number(f.pct) || undefined, type: f.type.trim() || undefined })
 
 const GIFT_PATTERNS: { value: GiftPattern; label: string }[] = [
   { value: 'none',     label: 'No Pattern' },
@@ -165,6 +172,7 @@ function CodeEditFull({ code, onSaved, onCancel }: { code: RedeemCode; onSaved: 
   const [rewardType, setRewardType]       = useState<RewardType>(code.rewardType)
   const [rewardContent, setRewardContent] = useState(code.rewardContent)
   const [rewardTitle, setRewardTitle]     = useState(code.rewardTitle ?? '')
+  const [disc, setDisc]                   = useState(discountOf(code.discount))
   // Gift
   const [giftAnimation, setGiftAnimation]   = useState(code.giftAnimation ?? false)
   const [giftStyle, setGiftStyle]           = useState<GiftStyle>(code.giftStyle ?? 'modern')
@@ -200,7 +208,8 @@ function CodeEditFull({ code, onSaved, onCancel }: { code: RedeemCode; onSaved: 
 
   const save = async () => {
     if (!codeStr.trim()) { setErr('Code is required'); return }
-    if (!rewardContent.trim()) { setErr('Reward content is required'); return }
+    if (rewardType !== 'discount' && !rewardContent.trim()) { setErr('Reward content is required'); return }
+    if (rewardType === 'discount' && !Number(disc.eur) && !Number(disc.pct)) { setErr('Set euros or a percent off'); return }
     setSaving(true); setErr('')
     const r = await fetch(`/api/admin/codes/${code.id}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
@@ -208,7 +217,8 @@ function CodeEditFull({ code, onSaved, onCancel }: { code: RedeemCode; onSaved: 
         code: codeStr.trim().toUpperCase(),
         label: label.trim() || codeStr.trim(),
         adminNote: adminNote.trim(),
-        rewardType, rewardContent: rewardContent.trim(), rewardTitle: rewardTitle.trim(),
+        rewardType, rewardContent: rewardType === 'discount' ? 'commission discount' : rewardContent.trim(), rewardTitle: rewardTitle.trim(),
+        discount: rewardType === 'discount' ? discountBody(disc) : undefined,
         giftAnimation, giftStyle, giftBoxColor, giftRibbonColor, giftPattern, giftPatternColor, giftPatternImage,
         scratchCard, scratchStyle, scratchCardColor, scratchCardLabel: scratchCardLabel.trim(), scratchDifficulty,
       }),
@@ -241,14 +251,14 @@ function CodeEditFull({ code, onSaved, onCancel }: { code: RedeemCode; onSaved: 
       <div>
         {lbl('reward type')}
         <div style={{ display: 'flex', gap: 5 }}>
-          {(['text','link','image','fansly'] as RewardType[]).map(t => (
+          {(['text','link','image','fansly','discount'] as RewardType[]).map(t => (
             <button key={t} type="button" onClick={() => setRewardType(t)} style={{
               flex: 1, padding: '6px 4px', borderRadius: 7, fontSize: 12, cursor: 'pointer',
               background: rewardType === t ? 'rgba(196,20,40,0.2)' : 'rgba(255,255,255,0.025)',
               border: `1px solid ${rewardType === t ? 'rgba(196,20,40,0.5)' : 'rgba(255,255,255,0.07)'}`,
               color: rewardType === t ? 'var(--text)' : 'rgba(254,240,244,0.45)',
               fontFamily: 'var(--font-body)',
-            }}>{t}</button>
+            }}>{t === 'discount' ? 'commission discount' : t}</button>
           ))}
         </div>
       </div>
@@ -258,13 +268,19 @@ function CodeEditFull({ code, onSaved, onCancel }: { code: RedeemCode; onSaved: 
         {lbl('title (shown to user)')}
         <input value={rewardTitle} onChange={e => setRewardTitle(e.target.value)} placeholder="e.g. Secret link" style={fieldStyle} />
       </div>
-      <div>
+      {rewardType === 'discount' ? (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+          <div>{lbl('euros off')}<input type="number" min="0" value={disc.eur} onChange={e => setDisc({ ...disc, eur: e.target.value, pct: '' })} style={fieldStyle} /></div>
+          <div>{lbl('or percent off')}<input type="number" min="0" max="100" value={disc.pct} onChange={e => setDisc({ ...disc, pct: e.target.value, eur: '' })} style={fieldStyle} /></div>
+          <div>{lbl('only for')}<input value={disc.type} onChange={e => setDisc({ ...disc, type: e.target.value })} placeholder="any type" style={fieldStyle} /></div>
+        </div>
+      ) : <div>
         {lbl(rewardType === 'text' ? 'message' : rewardType === 'fansly' ? 'fansly code' : 'url / content')}
         {rewardType === 'text'
           ? <textarea value={rewardContent} onChange={e => setRewardContent(e.target.value)} rows={3} style={{ ...fieldStyle, resize: 'vertical' }} />
           : <input value={rewardContent} onChange={e => setRewardContent(e.target.value)} style={{ ...fieldStyle, fontFamily: rewardType === 'fansly' ? 'monospace' : undefined }} />
         }
-      </div>
+      </div>}
 
       {/* Gift animation */}
       <div style={sectionStyle}>
@@ -446,6 +462,7 @@ function Modal({ onClose, onCreated }: { onClose: () => void; onCreated: (c: Red
   const [label, setLabel] = useState('')
   const [rewardTitle, setRewardTitle] = useState('')
   const [rewardContent, setRewardContent] = useState('')
+  const [disc, setDisc] = useState<DiscountFields>(discountOf())
   const [imgFile, setImgFile] = useState<File | null>(null)
   const [imgPreview, setImgPreview] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -529,6 +546,10 @@ function Modal({ onClose, onCreated }: { onClose: () => void; onCreated: (c: Red
       setUploading(false)
     }
 
+    if (rewardType === 'discount') {
+      if (!Number(disc.eur) && !Number(disc.pct)) { setError('Set euros or a percent off'); return }
+      content = 'commission discount'
+    }
     if (!content) { setError('Reward content is required'); return }
 
     setSaving(true)
@@ -542,6 +563,7 @@ function Modal({ onClose, onCreated }: { onClose: () => void; onCreated: (c: Red
           rewardType,
           rewardContent: content,
           rewardTitle: rewardTitle.trim(),
+          discount: rewardType === 'discount' ? discountBody(disc) : undefined,
           giftAnimation,
           giftStyle,
           giftBoxColor,
@@ -574,7 +596,7 @@ function Modal({ onClose, onCreated }: { onClose: () => void; onCreated: (c: Red
   const focusStyle = { borderColor: 'rgba(196,20,40,0.5)', boxShadow: '0 0 0 2px rgba(196,20,40,0.2)' }
   const blurStyle = { borderColor: 'rgba(196,20,40,0.2)', boxShadow: 'none' }
 
-  const ALL_TYPES: RewardType[] = ['text', 'link', 'image', 'fansly']
+  const ALL_TYPES: RewardType[] = ['text', 'link', 'image', 'fansly', 'discount']
 
   const sectionStyle: React.CSSProperties = {
     background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(196,20,40,0.12)',
@@ -673,9 +695,9 @@ function Modal({ onClose, onCreated }: { onClose: () => void; onCreated: (c: Red
                       background: rewardType === t ? 'rgba(196,20,40,0.1)' : 'rgba(255,255,255,0.025)',
                       textAlign: 'left',
                     }}>
-                      <span style={{ fontSize: 18 }}>{t === 'link' ? '🔗' : t === 'text' ? '💬' : t === 'image' ? '🖼' : 'F'}</span>
+                      <span style={{ fontSize: 18 }}>{t === 'link' ? '🔗' : t === 'text' ? '💬' : t === 'image' ? '🖼' : t === 'discount' ? '€' : 'F'}</span>
                       <div>
-                        <div style={{ ...S, fontSize: 12, color: 'var(--text)' }}>{t}</div>
+                        <div style={{ ...S, fontSize: 12, color: 'var(--text)' }}>{t === 'discount' ? 'commission discount' : t}</div>
                         <div style={{ ...S, fontSize: 12, color: 'rgba(254,240,244,0.35)', marginTop: 2 }}>{CONTENT_META[t].placeholder}</div>
                       </div>
                     </button>
@@ -735,6 +757,16 @@ function Modal({ onClose, onCreated }: { onClose: () => void; onCreated: (c: Red
                     </div>
                   </div>
                 )}
+                {rewardType === 'discount' && (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                    {([['Euros off', 'eur', 'number'], ['Or percent off', 'pct', 'number'], ['Only for', 'type', 'text']] as const).map(([l, k, ty]) => (
+                      <div key={k}>
+                        <label style={{ ...S, fontSize: 12, color: 'rgba(254,240,244,0.4)', letterSpacing: '0.1em', textTransform: 'uppercase', display: 'block', marginBottom: 5 }}>{l}</label>
+                        <input type={ty} min={ty === 'number' ? 0 : undefined} value={disc[k]} placeholder={k === 'type' ? 'any type' : ''} onChange={e => setDisc({ ...disc, [k]: e.target.value, ...(k === 'eur' ? { pct: '' } : k === 'pct' ? { eur: '' } : {}) })} style={fieldStyle} />
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {rewardType === 'fansly' && (
                   <div>
                     <label style={{ ...S, fontSize: 12, color: '#1da1f2', letterSpacing: '0.1em', textTransform: 'uppercase', display: 'block', marginBottom: 5 }}>Fansly Code</label>
@@ -744,7 +776,7 @@ function Modal({ onClose, onCreated }: { onClose: () => void; onCreated: (c: Red
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 16 }}>
                   <button type="button" onClick={() => setStep(2)} style={{ ...backBtnStyle }}>← back</button>
-                  <button type="button" onClick={() => setStep(4)} disabled={!rewardContent.trim() && rewardType !== 'image'} style={{ ...nextBtnStyle }}>continue →</button>
+                  <button type="button" onClick={() => setStep(4)} disabled={!rewardContent.trim() && rewardType !== 'image' && rewardType !== 'discount'} style={{ ...nextBtnStyle }}>continue →</button>
                 </div>
               </>
             )}

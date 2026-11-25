@@ -31,6 +31,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid code' }, { status: 404 })
   }
 
+  // a commission discount is spent on the commissions site, never here
+  if (entry.rewardType === 'discount') {
+    return NextResponse.json({ error: 'This code is a commission discount. Use it on commissions.reokiy.com.' }, { status: 422 })
+  }
+
   // Check if exhausted: single-use (used=true) or multi-use exhausted
   const maxUses = entry.maxUses === undefined ? 1 : entry.maxUses
   const useCount = entry.useCount ?? 0

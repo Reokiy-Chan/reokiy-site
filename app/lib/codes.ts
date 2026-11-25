@@ -1,9 +1,11 @@
 import path from 'path'
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
 import { USE_KV, getRedis } from './redis'
+import { withLock } from './commissions/lock'
+import type { Line } from './commissions/types'
 // ─── Types ─────────────────────────────────────────────────────────────────
 
-export type RewardType = 'link' | 'text' | 'image' | 'fansly'
+export type RewardType = 'link' | 'text' | 'image' | 'fansly' | 'discount'
 
 export type GiftPattern =
   | 'none'
@@ -31,6 +33,8 @@ export interface RedeemCode {
   rewardType: RewardType
   rewardContent: string
   rewardTitle?: string
+  // commission discount: euros or a percent off, optionally for one commission type
+  discount?: { cents?: number; percent?: number; type?: string }
   // Gift box
   giftAnimation?: boolean
   giftStyle?: GiftStyle        // 'modern' (default) or 'legacy' (old aspect)
@@ -62,7 +66,7 @@ export interface RedeemCode {
 
 const KV_KEY = 'reokiy:codes'
 
-const DATA_DIR   = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
+const DATA_DIR   = process.env.CODES_DATA_DIR ?? (process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data'))
 const CODES_FILE = path.join(DATA_DIR, 'codes.json')
 
 function fsRead(): RedeemCode[] {
@@ -132,6 +136,20 @@ export async function createCode(data: Omit<RedeemCode, 'id' | 'used' | 'useCoun
   codes.push(entry)
   fsWrite(codes)
   return entry
+}
+
+/** takes one use of a code, atomically: two callers racing for the last use get one true and one false */
+export const consumeCode = (id: string): Promise<boolean> => withLock('code:' + id, () => markUsed(id))
+
+/** what a discount code takes off a commission, without using it up */
+export async function previewDiscount(code: string, typeKey: string, subtotalCents: number): Promise<{ ok: true; id: string; line: Line } | { ok: false; error: 'unknown' | 'used' | 'wrong_type' }> {
+  const c = await getCodeByString(code.trim())
+  if (!c || c.rewardType !== 'discount' || !c.discount) return { ok: false, error: 'unknown' }
+  const max = c.maxUses === undefined ? 1 : c.maxUses
+  if (c.used || (max !== null && (c.useCount ?? 0) >= max)) return { ok: false, error: 'used' }
+  if (c.discount.type && c.discount.type !== typeKey) return { ok: false, error: 'wrong_type' }
+  const off = c.discount.cents ?? Math.round(subtotalCents * (c.discount.percent ?? 0) / 100)
+  return { ok: true, id: c.id, line: { label: `code ${c.code}`, cents: -Math.min(Math.max(0, off), subtotalCents) } }
 }
 
 // Returns true if use registered, false if exhausted/not found

@@ -181,6 +181,20 @@ export type SendState = { onSend: () => void; busy: boolean; error: string }
 export function Configurator({ d, step, set, pressing, go, sent, send }: { d: Draft; step: number; set?: (f: (d: Draft) => Draft) => void; pressing?: boolean; go?: (k: number) => void; sent?: Sent; send?: SendState }) {
   const { config } = useCfg()
   const steps = stepNames(config, d)
+  // a discount code: asked of the server whenever the code or what it is applied to changes
+  const [codeLine, setCodeLine] = useState<Line | null>(null)
+  const [codeMsg, setCodeMsg] = useState('')
+  const priced = JSON.stringify({ ...d, adult: 0, terms: 0, rights: 0 })
+  useEffect(() => {
+    if (!set || !d.code || !d.type) { setCodeLine(null); setCodeMsg(''); return }
+    const t = setTimeout(() => {
+      fetch('/api/c/code', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) })
+        .then((r) => r.json()).then((j) => { setCodeLine(j.line ?? null); setCodeMsg(j.line ? '' : j.error === 'used' ? 'that code was already used' : j.error === 'wrong_type' ? 'that code is for another kind of commission' : 'that code does not exist') })
+        .catch(() => setCodeMsg('could not check the code'))
+    }, 400)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [priced])
   return (
     <div className="cfg" data-step={step}>
       <ol className="rail">
@@ -202,15 +216,15 @@ export function Configurator({ d, step, set, pressing, go, sent, send }: { d: Dr
             <p>you&apos;re in! the shop bot just sent you a dm with your spot in line.</p>
             <span className="spot">{sent.spot}</span>
           </div>
-        ) : <StepBody d={d} k={step} set={set} pressing={pressing} send={send} />}
+        ) : <StepBody d={d} k={step} set={set} pressing={pressing} send={send} codeMsg={codeMsg} />}
       </div>
-      <OrderSum d={d} />
+      <OrderSum d={d} extra={codeLine ? [codeLine] : []} />
     </div>
   )
 }
 
 /** one step of the form: the configurator shows one at a time */
-export function StepBody({ d, k, set, pressing, review, send }: { d: Draft; k: number; set?: (f: (d: Draft) => Draft) => void; pressing?: boolean; review?: boolean; send?: SendState }) {
+export function StepBody({ d, k, set, pressing, review, send, codeMsg }: { d: Draft; k: number; set?: (f: (d: Draft) => Draft) => void; pressing?: boolean; review?: boolean; send?: SendState; codeMsg?: string }) {
   const { config, client, estimates } = useCfg()
   const PRODUCTS = useProducts()
   const t = typeOf(config, d)
@@ -314,6 +328,12 @@ export function StepBody({ d, k, set, pressing, review, send }: { d: Draft; k: n
         </div>
       </div>
       {!review && (<>
+        {set && (
+          <label className="fld"><span>discount code (optional)</span>
+            <input value={d.code ?? ''} maxLength={60} onChange={(e) => upd((x) => ({ ...x, code: e.target.value.trim() || undefined }))} placeholder="a code from her" />
+            {codeMsg && <small className="err">{codeMsg}</small>}
+          </label>
+        )}
         <div className="checks">
           <button disabled={ro} className={d.adult ? 'on' : ''} onClick={() => upd((v) => ({ ...v, adult: !v.adult }))}><i />i&apos;m 18 or older</button>
           <button disabled={ro} className={d.terms ? 'on' : ''} onClick={() => upd((v) => ({ ...v, terms: !v.terms }))}><i />i read the terms: 50% up front, no reselling, credit her</button>

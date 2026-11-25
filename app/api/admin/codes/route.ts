@@ -24,11 +24,19 @@ export async function POST(req: NextRequest) {
     scratchTextColor, scratchAccentColor,
     scratchCardWidth, scratchCardHeight, scratchRevealThreshold,
     scratchDifficulty,
-    maxUses,
+    maxUses, discount,
   } = body
 
-  if (!code || !rewardType || !rewardContent) {
+  if (!code || !rewardType || (!rewardContent && rewardType !== 'discount')) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+  }
+
+  let parsedDiscount: { cents?: number; percent?: number; type?: string } | undefined
+  if (rewardType === 'discount') {
+    const cents = Math.round(Number(discount?.cents))
+    const percent = Math.round(Number(discount?.percent))
+    if (!(cents > 0) && !(percent > 0 && percent <= 100)) return NextResponse.json({ error: 'Set euros or a percent (1 to 100) off' }, { status: 400 })
+    parsedDiscount = { ...(cents > 0 ? { cents } : { percent }), ...(typeof discount?.type === 'string' && discount.type ? { type: discount.type.slice(0, 40) } : {}) }
   }
 
   const existing = await getCodeByString(code)
@@ -48,8 +56,9 @@ export async function POST(req: NextRequest) {
     code,
     label: label || code,
     rewardType,
-    rewardContent,
+    rewardContent: rewardContent || 'commission discount',
     rewardTitle,
+    discount: parsedDiscount,
     giftAnimation:      !!giftAnimation,
     giftBoxColor:       giftBoxColor      || '#c41428',
     giftRibbonColor:    giftRibbonColor   || '#fef0f4',

@@ -4,6 +4,7 @@ import { withLock } from './lock'
 import { boothItem, toEurCents } from './booth'
 import { priceLines, pricedBoothIds, totalCents, validateDraft } from './price'
 import { clearDraft } from './drafts'
+import { consumeCode, previewDiscount } from '../codes'
 import type { Draft, Line, ShopConfig } from './types'
 
 export type Pay = { cents: number; paid: boolean; claimed?: boolean; paidAt?: number }
@@ -103,7 +104,13 @@ export async function submitOrder(clientId: string, draft: Draft, who: { name: s
   const booth: Record<string, number | null> = {}
   for (const id of pricedBoothIds(cfg, draft)) { const it = await boothItem(id); booth[id] = it?.priceJpy == null ? null : toEurCents(it.priceJpy, cfg.jpyToEur) }
   const lines = priceLines(cfg, draft, booth)
-  const total = totalCents(lines)
+  let total = totalCents(lines)
+  let codeId = ''
+  if (draft.code) {
+    const p = await previewDiscount(draft.code, t.key, total)
+    if (!p.ok) return { ok: false, error: p.error === 'wrong_type' ? 'that code is for another kind of commission' : p.error === 'used' ? 'that code was already used' : 'that code does not exist' }
+    codeId = p.id; lines.push(p.line); total = totalCents(lines)
+  }
 
   return withLock('slots', async (): Promise<SubmitResult> => {
     const orders = await listOrders()
@@ -115,6 +122,7 @@ export async function submitOrder(clientId: string, draft: Draft, who: { name: s
     })
     if (verdict === 'full') return { ok: true, waitlisted: true, place: await joinWaitlist(clientId) }
     if (verdict !== 'ok') return { ok: false, error: verdict === 'closed' ? 'the shop is closed right now' : verdict === 'banned' ? 'you can not order right now' : 'you already have an order in the works' }
+    if (codeId && !(await consumeCode(codeId))) return { ok: false, error: 'that code was already used' } // last: nothing can fail after it is spent
     const number = 42 + (await store.incr('seq'))
     const first = cfg.statuses[0]?.id ?? 'new'
     const half = Math.ceil(total / 2)
