@@ -56,7 +56,7 @@ function fieldError(f: Field, v: unknown): string | null {
   const bad = (m: string) => `${f.label}: ${m}`
   const okLink = (x: unknown) => { const l = typeof x === 'string' ? sniff(x.trim()) : null; return !!l && (!f.accept || f.accept.includes(l.kind)) }
   switch (f.kind) {
-    case 'text': case 'date': case 'file': return typeof v === 'string' ? null : bad('expected text')
+    case 'text': case 'date': case 'file': return typeof v === 'string' && v.length <= 500 ? null : bad('expected short text')
     case 'checkbox': return typeof v === 'boolean' ? null : bad('expected yes or no')
     case 'choice': return typeof v === 'string' && !!f.options?.some((o) => o.id === v) ? null : bad('unknown option')
     case 'multi': return Array.isArray(v) && v.every((x) => typeof x === 'string' && f.options?.some((o) => o.id === x)) ? null : bad('unknown option')
@@ -67,7 +67,7 @@ function fieldError(f: Field, v: unknown): string | null {
       return null
     }
     case 'link': return okLink(v) ? null : bad('that link is not accepted here')
-    case 'links': return Array.isArray(v) && v.every(okLink) ? null : bad('that link is not accepted here')
+    case 'links': return Array.isArray(v) && v.length <= 20 && v.every(okLink) ? null : bad('that link is not accepted here')
   }
 }
 
@@ -85,10 +85,31 @@ export function canReach(cfg: ShopConfig, d: Draft, k: number): boolean {
   return true
 }
 
+/** every booth id the price reads, once each, in order: the idea's and the priced fields' */
+export function pricedBoothIds(cfg: ShopConfig, d: Draft): string[] {
+  const t = typeOf(cfg, d)
+  const ids = new Set<string>()
+  for (const f of t ? fields(t) : []) {
+    if (!f.boothPriced) continue
+    ideaBoothIds(d.idea).forEach((x) => ids.add(x))
+    for (const u of strs(d.values[f.id])) { const l = sniff(u); if (l?.kind === 'booth' && l.id) ids.add(l.id) }
+  }
+  return [...ids]
+}
+
+export const LIMITS = { idea: 4000, links: 20, booth: 20, refs: 8, short: 80 }
+
 export function validateDraft(cfg: ShopConfig, d: Draft): { ok: true } | { ok: false; error: string; field?: string } {
   const t = typeOf(cfg, d)
   if (!t) return { ok: false, error: 'pick what you want first', field: 'type' }
   if (!d.idea.trim()) return { ok: false, error: 'tell her about it', field: 'idea' }
+  if (d.idea.length > LIMITS.idea) return { ok: false, error: `the idea is too long (${LIMITS.idea} characters at most)`, field: 'idea' }
+  if ((d.idea.match(URL_RE) ?? []).length > LIMITS.links) return { ok: false, error: `at most ${LIMITS.links} links in the idea`, field: 'idea' }
+  if (pricedBoothIds(cfg, d).length > LIMITS.booth) return { ok: false, error: `at most ${LIMITS.booth} booth items`, field: 'idea' }
+  if (d.refs.length > LIMITS.refs) return { ok: false, error: `at most ${LIMITS.refs} references`, field: 'refs' }
+  const short: [string, string | undefined][] = [['date', d.date], ['credit', d.rights.credit], ['giftTo', d.rights.giftTo], ['code', d.code]]
+  for (const [k, v] of short) if (v && v.length > LIMITS.short) return { ok: false, error: `${k} is too long`, field: k }
+  if (d.date && !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return { ok: false, error: 'that date does not look right', field: 'date' }
   for (const f of fields(t)) {
     const e = fieldError(f, d.values[f.id])
     if (e) return { ok: false, error: e, field: f.id }
@@ -99,4 +120,15 @@ export function validateDraft(cfg: ShopConfig, d: Draft): { ok: true } | { ok: f
   if (!d.adult) return { ok: false, error: 'you must be 18 or older', field: 'adult' }
   if (!d.terms) return { ok: false, error: 'read and accept the terms', field: 'terms' }
   return { ok: true }
+}
+
+export const emptyDraft = (): Draft => ({
+  type: null, idea: '', values: {}, refs: [], extras: [], date: '',
+  rights: { usage: 'personal', gallery: 'yes', credit: '', gift: false, giftTo: '' }, adult: false, terms: false,
+})
+/** what a fresh draft of this type starts with: the included amount of its number field */
+export function defaultValues(t: TypeConfig): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const f of fields(t)) if (f.kind === 'number' && f.number) out[f.id] = f.number.included
+  return out
 }

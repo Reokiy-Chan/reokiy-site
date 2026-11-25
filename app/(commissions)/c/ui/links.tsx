@@ -1,7 +1,6 @@
 // Pasted urls become cards. Shared by the configurator, the order popup and (later) the admin.
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
-const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.jpg`)
 
 /* ------------------------------------------------------------------ */
 /* links: pasted urls become cards (same recognizer as the admin)      */
@@ -9,28 +8,49 @@ const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.jpg`)
 import { sniff as sniffPure, URL_RE, type LinkKind, type SniffedLink } from '../../../lib/commissions/links'
 export { URL_RE }
 export type Kind = LinkKind
-export type Link = SniffedLink & { price?: string; eur?: number }
-// mockup stand-in for booth's public item json (the real lookup is app/lib/commissions/booth.ts)
-const BOOTH: Record<string, { name: string; shop: string; price: string; eur: number; img: string }> = {
-  '5123877': { name: 'Pastel Hoodie', shop: 'mochi atelier', price: '¥1,500', eur: 9, img: PICS[1] },
-  '4410023': { name: 'Bunny Ears', shop: 'usagi works', price: '¥800', eur: 5, img: PICS[3] },
+export type Link = SniffedLink
+export type BoothInfo = { name: string; shop: string; img: string | null; eurCents: number | null }
+const boothCache = new Map<string, BoothInfo | null>()
+const boothWait = new Map<string, Promise<void>>()
+const loadBooth = (id: string) => {
+  let p = boothWait.get(id)
+  if (!p) {
+    p = fetch(`/api/c/booth/${id}`).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { boothCache.set(id, j) })
+    boothWait.set(id, p)
+  }
+  return p
 }
-// unknown items get a mock price until the real booth lookup exists
-const BOOTH_FALLBACK_EUR = 6
-/** the pure recognizer, plus the mockup's booth names, prices and images */
-export function sniff(raw: string): Link | null {
-  const l = sniffPure(raw)
-  if (!l || l.kind !== 'booth') return l
-  const b = BOOTH[l.id ?? '']
-  return { ...l, title: b?.name ?? l.title, sub: b ? `${b.shop} · #${l.id}` : l.sub, price: b?.price, img: b?.img, eur: b?.eur ?? BOOTH_FALLBACK_EUR }
+/** the cents of every booth id that has loaded. an id still loading is left out */
+export function useBoothCents(ids: string[]): Record<string, number | null> {
+  const key = ids.join(',')
+  const [, bump] = useState(0)
+  useEffect(() => {
+    let live = true
+    for (const id of ids) if (!boothCache.has(id)) loadBooth(id).then(() => { if (live) bump((n) => n + 1) })
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  const out: Record<string, number | null> = {}
+  for (const id of ids) if (boothCache.has(id)) out[id] = boothCache.get(id)?.eurCents ?? null
+  return out
 }
+/** booth's public item data through our own route. undefined while loading, null when unknown */
+export function useBooth(id: string | undefined): BoothInfo | null | undefined {
+  useBoothCents(id ? [id] : [])
+  return id ? boothCache.get(id) : null
+}
+export const eur = (c: number) => (c % 100 === 0 ? `${c / 100}` : (c / 100).toFixed(2))
+export const sniff = (raw: string): Link | null => sniffPure(raw)
 export const GLYPH: Record<Kind, string> = { booth: 'booth', drive: 'drive', mega: 'mega', world: 'world', avatar: 'avi', image: 'img', web: 'link' }
 export function LinkCard({ l }: { l: Link }) {
+  const b = useBooth(l.kind === 'booth' ? l.id : undefined)
+  if (b) l = { ...l, title: b.name, sub: `${b.shop} · #${l.id}`, img: b.img ?? undefined }
+  const price = b && typeof b.eurCents === 'number' ? `€${eur(b.eurCents)}` : ''
   return (
     <a className={`lnk ${l.kind}`} href={l.url} target="_blank" rel="noreferrer">
       {l.img ? <i style={{ backgroundImage: `url(${l.img})` }} /> : <i><span>{GLYPH[l.kind]}</span></i>}
       <span className="lt"><b>{l.title}</b>{l.sub && <small>{l.sub}</small>}</span>
-      {l.price ? <em>{l.price}</em> : l.kind === 'booth' && <em className="tag">booth</em>}
+      {price ? <em>{price}</em> : l.kind === 'booth' && <em className="tag">booth</em>}
     </a>
   )
 }

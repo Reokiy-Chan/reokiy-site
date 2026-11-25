@@ -12,6 +12,7 @@ export type Field = {
   accept?: LinkKind[]
   number?: { unit: string; included: number; step: number; max: number; eachCents: number }
   boothPriced?: boolean
+  showIf?: { id: string; is: string }
   priceCents?: number
 }
 export type Step = { id: string; title: string; fields: Field[] }

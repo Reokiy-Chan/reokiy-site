@@ -5,8 +5,10 @@ import MascotSlot from '../../../(site)/components/MascotSlot'
 import { usePin, useSeen, Split, setPose, say, type Pose } from './kit'
 import { Pat } from './scenes'
 import { ModelSlot, type Avatar } from './cine'
-import { sniff, LinkCard, URL_RE as URLS, isBooth } from './links'
-import type { TypeConfig } from '../../../lib/commissions/types'
+import { sniff, LinkCard, URL_RE as URLS, useBooth, useBoothCents, eur } from './links'
+import FieldInput from './FieldInput'
+import { canReach, priceLines, totalCents, ideaBoothIds, defaultValues, emptyDraft } from '../../../lib/commissions/price'
+import type { Draft, Field, Line, Opt, ShopConfig, TypeConfig } from '../../../lib/commissions/types'
 
 import './cine2.css'
 
@@ -52,15 +54,16 @@ const COPY: Product[] = [
     good: ['tiktoks', 'birthday surprises', 'your channel intro'], pics: [0, 2, 3], pose: 'sitWave', line: 'action ♡',
   },
 ]
+// a type the owner added has no written copy yet: it still shows, with its own numbers
+const GENERIC: Product = { key: '', name: '', price: 0, from: false, how: '', time: '', pitch: 'tell me what you have in mind and we make it together.', includes: [], need: [], steps: [], addons: [], good: [], pics: [2, 4, 6], pose: 'waveHero', line: 'something new ♡' }
 const ProductsCtx = createContext<Product[]>(COPY)
 export const ProductsProvider = ProductsCtx.Provider
 const useProducts = () => useContext(ProductsCtx)
 /** the config's types merged over the static copy, in config order */
 export function buildProducts(types: TypeConfig[]): Product[] {
-  return types.flatMap((t) => {
-    const c = COPY.find((x) => x.key === t.key)
-    if (!c) return []
-    return [{ ...c, name: t.name, price: t.baseCents / 100, from: t.pricing === 'quote', how: t.pricing === 'quote' ? 'quote after review' : 'fixed price', time: t.time, addons: t.extras.map((e): [string, number] => [e.label, e.priceCents / 100]) }]
+  return types.map((t) => {
+    const c = COPY.find((x) => x.key === t.key) ?? { ...GENERIC, key: t.key }
+    return { ...c, name: t.name, price: t.baseCents / 100, from: t.pricing === 'quote', how: t.pricing === 'quote' ? 'quote after review' : 'fixed price', time: t.time, addons: t.extras.map((e): [string, number] => [e.label, e.priceCents / 100]) }
   })
 }
 function ProductBlock({ p, k }: { p: Product; k: number }) {
@@ -116,7 +119,7 @@ function ProductBlock({ p, k }: { p: Product; k: number }) {
             <span className="kick">{p.from ? 'starts at' : 'total'}</span>
             <b key={total}>€{total}</b>
             <small>half now, half before delivery</small>
-            <a className="btnp" href={`#request-${p.key}`}>request a {p.name} →</a>
+            <a className="btnp" href={`?type=${p.key}`}>request a {p.name} →</a>
           </div>
         </div>
       </div>
@@ -146,282 +149,231 @@ export function Products() {
 /* ------------------------------------------------------------------ */
 /* CONFIGURATOR: the real order form. Here she fills it in as you      */
 /* scroll; the same component is the order flow on the real site.      */
+/* It renders the shop config's steps, so the owner's edits show up.   */
 /* ------------------------------------------------------------------ */
-export type Draft = {
-  type: number | null; idea: string; world: string; people: string; refs: number; extras: boolean[]; date: string; adult: boolean; terms: boolean; sent: boolean
-  // the type's own step: the shoot (photo, video) or the model (edit)
-  qty: number; format: string[]; cast: string[]; avatar: string; worldUrl: string; session: string
-  base: string; opts: boolean[]; assets: string[]; files: string; license: string
-  // rights, on the send step
-  usage: string; gallery: string; credit: string; gift: boolean; giftTo: string
+export type ClientInfo = { id: string; name: string; avatar: string | null }
+export type Cfg = { config: ShopConfig; client: ClientInfo | null; estimates: Record<string, number> }
+const CfgCtx = createContext<Cfg | null>(null)
+export const ConfigProvider = CfgCtx.Provider
+const useCfg = () => useContext(CfgCtx) as Cfg
+
+const DISCORD = 'M20 4.5a17 17 0 0 0-4.3-1.3l-.5 1a16 16 0 0 0-4.4 0l-.5-1A17 17 0 0 0 6 4.5C3.3 8.6 2.5 12.6 2.9 16.5a17 17 0 0 0 5.2 2.6l1.1-1.8-1.7-.8.4-.3a12 12 0 0 0 10.2 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.5-4.5-.8-8.5-3.1-12zM9.3 14.1c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm5.4 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z'
+const typeOf = (cfg: ShopConfig, d: Draft) => cfg.types.find((t) => t.key === d.type)
+const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+/** booth ids that are priced: pasted in the idea or in a priced field */
+function boothIdsOf(cfg: ShopConfig, d: Draft): string[] {
+  const t = typeOf(cfg, d)
+  const ids = new Set<string>()
+  for (const f of t?.steps.flatMap((s) => s.fields) ?? []) {
+    if (!f.boothPriced) continue
+    ideaBoothIds(d.idea).forEach((x) => ids.add(x))
+    for (const u of list(d.values[f.id])) { const l = sniff(u); if (l?.kind === 'booth' && l.id) ids.add(l.id) }
+  }
+  return [...ids]
 }
-export const EMPTY: Draft = {
-  type: null, idea: '', world: '', people: '', refs: 0, extras: [false, false, false], date: '', adult: false, terms: false, sent: false,
-  qty: 0, format: [], cast: [], avatar: '', worldUrl: '', session: '',
-  base: '', opts: [false, false, false, false], assets: [], files: '', license: 'personal',
-  usage: 'personal', gallery: 'yes', credit: '', gift: false, giftTo: '',
-}
-// per type: what the quantity counts, how many are included, the price of one more step
-const QTY = [{ unit: 'photos', base: 5, step: 1, max: 20, each: 3 }, null, { unit: 'seconds', base: 15, step: 15, max: 60, each: 15 }]
-const FORMATS = ['16:9', '9:16', '4:5', '1:1']
-const CAST = [['reokiy', '#f0a0b8'], ['airi', '#f2c879'], ['mira', '#c9a7e8'], ['noa', '#f5a37a'], ['yuki', '#9fc6ef'], ['rin', '#e48aa0'], ['hana', '#f7b6d2']] as const
-const SLOTS = ['fri 20:00', 'sat 15:00', 'sat 21:00', 'sun 18:00']
-const MODEL_OPTS: [string, number][] = [['sps', 20], ['toggles / outfit swap', 15], ['physbones tuning', 10], ['face tracking', 25]]
-const LICENSES: [string, string][] = [['personal', 'wear it, no sharing'], ['creator', '+ streams and content'], ['commercial', '+ paid work, never resell']]
-const USAGE: [string, number][] = [['personal', 0], ['socials', 0], ['commercial', 20]]
-const GALLERY: [string, number][] = [['yes', 0], ['after 30 days', 0], ['never', 10]]
-const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone.split('/').pop()?.replace('_', ' ').toLowerCase() ?? 'your time' } catch { return 'your time' } }
-/** booth links pasted in the idea text */
-const ideaBooth = (d: Draft) => (d.idea.match(URLS) ?? []).filter(isBooth)
-/** the model's assets: the ones added by hand, plus any booth link from the idea (edits only), once each */
-export function assetsOf(d: Draft): string[] {
-  const seen = new Set<string>()
-  return [...d.assets, ...(d.type === 1 ? ideaBooth(d) : [])].filter((u) => { const id = sniff(u)?.id ?? u; return seen.has(id) ? false : (seen.add(id), true) })
-}
-/** can she be on step k yet? every earlier step must have what it needs */
-export function canReach(d: Draft, k: number): boolean {
-  const need = [d.type !== null, d.idea.trim() !== '', d.type !== 1 || isBooth(d.base)]
-  return need.slice(0, Math.min(k, need.length)).every(Boolean)
-}
-/** every line of the price, so the summary and the total never disagree */
-export function priceLines(d: Draft, PRODUCTS: Product[] = COPY): [string, number][] {
-  if (d.type === null) return []
-  const p = PRODUCTS[d.type]
-  const q = QTY[d.type]
-  const out: [string, number][] = [[q ? `base · ${q.base} ${q.unit}` : 'base', p.price]]
-  if (q && d.qty > q.base) out.push([`+${d.qty - q.base} ${q.unit}`, ((d.qty - q.base) / q.step) * q.each])
-  if (d.type === 1) MODEL_OPTS.forEach(([n, v], k) => { if (d.opts[k]) out.push([n, v]) })
-  if (d.type === 1) assetsOf(d).forEach((a) => { const l = sniff(a); if (l) out.push([`asset · ${l.title === 'booth item' ? `#${l.id}` : l.title}`, l.eur ?? 0]) })
-  p.addons.forEach(([n, v], k) => { if (d.extras[k]) out.push([n, v]) })
-  const u = d.type === 1 ? null : USAGE.find(([n]) => n === d.usage)
-  if (u && u[1]) out.push([`${u[0]} use`, u[1]])
-  const g = GALLERY.find(([n]) => n === d.gallery)
-  if (g && g[1]) out.push(['keep it private', g[1]])
-  return out
-}
-const toggle = (xs: string[], x: string) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x])
-const LAST = 5
 /** the step names, which change with the type */
-export const stepNames = (d: Draft) => ['type', 'your idea', d.type === 1 ? 'the model' : 'the shoot', 'references', 'extras', 'send']
-export function Configurator({ d, step, set, pressing, go }: { d: Draft; step: number; set?: (f: (d: Draft) => Draft) => void; pressing?: boolean; go?: (k: number) => void }) {
-  const steps = stepNames(d)
+export const stepNames = (cfg: ShopConfig, d: Draft) => ['type', 'your idea', ...(typeOf(cfg, d)?.steps.map((s) => s.title) ?? ['details']), 'references', 'extras', 'send']
+export type Sent = { number: number; spot: string }
+export type SendState = { onSend: () => void; busy: boolean; error: string }
+
+export function Configurator({ d, step, set, pressing, go, sent, send }: { d: Draft; step: number; set?: (f: (d: Draft) => Draft) => void; pressing?: boolean; go?: (k: number) => void; sent?: Sent; send?: SendState }) {
+  const { config } = useCfg()
+  const steps = stepNames(config, d)
   return (
     <div className="cfg" data-step={step}>
       <ol className="rail">
         {steps.map((s, k) => {
-          const locked = !canReach(d, k)
+          const locked = !canReach(config, d, k)
           const click = set && go && !locked && k !== step
           return (
-            <li key={s} className={`${k < step || d.sent ? 'done' : k === step ? 'now' : ''} ${locked ? 'locked' : ''}`} onClick={click ? () => go(k) : undefined} role={click ? 'button' : undefined} tabIndex={click ? 0 : undefined} onKeyDown={click ? (e) => { if (e.key === 'Enter') go(k) } : undefined}>
-              <i>{locked ? <svg viewBox="0 0 24 24" aria-label="locked"><path d="M7 11V8a5 5 0 0 1 10 0v3h1.5v10h-13V11zm2 0h6V8a3 3 0 0 0-6 0z" /></svg> : k < step || d.sent ? '✓' : k + 1}</i>{s}
+            <li key={s + k} className={`${k < step || sent ? 'done' : k === step ? 'now' : ''} ${locked ? 'locked' : ''}`} onClick={click ? () => go(k) : undefined} role={click ? 'button' : undefined} tabIndex={click ? 0 : undefined} onKeyDown={click ? (e) => { if (e.key === 'Enter') go(k) } : undefined}>
+              <i>{locked ? <svg viewBox="0 0 24 24" aria-label="locked"><path d="M7 11V8a5 5 0 0 1 10 0v3h1.5v10h-13V11zm2 0h6V8a3 3 0 0 0-6 0z" /></svg> : k < step || sent ? '✓' : k + 1}</i>{s}
             </li>
           )
         })}
       </ol>
-      <div className="pane" key={d.sent ? 'sent' : step}>
-        {d.sent ? (
+      <div className="pane" key={sent ? 'sent' : step}>
+        {sent ? (
           <div className="sent">
             <span className="kick">request sent</span>
-            <b>#0044</b>
+            <b>#{String(sent.number).padStart(4, '0')}</b>
             <p>you&apos;re in! the shop bot just sent you a dm with your spot in line.</p>
-            <span className="spot">#3 in line · eta about 9 days</span>
+            <span className="spot">{sent.spot}</span>
           </div>
-        ) : <StepBody d={d} k={step} set={set} pressing={pressing} />}
+        ) : <StepBody d={d} k={step} set={set} pressing={pressing} send={send} />}
       </div>
       <OrderSum d={d} />
     </div>
   )
 }
 
-/** one step of the form: the configurator shows one at a time, the order popup shows them all */
-export function StepBody({ d, k, set, pressing, review }: { d: Draft; k: number; set?: (f: (d: Draft) => Draft) => void; pressing?: boolean; review?: boolean }) {
+/** one step of the form: the configurator shows one at a time */
+export function StepBody({ d, k, set, pressing, review, send }: { d: Draft; k: number; set?: (f: (d: Draft) => Draft) => void; pressing?: boolean; review?: boolean; send?: SendState }) {
+  const { config, client, estimates } = useCfg()
   const PRODUCTS = useProducts()
-  const [assetDraft, setAssetDraft] = useState('')
-  const p = d.type === null ? null : PRODUCTS[d.type]
-  const q = d.type === null ? null : QTY[d.type]
+  const t = typeOf(config, d)
+  const n = t?.steps.length ?? 1
   const ro = !set
   const upd = (f: (d: Draft) => Draft) => set?.(f)
-  const edit = d.type === 1
-  const base = d.base ? sniff(d.base) : null
-  const badBase = !!d.base && base?.kind !== 'booth'
-  const files = d.files ? sniff(d.files) : null
-  const world = d.worldUrl ? sniff(d.worldUrl) : null
-  const avatar = d.avatar ? sniff(d.avatar) : null
-  const ideaLinks = (d.idea.match(URLS) ?? []).map(sniff).filter((l) => l !== null)
-  const derived = edit ? ideaBooth(d) : []
-  const assets = assetsOf(d)
-  const newAsset = assetDraft.trim()
-  const badAsset = !!newAsset && !isBooth(newAsset)
-  const addAsset = () => { if (!newAsset || badAsset) return; upd((v) => ({ ...v, assets: assetsOf(v).some((u) => sniff(u)?.id === sniff(newAsset)?.id) ? v.assets : [...v.assets, newAsset] })); setAssetDraft('') }
-  return k === 0 ? (
-          <>
-            <h4>what are we making?</h4>
-            <div className="types">
-              {PRODUCTS.map((x, k) => (
-                <button key={x.key} disabled={ro} className={d.type === k ? 'on' : ''} onClick={() => upd((v) => ({ ...v, type: k, qty: QTY[k]?.base ?? 0 }))} data-k={k}>
-                  <i style={{ backgroundImage: `url(${PICS[x.pics[0]]})` }} />
-                  <b>{x.name}</b><small>{x.from ? 'from ' : ''}€{x.price} · {x.time}</small>
-                </button>
-              ))}
-            </div>
-          </>
-        ) : k === 1 ? (
-          <>
-            <h4>{edit ? 'what should change?' : 'tell me about it'}</h4>
-            <label className="fld"><span>{edit ? 'the changes, as a list is fine' : 'the mood, the pose, the story'}</span>
-              <textarea readOnly={ro} value={d.idea} onChange={(e) => upd((v) => ({ ...v, idea: e.target.value }))} placeholder={edit ? 'swap the hoodie for the bunny outfit, add sps…' : 'a sunset on a rooftop, soft and a little sad…'} rows={4} />
-            </label>
-            {ideaLinks.length > 0 && (
-              <div className="cards ilinks">
-                {ideaLinks.map((l, k) => <div key={k} className="ilink"><LinkCard l={l} />{l.kind === 'booth' && <small>{edit ? 'goes to the model step' : 'outfit / props'}</small>}</div>)}
-              </div>
-            )}
-            {!edit && (
-              <div className="fld"><span>people in it</span><div className="seg">{['just me', 'two', 'three +'].map((w) => <button key={w} disabled={ro} className={d.people === w ? 'on' : ''} onClick={() => upd((v) => ({ ...v, people: w }))}>{w}</button>)}</div></div>
-            )}
-          </>
-        ) : k === 2 && edit ? (
-          <>
-            <h4>the model</h4>
-            <div className="fld">
-              <span>base model <em className="req">booth link</em></span>
-              <input readOnly={ro} value={d.base} onChange={(e) => upd((v) => ({ ...v, base: e.target.value }))} placeholder="https://booth.pm/ja/items/…" className={badBase ? 'bad' : ''} />
-              {base?.kind === 'booth' && <div className="cards"><LinkCard l={base} /></div>}
-              {badBase && <small className="err">only booth links work here, so she can check the license</small>}
-            </div>
-            <div className="fld"><span>options</span>
-              <div className="xtras grid2">
-                {MODEL_OPTS.map(([n, v], k) => <button key={n} disabled={ro} className={d.opts[k] ? 'on' : ''} onClick={() => upd((x) => ({ ...x, opts: x.opts.map((e, j) => (j === k ? !e : e)) }))}><i />{n}<em>+€{v}</em></button>)}
-              </div>
-            </div>
-            <div className="fld"><span>assets <em className="req">booth only</em></span>
-              <form className="addasset" onSubmit={(e) => { e.preventDefault(); addAsset() }}>
-                <input readOnly={ro} value={assetDraft} onChange={(e) => setAssetDraft(e.target.value)} placeholder="outfit or prop: booth product link" className={badAsset ? 'bad' : ''} />
-                <button disabled={ro || !newAsset || badAsset}>add</button>
-              </form>
-              {badAsset && <small className="err">only booth links work here, she buys and checks the license</small>}
-              {assets.length > 0 && (
-                <div className="alist">
-                  {assets.map((a) => { const l = sniff(a); return l && (
-                    <div key={l.id ?? a} className="arow"><LinkCard l={l} />
-                      {derived.some((u) => sniff(u)?.id === l.id) ? <small>from your idea</small> : set && <button type="button" onClick={() => upd((v) => ({ ...v, assets: v.assets.filter((u) => sniff(u)?.id !== l.id) }))} aria-label="remove">✕</button>}
-                    </div>
-                  ) })}
-                </div>
-              )}
-            </div>
-            <div className="fld"><span>your files</span>
-              <input readOnly={ro} value={d.files} onChange={(e) => upd((v) => ({ ...v, files: e.target.value }))} placeholder="drive or mega link to the unitypackage" />
-              {files && files.kind !== 'web' && <div className="cards"><LinkCard l={files} /></div>}
-            </div>
-            <div className="fld"><span>license <a href="#license">read it</a></span>
-              <div className="seg tall">{LICENSES.map(([n, t]) => <button key={n} disabled={ro} className={d.license === n ? 'on' : ''} onClick={() => upd((v) => ({ ...v, license: n }))}><b>{n}</b><small>{t}</small></button>)}</div>
-            </div>
-          </>
-        ) : k === 2 ? (
-          <>
-            <h4>the shoot</h4>
-            {q && (
-              <div className="two">
-                <div className="fld"><span>how many {q.unit}</span>
-                  <div className="qty">
-                    <button disabled={ro || d.qty <= q.base} onClick={() => upd((v) => ({ ...v, qty: v.qty - q.step }))} aria-label="less">−</button>
-                    <b key={d.qty}>{d.qty || q.base}</b>
-                    <button disabled={ro || d.qty >= q.max} onClick={() => upd((v) => ({ ...v, qty: (v.qty || q.base) + q.step }))} aria-label="more">+</button>
-                    <small>{q.base} included · +€{q.each} per {q.step > 1 ? `${q.step} s` : 'photo'}</small>
-                  </div>
-                </div>
-                <div className="fld"><span>format</span>
-                  <div className="fmts">{FORMATS.map((f) => { const [w, h] = f.split(':').map(Number); return <button key={f} disabled={ro} className={d.format.includes(f) ? 'on' : ''} onClick={() => upd((v) => ({ ...v, format: toggle(v.format, f) }))}><i style={{ aspectRatio: `${w}/${h}` }} />{f}</button> })}</div>
-                </div>
-              </div>
-            )}
-            <div className="fld"><span>who&apos;s in it</span>
-              <div className="cast">{CAST.map(([n, c]) => <button key={n} disabled={ro} className={d.cast.includes(n) ? 'on' : ''} style={{ '--c': c } as React.CSSProperties} onClick={() => upd((v) => ({ ...v, cast: toggle(v.cast, n) }))}><i />{n}</button>)}</div>
-              <input readOnly={ro} value={d.avatar} onChange={(e) => upd((v) => ({ ...v, avatar: e.target.value }))} placeholder="and you? paste your vrchat avatar link" />
-              {avatar && <div className="cards"><LinkCard l={avatar} /></div>}
-            </div>
-            <div className="fld"><span>where</span>
-              <div className="seg">{['let her choose', 'one of hers', 'yours'].map((w) => <button key={w} disabled={ro} className={d.world === w ? 'on' : ''} onClick={() => upd((v) => ({ ...v, world: w }))}>{w}</button>)}</div>
-              {d.world === 'yours' && <input readOnly={ro} value={d.worldUrl} onChange={(e) => upd((v) => ({ ...v, worldUrl: e.target.value }))} placeholder="vrchat world link" />}
-              {world && <div className="cards"><LinkCard l={world} /></div>}
-            </div>
-            <div className="fld"><span>live session <small>optional · {tz()}</small></span>
-              <div className="seg">{['no, just send it', ...SLOTS].map((w) => <button key={w} disabled={ro} className={(d.session || 'no, just send it') === w ? 'on' : ''} onClick={() => upd((v) => ({ ...v, session: w === 'no, just send it' ? '' : w }))}>{w}</button>)}</div>
-            </div>
-          </>
-        ) : k === 3 ? (
-          <>
-            <h4>show me what you like</h4>
-            <div className={`drop ${d.refs ? 'has' : ''}`}>
-              {d.refs === 0 && <span>drop images here, or click to choose · up to 8</span>}
-              {Array.from({ length: d.refs }, (_, k) => <i key={k} style={{ backgroundImage: `url(${ALLP[(k * 3 + 1) % ALLP.length]})`, '--r': `${(k % 2 ? 1 : -1) * (3 + k)}deg` } as React.CSSProperties} />)}
-            </div>
-            <small className="note">private. only you and i can see them.</small>
-          </>
-        ) : k === 4 ? (
-          <>
-            <h4>extras and timing</h4>
-            <div className="xtras">
-              {(p ?? PRODUCTS[0]).addons.map(([n, v], k) => (
-                <button key={n} disabled={ro} className={d.extras[k] ? 'on' : ''} onClick={() => upd((x) => ({ ...x, extras: x.extras.map((e, j) => (j === k ? !e : e)) }))}><i />{n}<em>+€{v}</em></button>
-              ))}
-            </div>
-            <label className="fld"><span>need it by (optional)</span><input readOnly={ro} value={d.date} onChange={(e) => upd((v) => ({ ...v, date: e.target.value }))} placeholder="no rush" /></label>
-          </>
-        ) : (
-          <>
-            <h4>all good?</h4>
-            <div className="rights">
-              {!edit && <div className="fld"><span>what&apos;s it for</span><div className="seg">{USAGE.map(([n, v]) => <button key={n} disabled={ro} className={d.usage === n ? 'on' : ''} onClick={() => upd((x) => ({ ...x, usage: n }))}>{n}{v ? ` +€${v}` : ''}</button>)}</div></div>}
-              <div className="fld"><span>can she post it</span><div className="seg">{GALLERY.map(([n, v]) => <button key={n} disabled={ro} className={d.gallery === n ? 'on' : ''} onClick={() => upd((x) => ({ ...x, gallery: n }))}>{n}{v ? ` +€${v}` : ''}</button>)}</div></div>
-              <div className="two">
-                <label className="fld"><span>credit me as</span><input readOnly={ro} value={d.credit} onChange={(e) => upd((v) => ({ ...v, credit: e.target.value }))} placeholder="@you" /></label>
-                <div className="fld"><span>it&apos;s a gift</span>
-                  <div className="seg"><button disabled={ro} className={d.gift ? 'on' : ''} onClick={() => upd((v) => ({ ...v, gift: !v.gift }))}>{d.gift ? 'yes, for…' : 'no'}</button></div>
-                  {d.gift && <input readOnly={ro} value={d.giftTo} onChange={(e) => upd((v) => ({ ...v, giftTo: e.target.value }))} placeholder="their discord" />}
-                </div>
-              </div>
-            </div>
-            {!review && (<>
-            <div className="checks">
-              <button disabled={ro} className={d.adult ? 'on' : ''} onClick={() => upd((v) => ({ ...v, adult: !v.adult }))}><i />i&apos;m 18 or older</button>
-              <button disabled={ro} className={d.terms ? 'on' : ''} onClick={() => upd((v) => ({ ...v, terms: !v.terms }))}><i />i read the terms: 50% up front, no reselling, credit her</button>
-            </div>
-            <button className={`send ${pressing ? 'press' : ''}`} disabled={ro || !(d.adult && d.terms)} onClick={() => upd((v) => ({ ...v, sent: true }))}>
-              <svg viewBox="0 0 24 24"><path d="M20 4.5a17 17 0 0 0-4.3-1.3l-.5 1a16 16 0 0 0-4.4 0l-.5-1A17 17 0 0 0 6 4.5C3.3 8.6 2.5 12.6 2.9 16.5a17 17 0 0 0 5.2 2.6l1.1-1.8-1.7-.8.4-.3a12 12 0 0 0 10.2 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.5-4.5-.8-8.5-3.1-12zM9.3 14.1c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm5.4 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z" /></svg>
-              sign in with discord and send
-            </button>
-            </>)}
-          </>
+  const setVal = (id: string, v: unknown) => upd((x) => ({ ...x, values: { ...x.values, [id]: v } }))
+  const boothy = !!t?.steps.some((s) => s.fields.some((f) => f.boothPriced))
+  const ideaLinks = (d.idea.match(URLS) ?? []).slice(0, 20).map(sniff).filter((l) => l !== null)
+  if (k === 0 && set && !client) return (
+    <>
+      <h4>sign in to start</h4>
+      <p className="note">your draft is saved to your account, so you can pick it up on any device.</p>
+      <a className="send" href="/api/auth/discord/login?returnTo=/c%3Forder">
+        <svg viewBox="0 0 24 24"><path d={DISCORD} /></svg>
+        sign in with discord
+      </a>
+    </>
+  )
+  if (k === 0) return (
+    <>
+      <h4>what are we making?</h4>
+      <div className="types">
+        {PRODUCTS.map((x, i) => (
+          <button key={x.key} disabled={ro} className={d.type === x.key ? 'on' : ''} onClick={() => upd((v) => { const nt = config.types.find((y) => y.key === x.key); return v.type === x.key || !nt ? v : { ...v, type: x.key, values: defaultValues(nt), extras: [] } })} data-k={i}>
+            <i style={{ backgroundImage: `url(${PICS[x.pics[0]]})` }} />
+            <b>{x.name}</b><small>{x.from ? 'from ' : ''}€{x.price} · {x.time}</small>
+          </button>
+        ))}
+      </div>
+    </>
+  )
+  if (k === 1) return (
+    <>
+      <h4>{boothy ? 'what should change?' : 'tell me about it'}</h4>
+      <label className="fld"><span>{boothy ? 'the changes, as a list is fine' : 'the mood, the pose, the story'}</span>
+        <textarea readOnly={ro} value={d.idea} onChange={(e) => upd((v) => ({ ...v, idea: e.target.value }))} placeholder={boothy ? 'swap the hoodie for the bunny outfit, add sps…' : 'a sunset on a rooftop, soft and a little sad…'} rows={4} maxLength={4000} />
+      </label>
+      {ideaLinks.length > 0 && (
+        <div className="cards ilinks">
+          {ideaLinks.map((l, i) => <div key={i} className="ilink"><LinkCard l={l} />{l.kind === 'booth' && <small>{boothy ? 'goes to the model step' : 'outfit / props'}</small>}</div>)}
+        </div>
+      )}
+    </>
+  )
+  const mid = t?.steps[k - 2]
+  if (k >= 2 && k < n + 2) {
+    const fs = (mid?.fields ?? []).filter((f) => !f.showIf || d.values[f.showIf.id] === f.showIf.is)
+    const out: ReactNode[] = []
+    for (let i = 0; i < fs.length; i++) {
+      const f = fs[i]
+      const row = (g: Field) => <FieldInput key={g.id} field={g} value={d.values[g.id]} onChange={(v) => setVal(g.id, v)} readOnly={ro} idea={d.idea} />
+      const nx = fs[i + 1]
+      if (f.kind === 'number' && nx?.look === 'ratio') { out.push(<div key={f.id} className="two">{row(f)}{row(nx)}</div>); i++ } else out.push(row(f))
+    }
+    return <><h4>{mid?.title}</h4>{out}</>
+  }
+  if (k === n + 2) return (
+    <>
+      <h4>show me what you like</h4>
+      <div className={`drop ${d.refs.length ? 'has' : ''}`}>
+        {d.refs.length === 0 && <span>{ro ? 'drop images here, or click to choose · up to 8' : 'image uploads open soon. paste image links in your idea for now'}</span>}
+        {d.refs.map((_, i) => <i key={i} style={{ backgroundImage: `url(${ALLP[(i * 3 + 1) % ALLP.length]})`, '--r': `${(i % 2 ? 1 : -1) * (3 + i)}deg` } as React.CSSProperties} />)}
+      </div>
+      <small className="note">private. only you and i can see them.</small>
+    </>
+  )
+  if (k === n + 3) {
+    const need = d.date ? Date.parse(d.date + 'T23:59:59') : NaN
+    const est = t ? estimates[t.key] ?? 7 : 7
+    const tooSoon = Number.isFinite(need) && need - Date.now() < est * 86400000
+    const skip = t?.extras.find((e) => e.skipLine)
+    return (
+      <>
+        <h4>extras and timing</h4>
+        <div className="xtras">
+          {(t?.extras ?? []).map((e) => (
+            <button key={e.id} disabled={ro} className={d.extras.includes(e.id) ? 'on' : ''} onClick={() => upd((x) => ({ ...x, extras: x.extras.includes(e.id) ? x.extras.filter((y) => y !== e.id) : [...x.extras, e.id] }))}><i />{e.label}<em>+€{eur(e.priceCents)}</em></button>
+          ))}
+        </div>
+        <label className="fld"><span>need it by (optional)</span><input type="date" readOnly={ro} value={d.date} min={new Date().toISOString().slice(0, 10)} onChange={(e) => upd((v) => ({ ...v, date: e.target.value }))} /></label>
+        {tooSoon && <small className="warn">that&apos;s sooner than the usual {est} days.{skip && !d.extras.includes(skip.id) ? ` ${skip.label} puts you first in line.` : ''}</small>}
+      </>
+    )
+  }
+  const rt = d.rights
+  const setRt = (p: Partial<Draft['rights']>) => upd((x) => ({ ...x, rights: { ...x.rights, ...p } }))
+  const seg = (o: Opt, cur: string, on: () => void) => <button key={o.id} disabled={ro} className={cur === o.id ? 'on' : ''} onClick={on}>{o.label}{o.priceCents ? ` +€${eur(o.priceCents)}` : ''}</button>
+  return (
+    <>
+      <h4>all good?</h4>
+      <div className="rights">
+        {t?.rights.usage && <div className="fld"><span>what&apos;s it for</span><div className="seg">{config.usage.map((o) => seg(o, rt.usage, () => setRt({ usage: o.id })))}</div></div>}
+        <div className="fld"><span>can she post it</span><div className="seg">{config.gallery.map((o) => seg(o, rt.gallery, () => setRt({ gallery: o.id })))}</div></div>
+        <div className="two">
+          <label className="fld"><span>credit me as</span><input readOnly={ro} value={rt.credit} maxLength={80} onChange={(e) => setRt({ credit: e.target.value })} placeholder="@you" /></label>
+          <div className="fld"><span>it&apos;s a gift</span>
+            <div className="seg"><button disabled={ro} className={rt.gift ? 'on' : ''} onClick={() => setRt({ gift: !rt.gift })}>{rt.gift ? 'yes, for…' : 'no'}</button></div>
+            {rt.gift && <input readOnly={ro} value={rt.giftTo} maxLength={80} onChange={(e) => setRt({ giftTo: e.target.value })} placeholder="their discord" />}
+          </div>
+        </div>
+      </div>
+      {!review && (<>
+        <div className="checks">
+          <button disabled={ro} className={d.adult ? 'on' : ''} onClick={() => upd((v) => ({ ...v, adult: !v.adult }))}><i />i&apos;m 18 or older</button>
+          <button disabled={ro} className={d.terms ? 'on' : ''} onClick={() => upd((v) => ({ ...v, terms: !v.terms }))}><i />i read the terms: 50% up front, no reselling, credit her</button>
+        </div>
+        <button className={`send ${pressing ? 'press' : ''}`} disabled={ro || !(d.adult && d.terms) || !send || send.busy} onClick={send?.onSend}>
+          <svg viewBox="0 0 24 24"><path d={DISCORD} /></svg>
+          {set ? (send?.busy ? 'sending…' : 'send it') : 'sign in with discord and send'}
+        </button>
+        {send?.error && <small className="err">{send.error}</small>}
+      </>)}
+    </>
   )
 }
 
-/** the price, line by line. extra: lines the order picks up later (a code, an extra round) */
-export function OrderSum({ d, label = 'your order', extra = [], note, children }: { d: Draft; label?: string; extra?: [string, number][]; note?: ReactNode; children?: ReactNode }) {
-  const PRODUCTS = useProducts()
-  const p = d.type === null ? null : PRODUCTS[d.type]
-  const edit = d.type === 1
-  const lines = [...priceLines(d, PRODUCTS), ...extra]
-  const total = lines.reduce((t, [, v]) => t + v, 0)
+/** a price line's name: booth assets show the item's real name once it has loaded */
+function LineName({ label }: { label: string }) {
+  const b = useBooth(label.match(/^asset · #(\d+)$/)?.[1])
+  return <>{b ? `asset · ${b.name}` : label}</>
+}
+
+/** the price, line by line, from the same function the server uses. extra: lines the order picks up later (a code) */
+export function OrderSum({ d, label = 'your order', extra = [], note, children }: { d: Draft; label?: string; extra?: Line[]; note?: ReactNode; children?: ReactNode }) {
+  const { config } = useCfg()
+  const t = typeOf(config, d)
+  const booth = useBoothCents(boothIdsOf(config, d))
+  const lines = [...priceLines(config, d, booth), ...extra]
+  const total = totalCents(lines)
+  const fields = t?.steps.flatMap((s) => s.fields) ?? []
+  const info = fields.flatMap((f) => {
+    const shortName = f.look === 'cast' ? 'cast' : f.look === 'ratio' ? 'format' : f.look === 'tall' ? f.label : ''
+    const v = d.values[f.id]
+    const picked = typeof v === 'string' ? [v] : list(v)
+    const names = picked.map((id) => f.options?.find((o) => o.id === id)?.label).filter((x): x is string => !!x)
+    return shortName && names.length ? [[shortName, names.join(f.look === 'ratio' ? ' · ' : ', ')]] : []
+  })
+  const quote = t?.pricing === 'quote'
   return (
     <aside className="sum">
       <span className="kick">{label}</span>
-      <b className="t">{p ? p.name : 'nothing yet'}</b>
+      <b className="t">{t ? t.name : 'nothing yet'}</b>
       <ul>
-        {lines.length ? lines.map(([n, v]) => <li key={n}><span>{n}</span><em>{v < 0 ? `−€${-v}` : n.startsWith('base') ? `${p?.from ? 'from ' : ''}€${v}` : `+€${v}`}</em></li>) : <li><span>base</span><em>·</em></li>}
-        {!edit && d.cast.length > 0 && <li className="info"><span>cast</span><em>{d.cast.join(', ')}</em></li>}
-        {!edit && d.format.length > 0 && <li className="info"><span>format</span><em>{d.format.join(' · ')}</em></li>}
-        {edit && <li className="info"><span>license</span><em>{d.license}</em></li>}
-        <li className="info"><span>references</span><em>{d.refs || '·'}</em></li>
+        {lines.length ? lines.map((l, i) => <li key={l.label + i}><span><LineName label={l.label} /></span><em>{l.flag === 'priceUnknown' ? 'price unknown' : l.cents < 0 ? `−€${eur(-l.cents)}` : i === 0 ? `${quote ? 'from ' : ''}€${eur(l.cents)}` : `+€${eur(l.cents)}`}</em></li>) : <li><span>base</span><em>·</em></li>}
+        {info.map(([a, b]) => <li key={a} className="info"><span>{a}</span><em>{b}</em></li>)}
+        <li className="info"><span>references</span><em>{d.refs.length || '·'}</em></li>
       </ul>
-      <div className="tot"><span>total</span><b key={total}>€{total}</b></div>
+      <div className="tot"><span>total</span><b key={total}>€{eur(total)}</b></div>
       {children}
-      {note !== undefined ? note : <small>{p ? (edit ? 'a quote: she confirms the price after looking at your model' : `€${(total / 2).toFixed(2)} up front, the rest before delivery`) : 'pick a type to see the price'}</small>}
+      {note !== undefined ? note : <small>{t ? (quote ? 'a quote: she confirms the price after looking at your model' : `€${(total / 200).toFixed(2)} up front, the rest before delivery`) : 'pick a type to see the price'}</small>}
     </aside>
   )
 }
-export const totalOf = (d: Draft, extra: [string, number][] = []) => [...priceLines(d), ...extra].reduce((t, [, v]) => t + v, 0)
+
+/** saves the draft to the account 800 ms after the last change */
+function useAutosave(d: Draft, on: boolean, initial: Draft) {
+  const last = useRef(JSON.stringify(initial))
+  useEffect(() => {
+    const body = JSON.stringify(d)
+    if (!on || body === last.current) return
+    const t = setTimeout(() => { fetch('/api/c/draft', { method: 'PUT', headers: { 'content-type': 'application/json' }, body }).then((r) => { if (r.ok) last.current = body }).catch(() => {}) }, 800)
+    return () => clearTimeout(t)
+  }, [d, on])
+}
 
 export const IDEA = 'a sunset on a rooftop, me sitting on the edge with my legs hanging, soft and a little sad ♡'
 // what she does at each beat, where she stands (relative to the configurator), and what the form looks like
@@ -438,16 +390,18 @@ const WALK = ['what are we making', 'your idea', 'the shoot', 'references', 'ext
 const NEXT = '.dnav .btnp'
 const AIM: [number, string, string?][][] = [
   [[0, '.types button[data-k="0"]'], [0.8, NEXT]],
-  [[0, '.pane textarea'], [0.82, '.pane .seg button', 'just me'], [0.93, NEXT]],
+  [[0, '.pane textarea'], [0.93, NEXT]],
   [[0, '.qty button[aria-label="more"]'], [0.17, '.fmts button', '4:5'], [0.28, '.fmts button', '9:16'], [0.38, '.cast button', 'reokiy'], [0.48, '.cast button', 'mira'], [0.6, '.seg button', 'one of hers'], [0.76, '.seg button', 'sat 21:00'], [0.93, NEXT]],
   [[0, '.drop'], [0.93, NEXT]],
   [[0, '.xtras button', 'skip the line'], [0.4, '.xtras button', 'raw files'], [0.7, '.pane .fld input'], [0.93, NEXT]],
   [[0, '.seg button', 'socials'], [0.12, '.seg button', 'after 30 days'], [0.22, '.pane .fld input'], [0.36, '.checks button', '18'], [0.47, '.checks button', 'terms'], [0.62, '.send']],
   [],
 ]
-export function OrderRoom({ buddy, avatar }: { buddy: boolean; avatar: Avatar }) {
+const DEMO_LAST = 5
+export function OrderRoom({ buddy, avatar, initialDraft, startOpen }: { buddy: boolean; avatar: Avatar; initialDraft: Draft; startOpen: boolean }) {
   const [ref, p] = usePin<HTMLElement>()
   const n = CBEATS.length
+  const { config } = useCfg()
   const x = p * n
   const i = Math.min(n - 1, Math.floor(x))
   const lp = clamp(x - i)
@@ -457,26 +411,25 @@ export function OrderRoom({ buddy, avatar }: { buddy: boolean; avatar: Avatar })
   // the form, as she has filled it in at this point of the scroll
   // beats: 0 type, 1 idea, 2 the shoot, 3 references, 4 extras, 5 send, 6 sent
   const after = (k: number, at = 0) => i > k || (i === k && lp > at)
+  const nRefs = i < 3 ? 0 : i > 3 ? 4 : Math.min(4, Math.floor(lp * 5))
   const d: Draft = {
-    ...EMPTY,
-    type: i > 0 || lp > 0.45 ? 0 : null,
+    ...emptyDraft(),
+    type: i > 0 || lp > 0.45 ? 'photo' : null,
     idea: i < 1 ? '' : i > 1 ? IDEA : IDEA.slice(0, Math.round(clamp(lp * 1.3) * IDEA.length)),
-    people: after(1, 0.88) ? 'just me' : '',
-    qty: after(2, 0.15) ? 8 : 5,
-    format: [...(after(2, 0.25) ? ['4:5'] : []), ...(after(2, 0.35) ? ['9:16'] : [])],
-    cast: [...(after(2, 0.45) ? ['reokiy'] : []), ...(after(2, 0.55) ? ['mira'] : [])],
-    world: after(2, 0.7) ? 'one of hers' : '',
-    session: after(2, 0.85) ? 'sat 21:00' : '',
-    refs: i < 3 ? 0 : i > 3 ? 4 : Math.min(4, Math.floor(lp * 5)),
-    extras: [after(4, 0.1), false, after(4, 0.5)],
-    date: after(4, 0.8) ? 'before dec 20' : '',
-    usage: after(5, 0.1) ? 'socials' : 'personal',
-    gallery: after(5, 0.2) ? 'after 30 days' : 'yes',
-    credit: after(5, 0.3) ? '@mochi.vr' : '',
+    values: {
+      qty: after(2, 0.15) ? 8 : 5,
+      format: [...(after(2, 0.25) ? ['4-5'] : []), ...(after(2, 0.35) ? ['9-16'] : [])],
+      cast: [...(after(2, 0.45) ? ['reokiy'] : []), ...(after(2, 0.55) ? ['mira'] : [])],
+      where: after(2, 0.7) ? 'one-of-hers' : '',
+      session: after(2, 0.85) ? 'sat-21-00' : '',
+    },
+    refs: Array.from({ length: nRefs }, (_, k) => String(k)),
+    extras: [...(after(4, 0.1) ? ['skip-the-line'] : []), ...(after(4, 0.5) ? ['raw-files'] : [])],
+    date: after(4, 0.8) ? '2026-12-20' : '',
+    rights: { usage: after(5, 0.1) ? 'socials' : 'personal', gallery: after(5, 0.2) ? 'after-30-days' : 'yes', credit: after(5, 0.3) ? '@mochi.vr' : '', gift: false, giftTo: '' },
     adult: after(5, 0.45), terms: after(5, 0.55),
-    sent: i === 6,
   }
-  const step = Math.min(LAST, i)
+  const step = Math.min(DEMO_LAST, i)
   const pressing = i === 5 && lp > 0.7
   useEffect(() => {
     if (!pressing || !box.current) return
@@ -508,10 +461,14 @@ export function OrderRoom({ buddy, avatar }: { buddy: boolean; avatar: Avatar })
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aimKey])
-  const nextPress = i < LAST && target?.[1] === NEXT && lp > 0.96
+  const nextPress = i < DEMO_LAST && target?.[1] === NEXT && lp > 0.96
   // your turn: the same form, but yours to fill
-  const [mine, setMine] = useState<Draft | null>(null)
-  const [myStep, setMyStep] = useState(0)
+  const { client } = useCfg()
+  const [mine, setMine] = useState<Draft>(initialDraft)
+  const [open, setOpen] = useState(startOpen)
+  const [myStep, setMyStep] = useState(initialDraft.type ? 1 : 0)
+  useAutosave(mine, !!client, initialDraft)
+  const last = stepNames(config, mine).length - 1
   const b = CBEATS[i]
   return (
     <section ref={ref} id="order-page" className={`corder c${i}`}>
@@ -527,12 +484,12 @@ export function OrderRoom({ buddy, avatar }: { buddy: boolean; avatar: Avatar })
               </li>
             ))}
           </ol>
-          <button className="ghost" onClick={() => { setMine({ ...EMPTY }); setMyStep(0) }}>skip, let me do it →</button>
+          <button className="ghost" onClick={() => setOpen(true)}>skip, let me do it →</button>
         </div>
         <div className="cbox" ref={box}>
           <MascotSlot id="cs-order" w={200} h={200} shot="bust" className="om" />
-          <Configurator d={d} step={step} pressing={pressing} />
-          <div className={`dnav ${i >= LAST ? 'gone' : ''}`} aria-hidden="true">
+          <Configurator d={d} step={step} pressing={pressing} sent={i === 6 ? { number: 44, spot: '#3 in line · eta about 9 days' } : undefined} />
+          <div className={`dnav ${i >= DEMO_LAST ? 'gone' : ''}`} aria-hidden="true">
             <span className="ghost">← back</span>
             <span className={`btnp ${nextPress ? 'press' : ''}`}>next →</span>
           </div>
@@ -540,20 +497,20 @@ export function OrderRoom({ buddy, avatar }: { buddy: boolean; avatar: Avatar })
             <i key={aimKey} />
             <svg viewBox="0 0 24 24"><path d="M5 2.5v17.2l4.4-4.1 2.9 6.4 3.1-1.4-2.9-6.3h6z" fill="#fde8ef" stroke="#14040f" strokeWidth="1.6" strokeLinejoin="round" /></svg>
           </span>
-          {i === 3 && <span className="toss" key={d.refs} aria-hidden="true" style={{ backgroundImage: `url(${ALLP[(d.refs * 3 + 1) % ALLP.length]})` }} />}
+          {i === 3 && <span className="toss" key={nRefs} aria-hidden="true" style={{ backgroundImage: `url(${ALLP[(nRefs * 3 + 1) % ALLP.length]})` }} />}
           {i === 6 && <div className="party" aria-hidden="true">{Array.from({ length: 24 }, (_, k) => <i key={k} style={{ '--k': k } as React.CSSProperties} />)}</div>}
         </div>
         <span className="can" aria-hidden="true"><b>MANGO</b><i /><i /></span>
         {buddy && <div className="buddy b-order"><ModelSlot name={avatar.name} /></div>}
       </div>
-      {mine && (
+      {open && (
         <div className="mine" role="dialog" aria-label="your order">
           <div className="minebox">
-            <button className="x" onClick={() => setMine(null)} aria-label="close">✕</button>
-            <Configurator d={mine} step={myStep} go={setMyStep} set={(f) => setMine((v) => f(v ?? EMPTY))} />
+            <button className="x" onClick={() => setOpen(false)} aria-label="close">✕</button>
+            <Configurator d={mine} step={myStep} go={setMyStep} set={(f) => setMine(f)} />
             <div className="minenav">
               <button className="ghost" disabled={myStep === 0} onClick={() => setMyStep((s) => s - 1)}>← back</button>
-              {myStep < LAST && <button className="btnp" disabled={!canReach(mine, myStep + 1)} onClick={() => setMyStep((s) => s + 1)}>next →</button>}
+              {myStep < last && <button className="btnp" disabled={!canReach(config, mine, myStep + 1)} onClick={() => setMyStep((s) => s + 1)}>next →</button>}
             </div>
           </div>
         </div>

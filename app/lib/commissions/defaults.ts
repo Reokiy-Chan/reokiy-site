@@ -22,7 +22,7 @@ const shoot = (unit: string, included: number, step: number, max: number, eachCe
     { id: 'cast', kind: 'multi', label: "who's in it", look: 'cast', options: CAST.map(([n, color]) => opt(n, { color })) },
     { id: 'avatar', kind: 'link', label: 'and you?', hint: 'paste your vrchat avatar link', accept: ['avatar'] },
     { id: 'where', kind: 'choice', label: 'where', look: 'seg', options: ['let her choose', 'one of hers', 'yours'].map((w) => opt(w)) },
-    { id: 'worldUrl', kind: 'link', label: 'your world', hint: 'vrchat world link', accept: ['world'] },
+    { id: 'worldUrl', kind: 'link', label: 'your world', hint: 'vrchat world link', accept: ['world'], showIf: { id: 'where', is: 'yours' } },
     { id: 'session', kind: 'choice', label: 'live session', hint: 'optional', look: 'slots', options: SLOTS },
   ],
 })

@@ -288,3 +288,23 @@
 .ck .cbox .dnav .btnp,.ck .cbox .dnav .ghost{font-size:16px;padding:10px 22px}
 .ck .cbox .dnav .ghost{padding:4px 0}
 .ck .cbox .dnav{justify-content:flex-end;gap:22px;padding-right:calc(250px + 30px)}
+.ck .cfg .warn{font-size:12px;color:var(--straw,#f2c879)}
+.ck .cfg input[type=date]{color-scheme:dark}
+.ck .cfg a.send{text-decoration:none}
+/* link cards (ported from the lab order popup) */
+.ck .cfg .cards{display:flex;flex-wrap:wrap;gap:8px}
+.ck .cfg .lnk{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:10px;min-width:220px;max-width:320px;padding:6px 12px 6px 6px;border-radius:12px;background:var(--milk);border:1.5px solid var(--glass-line);color:var(--ink);text-decoration:none;font:500 13px/1.25 var(--fb);transition:transform .4s var(--back),border-color .3s;animation:ck-rise .5s var(--expo) both}
+.ck .cfg .lnk:hover{transform:translateY(-2px) rotate(-.6deg);border-color:var(--pink)}
+.ck .cfg .lnk > i{width:44px;height:44px;border-radius:8px;background:center/cover color-mix(in oklch,var(--ink) 8%,transparent);display:grid;place-items:center}
+.ck .cfg .lnk > i span{font:800 10px var(--fd);letter-spacing:.04em;text-transform:uppercase;opacity:.85}
+.ck .cfg .lnk .lt{display:grid;min-width:0}
+.ck .cfg .lnk .lt b,.ck .cfg .lnk .lt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck .cfg .lnk .lt b{font:800 14px var(--fd)}
+.ck .cfg .lnk .lt small{opacity:.55;font-size:11px}
+.ck .cfg .lnk em{font:800 13px var(--fd);font-style:normal}
+.ck .cfg .lnk.booth{border-color:color-mix(in oklch,#fc4d50 45%,transparent)}
+.ck .cfg .lnk.booth em{color:#fc4d50}
+.ck .cfg .lnk em.tag{font:700 10px var(--fb);text-transform:uppercase;letter-spacing:.1em;padding:2px 6px;border-radius:5px;background:#fc4d50;color:#fff}
+.ck .cfg .lnk.drive > i{background:#1fa463;color:#fff}
+.ck .cfg .lnk.mega > i{background:#d9272e;color:#fff}
+.ck .cfg .lnk.avatar > i,.ck .cfg .lnk.world > i{background:var(--night);color:#fde8ef}
