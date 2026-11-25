@@ -49,7 +49,6 @@ export default function MascotLayer({ ready }: { ready: boolean }) {
     const el = canvas.current
     let cancelled = false
     let dispose: (() => void) | undefined
-    let idle = 0
     const run = () => {
       if (cancelled) return
       import('../mascot/stage')
@@ -61,13 +60,10 @@ export default function MascotLayer({ ready }: { ready: boolean }) {
           if (!cancelled) setShow(false)
         })
     }
-    const ric = window.requestIdleCallback as typeof window.requestIdleCallback | undefined
-    if (ric) idle = ric(run, { timeout: 3000 })
-    else idle = window.setTimeout(run, 1)
+    // start right away: the gate is waiting on her (an idle callback could hold this back up to 3 s)
+    run()
     return () => {
       cancelled = true
-      if (ric) window.cancelIdleCallback(idle)
-      else clearTimeout(idle)
       dispose?.()
       if (getLoad().state !== 'off') setLoad({ state: 'pending', pct: 0 })
     }

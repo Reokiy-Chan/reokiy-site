@@ -20,6 +20,7 @@ import { RedeemProvider } from './components/RedeemPopup'
 import './styles/base.css'
 
 type Phase = 'gate' | 'loader' | 'done'
+const DESKTOP = '(min-width:768px) and (hover:hover) and (pointer:fine)'
 
 export default function Portfolio({ gated, images, live }: { gated: boolean; images: string[]; live: HeroLive }) {
   const [phase, setPhase] = useState<Phase>(gated ? 'gate' : 'loader')
@@ -50,6 +51,9 @@ export default function Portfolio({ gated, images, live }: { gated: boolean; ima
 
   return (
     <RedeemProvider>
+      {/* the 3D model starts downloading with the HTML, not after hydration (desktop only, same query as MascotLayer) */}
+      <link rel="preload" href="/mascot/serene/airi.glb" as="fetch" crossOrigin="anonymous" media={DESKTOP} />
+      <link rel="preload" href="/mascot/serene/mats.json" as="fetch" crossOrigin="anonymous" media={DESKTOP} />
       <TrackingBeacon />
       <div inert={phase !== 'done'}>
         <Nav />
@@ -62,7 +66,7 @@ export default function Portfolio({ gated, images, live }: { gated: boolean; ima
           <Commissions />
           <Raffles />
           <Music />
-          <Links live={live} discord={discord} />
+          <Links live={live} discord={discord} images={images} />
         </main>
       </div>
       <MascotLayer ready />

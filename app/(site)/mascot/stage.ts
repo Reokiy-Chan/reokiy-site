@@ -121,7 +121,19 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
       applyLilMaterials(root, mats, base, rig, { maxTextures: renderer.capabilities.maxTextures, manager, sticker: true })
       if (!started) resolve()
     })
+    // Shader programs don't depend on texture pixels: compile them (seconds for lil + PCSS) while the textures download.
+    // Compiled with the scene's lights so the programs match the real render. No first-frame hitch.
+    const compiled = renderer.compileAsync(root, new THREE.PerspectiveCamera(FOV, 1, 0.1, 50), scene)
     await texReady
+    // upload every texture now, before she is revealed, instead of on her first frame
+    const uploaded = new Set<import('three').Texture>()
+    root.traverse((o) => {
+      const m = (o as import('three').Mesh).material
+      for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
+        const u = (mat as import('three').ShaderMaterial).uniforms
+        if (u) for (const k in u) { const v = u[k]?.value as import('three').Texture | null; if (v?.isTexture && !uploaded.has(v)) { uploaded.add(v); renderer.initTexture(v) } }
+      }
+    })
     scene.add(root)
     cleanups.push(() => {
       root.traverse((o) => {
@@ -176,8 +188,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     }
     frameShot('full')
 
-    // Compile every shader before the first reveal: no first-frame hitch.
-    await renderer.compileAsync(scene, camera)
+    await compiled
     if (disposed) throw new Error('disposed')
     setLoad({ state: 'ready', pct: 100 })
 

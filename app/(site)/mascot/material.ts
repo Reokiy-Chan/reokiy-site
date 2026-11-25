@@ -322,7 +322,9 @@ export function applyLilMaterials(root: THREE.Object3D, mats: MatsJson, base: st
   const byName = new Map(mats.map((m) => [m.name, m]))
   const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
   white.needsUpdate = true
-  const texLoader = new THREE.TextureLoader(opts.manager)
+  // ImageBitmaps decode off the main thread; an <img> decodes on upload, which froze the first frame for ~1 s.
+  // No flip / no premultiply = the same pixels the <img> path gave with flipY false.
+  const texLoader = new THREE.ImageBitmapLoader(opts.manager).setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none' })
   const texCache = new Map<string, THREE.Texture>()
   const baseUrl = base.replace(/\/$/, '')
 
@@ -331,7 +333,8 @@ export function applyLilMaterials(root: THREE.Object3D, mats: MatsJson, base: st
     const k = entry.tex + srgb
     let t = texCache.get(k)
     if (!t) {
-      t = texLoader.load(`${baseUrl}/${entry.tex}`)
+      const nt = (t = new THREE.Texture())
+      texLoader.load(`${baseUrl}/${entry.tex}`, (bmp) => { nt.image = bmp; nt.needsUpdate = true })
       t.flipY = false
       t.wrapS = t.wrapT = THREE.RepeatWrapping
       t.anisotropy = 8
