@@ -32,33 +32,19 @@ Everything still pending, written so a fresh session can pick it up without the 
 - CSS scope: every selector starts with `#<section-id>` and keyframes are prefixed `<id>-`. Lab CSS is scoped under `.ck`, with `ck-` keyframes.
 - Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
-## 1. Mascot polish plan (main site) · in progress
+## 1. Mascot polish plan (main site) · done
 
-- Plan: `docs/superpowers/plans/2026-11-25-mascot-polish.md`
-- Spec: `docs/superpowers/specs/2026-11-25-mascot-polish-design.md`
-- Ledger and briefs, git-ignored: `.superpowers/sdd/2026-11-25-mascot-polish/progress.md` (read it before resuming; resume with the subagent-driven-development skill).
+All 8 tasks and their review/fix waves are committed: from `ce04a38` to `200829b`. The ledger is `.superpowers/sdd/2026-11-25-mascot-polish/progress.md`.
 
-| Task | State |
-|---|---|
-| 1 Canvas lives in the shown slot | Done: `ce04a38`. Concerns go to T3 and T4: intro slots stay on the fixed layer; the canvas sits at z 1 inside `.m`; the bleed may add bottom scroll. |
-| 2 Travel between slots | Committed as `edeffee`. `.superpowers/mascot-role/links.mjs` fails **v1 and v2** (hover bubble null, pose sitWave, data-reach count 0), but the baseline check showed it **also fails with `ce04a38`'s stage.ts**: travel did not cause it. It is a **pre-existing** break (from the mascot-role fix wave or before), or a stale test expectation; root cause unknown. Next: bisect the commits between the mascot-role plan and `ce04a38` with links.mjs, fix it as its own commit, then do the 1+2 review. |
-| Review of 1+2 | Pending, after the links fix. |
-| 3 Bigger slots, soft edges (`fade`) | Pending |
-| 4 Gate → loader → hero continuity | Pending |
-| 5 Music sleep on the platter | Pending |
-| 6 Knock gag with the model (slot `kn`, pose `knockScreen`) | Pending |
-| 7 Nav swing (`nv`, `hangNav`, `dropFall`) | Pending |
-| 8 Full check and screenshots | Pending |
-| Final review and fix wave | Pending |
-
-Also pending here:
-- Convert `fallbacks.mjs` (9 browser launches) and `links.mjs` to `lib/browser.mjs`: one browser each, GPU.
-- Parked minors from the earlier mascot-role plan:
-  - the won-marking test needs a mock seam;
-  - the page can scroll behind a dialog;
-  - hover direction in `#links`;
-  - Music does not re-check `mascotOn` when the model loads late.
-- The earlier dev server on :3475 got stuck in a Fast Refresh reload loop (about 67 reloads in 15 s). Restarting it fixed it. If tests die in boot (`#gyes` timeout), restart the server first.
+Open points:
+- **Owner decision:** in the hero, she covers the "y" in "reokiy" when she lands. Should she move?
+- Raffles v2 stands inside the dome, not on top of it. Commissions v2 now shares v0's spot. Both are for the owner to judge.
+- Minor:
+  - the hero landing falls a little diagonally;
+  - a bust gains or loses its fade abruptly at the travel handoff;
+  - `#shm` is only 4 px over the floor at 1440;
+  - in `#links`, if the cursor already rests on a row when she arrives mid-hold, she doesn't pick it up.
+- Dev-only: after HMR she can render standing while `__pose()` reports another pose, because `director.ts` gets duplicated.
 
 ## 2. commissions.reokiy.com · planning (nothing is built yet)
 
