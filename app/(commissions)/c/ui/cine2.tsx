@@ -7,6 +7,8 @@ import { Pat } from './scenes'
 import { ModelSlot, type Avatar } from './cine'
 import { sniff, LinkCard, URL_RE as URLS, useBooth, useBoothCents, eur } from './links'
 import FieldInput from './FieldInput'
+import Gate from './Gate'
+import type { GateInfo } from '../../../lib/commissions/queue'
 import { canReach, priceLines, totalCents, ideaBoothIds, defaultValues, emptyDraft } from '../../../lib/commissions/price'
 import type { Draft, Field, Line, Opt, ShopConfig, TypeConfig } from '../../../lib/commissions/types'
 
@@ -369,7 +371,7 @@ function useAutosave(d: Draft, on: boolean, initial: Draft) {
   const last = useRef(JSON.stringify(initial))
   useEffect(() => {
     const body = JSON.stringify(d)
-    if (!on || body === last.current) return
+    if (!on || body === last.current || (!d.type && !d.idea)) return
     const t = setTimeout(() => { fetch('/api/c/draft', { method: 'PUT', headers: { 'content-type': 'application/json' }, body }).then((r) => { if (r.ok) last.current = body }).catch(() => {}) }, 800)
     return () => clearTimeout(t)
   }, [d, on])
@@ -398,7 +400,7 @@ const AIM: [number, string, string?][][] = [
   [],
 ]
 const DEMO_LAST = 5
-export function OrderRoom({ buddy, avatar, initialDraft, startOpen }: { buddy: boolean; avatar: Avatar; initialDraft: Draft; startOpen: boolean }) {
+export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { buddy: boolean; avatar: Avatar; initialDraft: Draft; startOpen: boolean; gate: GateInfo }) {
   const [ref, p] = usePin<HTMLElement>()
   const n = CBEATS.length
   const { config } = useCfg()
@@ -468,6 +470,22 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen }: { buddy: b
   const [open, setOpen] = useState(startOpen)
   const [myStep, setMyStep] = useState(initialDraft.type ? 1 : 0)
   useAutosave(mine, !!client, initialDraft)
+  const [gateNow, setGateNow] = useState(gate)
+  const [sent, setSent] = useState<Sent | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const onSend = async () => {
+    setBusy(true); setErr('')
+    const r = await fetch('/api/c/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(mine) }).then((x) => x.json()).catch(() => ({ ok: false, error: 'could not reach the shop, try again' }))
+    setBusy(false)
+    if (!r.ok) setErr(r.error ?? 'something went wrong')
+    else if (r.waitlisted) setGateNow({ ...gate, state: 'waiting', place: r.place, waiting: gate.waiting + 1 })
+    else setSent({ number: r.number, spot: `#${r.ahead + 1} in line · eta about ${r.estimate} days` })
+  }
+  const close = () => {
+    setOpen(false)
+    if (sent) { setGateNow({ ...gate, state: 'limit', order: sent.number }); setSent(null); setMine(emptyDraft()); setMyStep(0) }
+  }
   const last = stepNames(config, mine).length - 1
   const b = CBEATS[i]
   return (
@@ -503,18 +521,18 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen }: { buddy: b
         <span className="can" aria-hidden="true"><b>MANGO</b><i /><i /></span>
         {buddy && <div className="buddy b-order"><ModelSlot name={avatar.name} /></div>}
       </div>
-      {open && (
+      {open && (gateNow.state !== 'ok' ? <Gate info={gateNow} client={client} onClose={() => setOpen(false)} /> : (
         <div className="mine" role="dialog" aria-label="your order">
           <div className="minebox">
-            <button className="x" onClick={() => setOpen(false)} aria-label="close">✕</button>
-            <Configurator d={mine} step={myStep} go={setMyStep} set={(f) => setMine(f)} />
-            <div className="minenav">
+            <button className="x" onClick={close} aria-label="close">✕</button>
+            <Configurator d={mine} step={myStep} go={setMyStep} set={(f) => setMine(f)} sent={sent ?? undefined} send={{ onSend, busy, error: err }} />
+            <div className="minenav" hidden={!!sent}>
               <button className="ghost" disabled={myStep === 0} onClick={() => setMyStep((s) => s - 1)}>← back</button>
               {myStep < last && <button className="btnp" disabled={!canReach(config, mine, myStep + 1)} onClick={() => setMyStep((s) => s + 1)}>next →</button>}
             </div>
           </div>
         </div>
-      )}
+      ))}
     </section>
   )
 }

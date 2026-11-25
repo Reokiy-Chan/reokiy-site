@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react'
 import AgeGate, { ageRemembered, setAgeCookie } from '../../../(site)/components/AgeGate'
+import type { GateInfo } from '../../../lib/commissions/queue'
 import type { Draft, ShopConfig } from '../../../lib/commissions/types'
 import { Shell, setPose, say } from './kit'
 import { TopBar, Hero, Models, Flow, Constellation, AskMe, type Avatar } from './cine'
@@ -13,7 +14,7 @@ const AVATARS: Avatar[] = [
   { id: 'b', name: '[COLLAB TWO]', for: '@[client]', kind: 'custom build', tone: 'var(--lilac)', pics: [1, 3, 5], scene: 'back to back', pose: 'cheekyCover', line: 'we look sooo good' },
 ]
 
-export default function Landing({ config, gated, client, draft, startOpen, estimates }: { config: ShopConfig; gated: boolean; client: ClientInfo | null; draft: Draft; startOpen: boolean; estimates: Record<string, number> }) {
+export default function Landing({ config, gated, client, draft, startOpen, estimates, gate }: { config: ShopConfig; gated: boolean; client: ClientInfo | null; draft: Draft; startOpen: boolean; estimates: Record<string, number>; gate: GateInfo }) {
   const [gateOpen, setGateOpen] = useState(gated)
   // like the main site: the page is locked while the 18+ gate is up; a remembered age skips it
   useLayoutEffect(() => {
@@ -39,7 +40,7 @@ export default function Landing({ config, gated, client, draft, startOpen, estim
           <Models avatars={AVATARS} chosen={chosen} onChoose={choose} />
           <Flow avatar={av} onJoin={onJoin} />
           <Products />
-          <OrderRoom buddy={joined} avatar={av} initialDraft={draft} startOpen={startOpen} />
+          <OrderRoom buddy={joined} avatar={av} initialDraft={draft} startOpen={startOpen} gate={gate} />
           <Constellation />
           <AskMe faq={config.faq} />
           <Footer buddy={joined} avatar={av} />
