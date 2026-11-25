@@ -40,7 +40,7 @@ function lines(acts: { name: string; type: number; details?: string; state?: str
   return out
 }
 
-export default function Links({ live, discord }: { live: HeroLive & { url?: string }; discord: ReturnType<typeof useDiscord> }) {
+export default function Links({ live, discord, images = [] }: { live: HeroLive & { url?: string }; discord: ReturnType<typeof useDiscord>; images?: string[] }) {
   const root = useRef<HTMLElement>(null)
   const head = useRef<HTMLHeadingElement>(null)
   const slotEl = useRef<HTMLElement>(null)
@@ -69,6 +69,10 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
   const [cap, setCap] = useState(MASCOT_IDLE)
   const [pfp, setPfp] = useState('/images/logo-1024.webp')
   const [pa, setPa] = useState(0)
+  // Background rotation: starts only once the section is near the viewport; reduced motion keeps one still image.
+  const [bgOn, setBgOn] = useState(false)
+  const [bi, setBi] = useState(0)
+  const [bseen, setBseen] = useState<Set<number>>(() => new Set())
 
   const status = data?.discord_status
   const items = data ? lines(data.activities, data.spotify) : FALLBACK_ACTIVITIES
@@ -80,6 +84,28 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
     setOn(mascotOn())
     return onMascotOn(setOn)
   }, [])
+
+  useEffect(() => {
+    const el = root.current
+    if (!el || !images.length) return
+    const io = new IntersectionObserver((es) => es.forEach((x) => x.isIntersecting && setBgOn(true)), { rootMargin: '600px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [images.length])
+  useEffect(() => {
+    if (!bgOn || !images.length) return
+    setBseen((s) => {
+      const n = new Set(s)
+      n.add(bi)
+      if (!reducedMotion()) n.add((bi + 1) % images.length)
+      return n.size === s.size ? s : n
+    })
+  }, [bgOn, bi, images.length])
+  useEffect(() => {
+    if (!bgOn || images.length < 2 || reducedMotion()) return
+    const t = setInterval(() => setBi((k) => (k + 1) % images.length), 5000)
+    return () => clearInterval(t)
+  }, [bgOn, images.length])
 
   const acts = () => here && !!cancel && mascotOn() && !reducedMotion() && matchMedia('(min-width:768px)').matches
   const actsRef = useRef(acts)
@@ -253,6 +279,13 @@ export default function Links({ live, discord }: { live: HeroLive & { url?: stri
 
   return (
     <section id="links" ref={root} className={isLive ? 'islive' : undefined} data-v={v ?? undefined} data-on={on ? '' : undefined}>
+      {images.length > 0 && (
+        <div className="lbg" aria-hidden="true">
+          {images.map((src, i) => (
+            <i key={src} className={i === bi ? 'on' : undefined} style={{ backgroundImage: bseen.has(i) ? `url(${src})` : undefined, animationDelay: `-${i * 3}s` }} />
+          ))}
+        </div>
+      )}
       <span className="bigword">links</span>
       <h2 className={split ? 'split in' : 'split'} ref={head} aria-label="links">
         {[...'links'].map((ch, i) => (
