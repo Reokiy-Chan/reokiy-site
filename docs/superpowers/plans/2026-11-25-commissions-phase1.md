@@ -230,6 +230,7 @@ public/commissions-sw.js               push service worker for the commissions o
 - Produces:
   - `GET` and `PUT /api/c/draft`. Signed in only. One draft per client, in `reokiy:commissions:drafts`, keyed by the Discord id. Autosave is debounced to 800 ms.
   - `FieldInput({ field, value, onChange, readOnly })` renders each `kind` with its `look`, using the mockup's styles: the qty stepper, ratio tiles, cast chips, tall seg, grid2 checkboxes, link with card, links list with ✕, slots in the local timezone.
+  - A "need it by" date earlier than `estimateDays` shows a warning that suggests skip the line (spec "Price").
   - "skip, let me do it" and `?type=` open the configurator. When signed out, the first step asks to sign in with Discord (spec "Entry").
 - [ ] **Step 1:** Implement it.
 - [ ] **Step 2:** Verify with Playwright on dev:safe, signed in as the dev client:
@@ -256,6 +257,7 @@ public/commissions-sw.js               push service worker for the commissions o
     5. creates the order with `incr('reokiy:commissions:seq')`. Order numbers start at 43, to match the mockup.
   - `Order = { id, number, clientId, client: {name, avatar}, type, draft, lines: Line[], totalCents, status, quote?: {cents, state: 'sent'|'accepted'|'declined'}, payments: { deposit: Pay, rest: Pay }, thread: Msg[], previews: Preview[], rounds, delivery?: { codeId }, createdAt, events: Ev[], skipLine: boolean }`
   - Queue order: skip-the-line orders that haven't started come first, keeping their own order between them. Everything else is first in, first out.
+  - `estimateDays(cfg, orders: Order[], type: string, ahead: number): number`. Manual per type, or automatic: the average days from creation to the first `finished` status over the last 10 finished orders of that type, times (`ahead` + 1). Defaults to 7 with no history. Shown on the gate, the sent screen and the popup.
   - `joinWaitlist(clientId)` and `leaveWaitlist(clientId)`, first in, first out, in `reokiy:commissions:waitlist`.
   - `Gate` shows closed / full / banned / limit, with the copy in the spec's "Pages not mocked yet". The main session mocks it before this task starts.
 - [ ] **Step 1:** Write the tests:
@@ -319,6 +321,7 @@ public/commissions-sw.js               push service worker for the commissions o
   - The popup GETs the order. The `news` it plays are the events returned by `seen`, mapped to the status `act`.
   - Client actions:
     - "i've paid": notifies the owner.
+    - Accept or decline a quote: accepting takes a slot with `claimSlot`, or joins the waitlist when full.
     - Message.
     - Love or changes, with pins. From round 3, the client must accept `roundCents`.
     - Edit: only while the status is the first one.
