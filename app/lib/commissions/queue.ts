@@ -75,7 +75,7 @@ export async function joinWaitlist(clientId: string): Promise<number> {
 }
 export const leaveWaitlist = (clientId: string) => store.hdel('waitlist', clientId)
 
-export type GateInfo = { state: Verdict | 'waiting'; slots: { taken: number; max: number }; waiting: number; place: number | null; until: number | null; estimate: number; order: number | null }
+export type GateInfo = { state: Verdict | 'waiting'; slots: { taken: number; max: number }; waiting: number; place: number | null; until: number | null; estimate: number; order: number | null; open: boolean }
 /** what the client sees before the configurator */
 export async function gateInfo(cfg: ShopConfig, clientId: string | null): Promise<GateInfo> {
   const [orders, ban, wl] = await Promise.all([listOrders(), clientId ? getBan(clientId) : null, waitlist()])
@@ -86,7 +86,7 @@ export async function gateInfo(cfg: ShopConfig, clientId: string | null): Promis
   return {
     state: (v === 'closed' || v === 'full') && place !== null ? 'waiting' : v,
     slots: { taken, max: cfg.capacity.max }, waiting: Object.keys(wl).length, place, until: ban?.until ?? null,
-    estimate: estimateDays(cfg, orders, cfg.types[0]?.key ?? '', 0), order: own.sort((a, b) => b.createdAt - a.createdAt)[0]?.number ?? null,
+    open: cfg.capacity.open, estimate: estimateDays(cfg, orders, cfg.types[0]?.key ?? '', 0), order: own.sort((a, b) => b.createdAt - a.createdAt)[0]?.number ?? null,
   }
 }
 

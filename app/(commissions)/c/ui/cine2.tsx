@@ -507,6 +507,10 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
     if (sent) { setGateNow({ ...gate, state: 'limit', order: sent.number }); setSent(null); setMine(emptyDraft()); setMyStep(0) }
   }
   const last = stepNames(config, mine).length - 1
+  // full: quotes take no slot until accepted, so they still go through; closed, banned and limit block everything
+  const quoteType = config.types.find((t) => t.pricing === 'quote')
+  const isFull = gateNow.state === 'full' || (gateNow.state === 'waiting' && gateNow.slots.taken >= gateNow.slots.max)
+  const gateBlocks = gateNow.state !== 'ok' && !(isFull && gateNow.open && !!quoteType && mine.type === quoteType.key)
   const b = CBEATS[i]
   return (
     <section ref={ref} id="order-page" className={`corder c${i}`}>
@@ -541,7 +545,7 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
         <span className="can" aria-hidden="true"><b>MANGO</b><i /><i /></span>
         {buddy && <div className="buddy b-order"><ModelSlot name={avatar.name} /></div>}
       </div>
-      {open && (gateNow.state !== 'ok' ? <Gate info={gateNow} client={client} onClose={() => setOpen(false)} /> : (
+      {open && (gateBlocks ? <Gate info={gateNow} client={client} onClose={() => setOpen(false)} quote={quoteType?.name.toLowerCase()} onQuote={() => quoteType && (setMine({ ...mine, type: quoteType.key, values: defaultValues(quoteType), extras: [] }), setMyStep(1))} /> : (
         <div className="mine" role="dialog" aria-label="your order">
           <div className="minebox">
             <button className="x" onClick={close} aria-label="close">✕</button>

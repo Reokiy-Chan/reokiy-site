@@ -12,7 +12,7 @@ type View = 'closed' | 'full' | 'waiting' | 'banned' | 'limit'
 const DISCORD = 'M20 4.5a17 17 0 0 0-4.3-1.3l-.5 1a16 16 0 0 0-4.4 0l-.5-1A17 17 0 0 0 6 4.5C3.3 8.6 2.5 12.6 2.9 16.5a17 17 0 0 0 5.2 2.6l1.1-1.8-1.7-.8.4-.3a12 12 0 0 0 10.2 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.5-4.5-.8-8.5-3.1-12zM9.3 14.1c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm5.4 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z'
 const day = (t: number) => new Date(t).toLocaleDateString('en', { month: 'short', day: 'numeric' }).toLowerCase()
 
-export default function Gate({ info, client, onClose }: { info: GateInfo; client: ClientInfo | null; onClose: () => void }) {
+export default function Gate({ info, client, onClose, quote, onQuote }: { info: GateInfo; client: ClientInfo | null; onClose: () => void; quote?: string | null; onQuote?: () => void }) {
   const [view, setView] = useState<View>(info.state === 'ok' ? 'closed' : info.state)
   const [place, setPlace] = useState(info.place ?? 0)
   const [waiting, setWaiting] = useState(info.waiting)
@@ -59,6 +59,7 @@ export default function Gate({ info, client, onClose }: { info: GateInfo; client
               ) : (
                 <a className="btnp dc" href="/api/auth/discord/login?returnTo=/c%3Forder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={DISCORD} /></svg>sign in to join the waitlist</a>
               )}
+              {info.open && quote && onQuote && <button className="ghostb" onClick={onQuote}>full for photos and video · {quote}s still take quotes →</button>}
               <a className="ghost" href="#order" onClick={onClose}>look around meanwhile ↓</a>
             </>
           )}
@@ -71,6 +72,7 @@ export default function Gate({ info, client, onClose }: { info: GateInfo; client
               <button className="ghostb" onClick={leave}>leave the waitlist</button>
             </div>
           )}
+          {view === 'waiting' && info.open && slots.taken >= slots.max && quote && onQuote && <button className="ghostb" onClick={onQuote}>{quote}s still take quotes meanwhile →</button>}
           {view === 'banned' && <a className="ghost" href="#discord">write to her on discord →</a>}
           {view === 'limit' && <a className="btnp" href="#your-order" onClick={onClose}>{info.order ? `open #${String(info.order).padStart(4, '0')}` : 'open your order'} →</a>}
         </div>
