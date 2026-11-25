@@ -166,7 +166,8 @@ They come as per-type custom steps (photo set, video, avatar edit), plus a "righ
 | The shoot | World | photo, video | VRChat world link (shown as a card) or "let her choose" |
 | The shoot | Live session | photo, video | optional; pick a time slot to shoot together in VRChat, in the client's timezone |
 | The model | Base model | avatar edit | **required**, and it must be a Booth link (validated and shown as a Booth card with photo, ID and price) |
-| The model | Options | avatar edit | checkboxes with a price each: SPS, toggles/outfit swap, physbones tuning, face tracking, GoGo Loco, Quest/Android version (the admin edits the list) |
+| The model | Options | avatar edit | checkboxes with a price each: SPS, toggles/outfit swap, physbones tuning, face tracking (the admin edits the list). GoGo Loco and Quest/Android were removed (owner) |
+| The model | Assets | avatar edit | Booth products to add (outfits, props): pasted as Booth links, shown as cards, each one's price added to the total automatically (see "Round 2") |
 | The model | Avatar files | avatar edit | a link (drive, mega) or an upload of the unitypackage, plus "what to change" |
 | Rights | Usage | all | personal / posting on socials / commercial (commercial has a surcharge) |
 | Rights | Gallery permission | all | can she post it in her gallery: yes / after 30 days / never (never has a surcharge) |
@@ -199,10 +200,144 @@ The client's order, shown as a **popup** (owner) over the commissions site. It p
 6. **Preview:** the owner uploads it in the admin. Images get the owner's **watermark** and lower quality on the server. Videos stream at low resolution with the watermark on top and no download (designer call). "love it" or "changes". **Rounds are counted**: from the third, a change round costs an extra price set per type in the admin, which the client accepts before sending it.
 7. **Delivery:** the redeem code (bound to their account), then the review form.
 
+## Round 2 (owner, 2026-11-25)
+
+Changes after the owner reviewed the configurator and the order popup. The mockup has them (commits `364b4a0`, `a68b26e`, `70549f4`).
+
+**Configurator**
+- **Steps lock and unlock** in the rail as they become possible:
+  - nothing after "type" until a type is picked;
+  - nothing after "your idea" until it has text;
+  - for an avatar edit, nothing after "the model" until the base model is a valid Booth link.
+
+  Locked steps show a lock, and unlocking pops. Unlocked steps are clickable. "next" stays disabled while the next step is locked.
+- **Links in the idea are recognized as you type** and shown as cards.
+  - Avatar edit: Booth links move to the assets of "the model" step on their own, tagged "goes to the model step".
+  - Photo and video: they show as "outfit / props".
+- **Assets** (avatar edit, in "the model"): Booth product links, one card each, removable. Each asset's price goes into the total as its own line.
+  - Booth prices are in yen. The server reads the item's public data and converts it with a JPY to EUR rate set in the admin, rounded up to the euro (designer call).
+  - An item whose price can't be read counts as €0 and is flagged for the owner.
+- **"Skip the line"** replaces "rush, 48 h" and "rush, 1 week": the order goes first among the orders that haven't started.
+  - It has a price per type.
+  - Several skip-the-line orders keep their order among themselves (designer call).
+  - The "need it by" warning now suggests skip the line.
+- **License vs usage:** each question appears once.
+  - Avatar edit: asks for the license tier in "the model" and doesn't ask "what's it for" on send.
+  - Photo and video: ask usage on send.
+- The landing page demo shows:
+  - the steps as a list on the left, with the current one open, its caption and progress;
+  - a hand that points at each field as she fills it in;
+  - a "next" button that gets pressed.
+
+**Order popup**
+- The body is **the configurator's own shell**: the same rail (payments, chat, your order, preview, your files), panes and summary.
+- **"your order"** shows every step of the configurator stacked, with the same controls. Editable while the order is "new", read-only after that.
+- The summary is the configurator's, plus:
+  - the lines the order picked up later (a discount code, an extra change round);
+  - "paid" and "due now".
+
+  The deposit and the rest are each **half of the real total**.
+
+## Admin commissions area (designer calls, 2026-11-25)
+
+A new room for the **commissions** key in the admin console (direction E, "broadcast console"). Today that key is locked as "soon". Only accounts with the new **commissions** permission see it. The main session mocks the visual design and the owner approves it before it gets built.
+
+**1. The board** (the room's home)
+- **The shop sign:** OPEN / CLOSED, slots used out of the capacity, the waitlist count, and the bot state (online or offline, DMs waiting). The owner can flip it by hand, and it closes by itself when full.
+- **A kanban** with one column per status, in the owner's order. Each card shows:
+  - the order number, and the client's Discord avatar and name;
+  - the type, the total and what's paid;
+  - Booth tags (base model and assets);
+  - "need it by" or skip the line;
+  - unread messages;
+  - "DM not delivered" if the last DM failed.
+- To move an order, drag its card to another column or press its **next step** button. The client gets notified with that status's text: on the order page, by push, and by DM in phase 2.
+- Filters: type, unpaid, waiting for a price, unread, orders left behind by banned clients.
+
+**2. The order** (opens from a card, in the same room)
+- **The client's order**, shown with the configurator's own step bodies (`StepBody`) and editable by the owner, plus the references at full size.
+- **Price:**
+  - fixed types show the computed total, and the owner can adjust it with a reason;
+  - quote types get a price field and "send quote", with the states sent, accepted, declined.
+- **Payments:** the deposit and the rest, each with "mark paid", the method and the date. The client's "i've paid" notices show up here first.
+- **Thread:** the same conversation the client sees. The owner writes, attaches images, and sees for each message whether the DM was delivered.
+- **Preview:**
+  - images: the server lowers the quality and applies the watermark (the logo scattered, with a seeded pattern per round);
+  - video: streams at low resolution with the watermark on top.
+
+  Rounds are counted. From the third, the client is asked to accept the extra round's price.
+- **Delivery:** the owner pastes the delivery link. The system creates a single-use redeem code bound to the client's Discord ID and sends it.
+- **Client box:** past orders, a private note, ban (until a date or permanent), and their active orders out of the per-client limit.
+- **Cancel or refund:** a status plus a note.
+
+**3. Shop settings**
+- **Statuses:** for each one:
+  - name, order and the text the client sees;
+  - the act she plays on the order page (kick, stamp, mail, push, curtain, throw);
+  - the flags "counts as active" and "finished".
+- **Types:** for each one:
+  - name, pricing mode (fixed or quote) and base price;
+  - quantity: unit, how many are included, step, max and price per step;
+  - extras with their prices (skip the line among them) and the price of an extra change round;
+  - the **custom steps** and their fields. The kinds are text, choice, multi-choice, number, date, link, file and checkbox; a link can be restricted, for example "booth only". Each field can have a price.
+- **Rights:**
+  - usage options and their surcharges;
+  - gallery options and their surcharges;
+  - the license tiers (name, short text, link to the license page).
+- **Capacity:**
+  - max active orders and the per-client active limit;
+  - auto close when full, and manual open/close;
+  - the queue estimate: automatic, or a manual time per type.
+- **Payment methods:** name, link or handle, note.
+- **Booth:** the JPY to EUR rate.
+
+**4. Content**
+- Reviews: approve, hide, add by hand.
+- The gallery: items per type, picked from delivered orders whose client allowed it, or uploaded.
+- FAQ: question, answer, and keywords for "ask me".
+- The TOS and the license text, in markdown.
+
+**5. People waiting**
+- The waitlist: first in, first out, with "notify all" when the shop opens.
+- Abandoned drafts: client, type, last step, age.
+
+**Discount codes** are made in the existing **rewards** room, as a new reward kind "commission discount": €X or X% off, optionally limited to one type. The client enters it on the send step.
+
+## Pages not mocked yet (designer calls)
+
+| Page | Phase | What it is |
+|---|---|---|
+| Closed / full gate | 1 | Shown instead of the configurator when the shop is closed or full: the sign flipped to CLOSED, why, an estimate of when it opens, and "join the waitlist" (Discord login). Her pose: hanging the sign. Banned clients and clients at their limit get their own message here (see "Entry"). |
+| Waitlist | 1, inside the gate | Your place, "we'll dm you when it opens", and "leave the waitlist". |
+| TOS | 1 | One long page from the admin's markdown, with an index. The send step's checkbox links to it. The license text is a section of it with its own anchor. |
+| Public queue | 3 | Anonymous: one row per active order (type, status, "#3 in line"), the estimate per type and the OPEN/CLOSED sign. If you're signed in, your own order is highlighted. |
+| Gallery | 3 | By type: a masonry of delivered work the clients allowed, each with its type and date. Clicking opens it large, with the review if there is one. |
+
+## Phase 1 scope (of the 3 phases)
+
+**In phase 1:**
+- The site for the client:
+  - the landing page, built from the mockup;
+  - the configurator, with real drafts and sending;
+  - the gates;
+  - the order popup: payments, thread, your order, preview and files;
+  - the TOS page.
+- The admin room: board, order, shop settings and people waiting. Content limited to FAQ and TOS.
+- Discount codes.
+- Discord login for real.
+- Notifications on the order page and by Web Push.
+- References and previews in private Blob.
+- The change on the main site.
+
+**Phase 2:** the Discord bot, DMs, DM replies going into the thread, "DM not delivered" and "bot offline".
+
+**Phase 3:** reviews, the gallery, the public queue, polish.
+
 ## Still open
 
-- The client's **order page** (status, payments, thread, files, redeem code) is not mocked yet. An earlier idea the owner liked: she acts on the order as it moves (kicks the queue number, stamps "paid", cranks the progress bar, pulls the cover off the preview, throws the code).
-- Not mocked: the gallery by type, the TOS page, the public queue view, the waitlist when full, the admin area.
+- Mockups still to make: the admin room (before building it), the closed/full gate, the TOS page. The gallery and public queue wait for phase 3.
+- The license text for the models (owner writes it).
+- Open questions for the owner: the JPY to EUR rate (set by hand or updated from a source); whether skip the line has a limit of orders at once.
 - Multi-model renderer support for the collab avatars.
 - Prices, add-ons, copy and reviews in the mockup are placeholders.
 
