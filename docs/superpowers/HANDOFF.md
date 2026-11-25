@@ -81,7 +81,7 @@ Also pending here:
 - Configurator planned.
 - Order page planned and turned into a popup.
 
-**Waiting on the owner:** approval of the order popup mockup. It was just shown, with no answer yet.
+**Waiting on the owner:** the order popup mockup is **not approved**: the owner wants changes (not specified yet; ask what).
 
 **Still to plan, in this order:**
 1. **The admin commissions area**, inside the existing admin console (`docs/superpowers/specs`, admin redesign "direction E broadcast console"). It covers:
@@ -98,11 +98,11 @@ Also pending here:
    - abandoned drafts.
 2. **Not mocked yet:** gallery by type, TOS page, public queue view, waitlist when full.
 3. **Main-site change:** "request a slot" opens `https://commissions.reokiy.com/?type=<photo|edit|video>` in a new tab, synchronously. The mascot plays a "hands you the ticket" act, and `CommissionPopup` is deleted.
-4. **Phasing:** asked, not answered. The designer recommends 3 phases:
+4. **Phasing:** decided, 3 phases:
    - (1) landing, configurator, orders, order popup and admin, with web and push notifications only;
    - (2) the Discord bot (`services/bot/` on the owner's Arch VM, systemd), with DMs and the two-way thread;
    - (3) reviews, gallery, public queue, polish.
-5. **Asked, not answered:** does the Discord application already exist (bot, client ID/secret, guild ID)?
+5. **Discord application:** does not exist yet. Plan with placeholders; the owner creates it before phase 2.
 6. Then write the implementation plan (writing-plans skill) and execute it.
 
 **Known technical needs:**
