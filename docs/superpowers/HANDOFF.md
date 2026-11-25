@@ -41,7 +41,7 @@ Everything still pending, written so a fresh session can pick it up without the 
 | Task | State |
 |---|---|
 | 1 Canvas lives in the shown slot | Done: `ce04a38`. Concerns go to T3 and T4: intro slots stay on the fixed layer; the canvas sits at z 1 inside `.m`; the bleed may add bottom scroll. |
-| 2 Travel between slots | Committed as `edeffee`, but **`.superpowers/mascot-role/links.mjs` fails v2 even when run alone**: hover bubble null, pose sitWave, data-reach count 0. A sonnet subagent was on fix round 1 (baseline check with `ce04a38`'s stage.ts, then fix), expected commit `fix(mascot): links hover reacts after travel`. **If the conversation is gone, check `git log` and `git status`.** If `app/(site)/mascot/stage.ts` shows as modified, the baseline swap was left in place: restore it with `git checkout -- "app/(site)/mascot/stage.ts"` and redo the fix. |
+| 2 Travel between slots | Committed as `edeffee`. `.superpowers/mascot-role/links.mjs` fails **v1 and v2** (hover bubble null, pose sitWave, data-reach count 0), but the baseline check showed it **also fails with `ce04a38`'s stage.ts**: travel did not cause it. It is a **pre-existing** break (from the mascot-role fix wave or before), or a stale test expectation; root cause unknown. Next: bisect the commits between the mascot-role plan and `ce04a38` with links.mjs, fix it as its own commit, then do the 1+2 review. |
 | Review of 1+2 | Pending, after the links fix. |
 | 3 Bigger slots, soft edges (`fade`) | Pending |
 | 4 Gate → loader → hero continuity | Pending |
