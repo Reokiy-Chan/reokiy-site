@@ -42,7 +42,7 @@
   - The repo is public: never commit `.superpowers/` or `.env*`.
   - Leave `.claude/launch.json`, `next-env.d.ts`, `public/sitemap-0.xml` and `tsconfig.tsbuildinfo` alone.
 - **Commits:** one commit per task, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- **Tests:** only for the pure money, capacity and auth logic: `npx tsx --test app/lib/commissions/`. Test files are `*.test.ts` next to the module. Everything else is verified with `npx tsc --noEmit -p .` and one short Playwright script per task in `.superpowers/commissions/`, using `.superpowers/lib/browser.mjs`.
+- **Tests:** few, only in critical parts (owner, 2026-11-25): totals, client-sent prices ignored, the last slot, code consumption, the client session. Run with `npx tsx --test "app/lib/commissions/*.test.ts"` (quoted glob). Test files are `*.test.ts` next to the module. Everything else is verified with `npx tsc --noEmit -p .` and one short Playwright script per task in `.superpowers/commissions/`, using `.superpowers/lib/browser.mjs`.
 - **Subagents:** sonnet only, at most 2 at once. Review every 2 tasks.
 
 ## Review Focus
@@ -260,12 +260,9 @@ public/commissions-sw.js               push service worker for the commissions o
   - `estimateDays(cfg, orders: Order[], type: string, ahead: number): number`. Manual per type, or automatic: the average days from creation to the first `finished` status over the last 10 finished orders of that type, times (`ahead` + 1). Defaults to 7 with no history. Shown on the gate, the sent screen and the popup.
   - `joinWaitlist(clientId)` and `leaveWaitlist(clientId)`, first in, first out, in `reokiy:commissions:waitlist`.
   - `Gate` shows closed / full / banned / limit, with the copy in the spec's "Pages not mocked yet". The main session mocks it before this task starts.
-- [ ] **Step 1:** Write the tests:
-  - `canOrder` covers every branch;
+- [ ] **Step 1:** Write two tests only (owner: few tests, critical parts):
   - two `submitOrder` calls fired with `Promise.all` at `capacity.max - 1` active give exactly one order and one waitlisted (Review Focus 1);
-  - a quote type doesn't take a slot until it's accepted;
-  - a client at `perClient` gets `limit`;
-  - a submitted `values.price` changes nothing (Review Focus 2).
+  - a submitted `values.price` changes nothing in the stored total (Review Focus 2).
 - [ ] **Step 2:** Fail, implement, pass. Then a Playwright run: with capacity set to 1 in `data/commissions/config.json`, send one order as dev-client, then open as `?as=other`. The gate shows "full", and joining the waitlist shows place 1.
 - [ ] **Step 3:** Commit: `feat(commissions): sending, capacity and waitlist`.
 
@@ -282,9 +279,7 @@ public/commissions-sw.js               push service worker for the commissions o
   - `previewDiscount(code, typeKey, subtotalCents): Promise<{ ok: true, line: Line } | { ok: false, error: 'unknown'|'used'|'wrong_type' }>`
   - `consumeCode(id): Promise<boolean>`: atomic, under `lock('code:'+id)`. `submitOrder` calls it last and adds the `code X` line.
   - The public redeem route answers a discount code with "use it on commissions.reokiy.com" and doesn't consume it.
-- [ ] **Step 1:** Write the tests:
-  - percent and cents math, with the discount never taking the total below 0;
-  - a wrong type gives `wrong_type`;
+- [ ] **Step 1:** Write one test only:
   - two concurrent `consumeCode` calls on a `maxUses: 1` code give `[true, false]` (Review Focus 5).
 - [ ] **Step 2:** Fail, implement, pass. The classic codes editor gets a "commission discount" kind with its fields.
 - [ ] **Step 3:** Commit: `feat(codes): commission discount kind`.
@@ -302,11 +297,7 @@ public/commissions-sw.js               push service worker for the commissions o
   - `watermark(buf, round: number): Promise<Buffer>`:
     - sharp resizes it to 1600 px wide, as jpeg quality 62;
     - it composites the logo `public/images/logo-1024.webp`, scattered with the same seeded jittered grid as `scatter()` in `orderpop.tsx` (48 marks, 8 columns), plus the center seal "preview · round N".
-- [ ] **Step 1:** Write the tests:
-  - `watermark` returns a jpeg no wider than 1600;
-  - the same round gives the same bytes;
-  - a different round gives different bytes.
-- [ ] **Step 2:** Fail, implement, pass. Check by hand that a reference from dev-client gives a 404 for `?as=other`.
+- [ ] **Step 1:** No unit tests. Implement, then check by eye that a watermarked preview shows the scattered logo, and by hand that a reference from dev-client gives a 404 for `?as=other`.
 - [ ] **Step 3:** Commit: `feat(commissions): private files and watermark`.
 
 ### Task 11: The order popup, live
