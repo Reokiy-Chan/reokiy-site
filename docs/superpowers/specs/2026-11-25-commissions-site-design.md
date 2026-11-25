@@ -154,6 +154,26 @@ The order form clients use. The landing page shows the same component with her f
 - Per type, the owner adds one or more custom steps in the admin, each with its own fields (text, choice, date, file, checkbox). The 18+ confirmation is always on the send step.
 - Her gags run on the fixed steps. On custom steps she reacts by field kind: reads text, looks at the picked choice, takes the file (designer call).
 
+**Order fields (owner, 2026-11-25)**
+
+They come as per-type custom steps (photo set, video, avatar edit), plus a "rights" block that every type shares on the send step. All of them are editable in the admin.
+
+| Group | Field | Types | Notes |
+|---|---|---|---|
+| The shoot | Quantity | photo, video | number of photos or seconds of video; the base price includes some, and each extra unit has a price |
+| The shoot | Format | photo, video | 16:9, 9:16, 4:5, 1:1; "4K" is an extra |
+| The shoot | Avatar | photo, video | who appears: Reokiy and/or the family (Airi, Mira, Noa, Yuki, Rin, Hana), several allowed, plus the client's own avatar (VRChat avatar link) |
+| The shoot | World | photo, video | VRChat world link (shown as a card) or "let her choose" |
+| The shoot | Live session | photo, video | optional; pick a time slot to shoot together in VRChat, in the client's timezone |
+| The model | Base model | avatar edit | **required**, and it must be a Booth link (validated and shown as a Booth card with photo, ID and price) |
+| The model | Options | avatar edit | checkboxes with a price each: SPS, toggles/outfit swap, physbones tuning, face tracking, GoGo Loco, Quest/Android version (the admin edits the list) |
+| The model | Avatar files | avatar edit | a link (drive, mega) or an upload of the unitypackage, plus "what to change" |
+| Rights | Usage | all | personal / posting on socials / commercial (commercial has a surcharge) |
+| Rights | Gallery permission | all | can she post it in her gallery: yes / after 30 days / never (never has a surcharge) |
+| Rights | Credit | all | the client's handle to credit them when she posts it |
+| Rights | Gift | all | for someone else: their Discord and a message; the delivery goes to them |
+| Rights | License | avatar edit | **a license for the models must be written** (owner). Draft tiers: personal (wear it, no redistribution), creator (also streams, content and paid content), commercial (anything except reselling the files). The legal text is still to be written; the order shows the tier and links the license page. |
+
 **Price**
 - Fixed-price types show the total live, extras included.
 - Quote types show no total. The order waits as "waiting for a price" and takes no slot; when the client accepts the price it takes a slot, or joins the waitlist if full (designer call).

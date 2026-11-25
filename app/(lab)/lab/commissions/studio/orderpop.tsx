@@ -4,6 +4,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, useMemo, type ReactNode } from 'react'
 import MascotSlot from '../../../../(site)/components/MascotSlot'
 import { setPose, say, type Pose } from '../kit'
+import { confetti } from '../../../../(site)/lib/motion'
 import './orderpop.css'
 
 const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.jpg`)
@@ -89,6 +90,12 @@ const ACTS: Record<Ev, { label: string; pose: Pose; line: string; tab: Tab; fx: 
   preview: { label: 'your preview is ready', pose: 'takeTag', line: 'ta-da!', tab: 'preview', fx: 'curtain', apply: (o) => ({ ...o, preview: true, status: Math.max(o.status, 4) }) },
   delivered: { label: 'it’s yours', pose: 'paperPlane', line: 'catch! ♡', tab: 'files', fx: 'code', apply: (o) => ({ ...o, rest: true, delivered: true, status: 5 }) },
 }
+// who can be in a shoot: her and the family, each with her own color
+const CAST = [
+  { n: 'reokiy', c: '#f0a0b8', on: true }, { n: 'airi', c: '#f2c879', on: false }, { n: 'mira', c: '#c9a7e8', on: true },
+  { n: 'noa', c: '#f5a37a', on: false }, { n: 'yuki', c: '#9fc6ef', on: false }, { n: 'rin', c: '#e48aa0', on: false }, { n: 'hana', c: '#f7b6d2', on: false },
+]
+const MODEL_OPTS: [string, number, boolean][] = [['sps', 20, true], ['toggles / outfit swap', 15, true], ['physbones tuning', 10, false], ['face tracking', 25, false], ['gogo loco', 5, false], ['quest / android', 30, true]]
 const SHOTS = [5, 2, 6]
 const REFS = [PICS[1], PICS[4], PICS[6]]
 
@@ -136,6 +143,7 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
   const [stars, setStars] = useState(0)
   const [refs, setRefs] = useState<string[]>(['https://booth.pm/ja/items/5123877', 'https://booth.pm/ja/items/4410023'])
   const [refDraft, setRefDraft] = useState('')
+  const [kind, setKind] = useState<'photo' | 'edit'>('photo')
   const alive = useRef(false)
   const msgsEnd = useRef<HTMLDivElement>(null)
 
@@ -151,6 +159,7 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
       setO((x) => a.apply(x))
       setFx(a.fx)
       say(a.line)
+      if ((ev === 'deposit' || ev === 'delivered' || ev === 'preview') && dlg.current) { const r = dlg.current.getBoundingClientRect(); confetti(dlg.current, r.width / 2, r.height * 0.3, ev === 'delivered' ? 40 : 22) }
       await wait(1700)
       setFx(null)
     }
@@ -204,14 +213,23 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
   const word = STATUSES[o.status]
   const paid = (o.deposit ? 12.5 : 0) + (o.rest ? 12.5 : 0)
   const extra = o.rounds >= 2
+  const lines: [string, number][] = [
+    ...(kind === 'photo'
+      ? [['base · 6 photos', 25], ['2 extra photos', 8], ['rush, 48 h', 15]] as [string, number][]
+      : [['base · avatar edit', 40] as [string, number], ...MODEL_OPTS.filter((x) => x[2]).map(([n, v]) => [n, v] as [string, number])]),
+    ['code SPRING', -15] as [string, number],
+    ...(extra ? [['extra round', 8]] as [string, number][] : []),
+  ]
+  const total = lines.reduce((t, [, v]) => t + v, 0)
   const live = draft.match(URL_RE)?.map(sniff).filter(Boolean) as Link[] | undefined
   const refLive = sniff(refDraft.trim())
   return (
     <dialog ref={dlg} className="opop" onCancel={(e) => { e.preventDefault(); close() }} onClick={(e) => { if (e.target === dlg.current) close() }} aria-label="your order #0043">
       <div className="ostage" data-fx={fx ?? undefined}>
+        <span className="motes" aria-hidden="true">{Array.from({ length: 16 }, (_, k) => <i key={k} style={{ left: `${(k * 37) % 100}%`, animationDelay: `${-(k * 1.7) % 9}s`, animationDuration: `${8 + (k % 5) * 2}s` }} />)}</span>
         <span className="sword" aria-hidden="true" key={word}>{word}</span>
         <div className="sid">
-          <span className="kick">photo set · ordered nov 18</span>
+          <span className="kick">{kind === 'photo' ? 'photo set' : 'avatar edit'} · ordered nov 18</span>
           <b>#0043</b>
           <span className="eta">{o.delivered ? 'delivered nov 27' : `eta · about ${[9, 9, 8, 5, 1, 0][o.status]} days`}</span>
         </div>
@@ -224,7 +242,7 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
         {fx === 'plane' && <span className="plane" />}
         {fx === 'code' && <span className="flycode">RK-0043</span>}
         <div className={`curtain ${o.preview ? 'open' : ''}`} style={{ backgroundImage: `url(${PICS[5]})` }}><i /><i /></div>
-        <MascotSlot id="cs-pop" w={190} h={300} shot="full" className="popm" style={{ left: `${8 + (o.status / (STATUSES.length - 1)) * 76}%` }} />
+        <MascotSlot id="cs-pop" w={190} h={268} shot="full" className="popm" style={{ left: `${34 + (o.status / (STATUSES.length - 1)) * 34}%` }} />
         <ol className="horizon">
           {STATUSES.map((s, k) => <li key={s} className={k < o.status ? 'done' : k === o.status ? 'now' : ''} style={{ left: `${8 + (k / (STATUSES.length - 1)) * 76}%` }}><i /><span>{s}</span></li>)}
           <span className="fill" style={{ width: `${(o.status / (STATUSES.length - 1)) * 76}%` }} />
@@ -234,7 +252,7 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
       </div>
 
       <div className="obody">
-        <nav className="orail">
+        <nav className="orail" style={{ '--i': TABS.findIndex(([k]) => k === tab) } as React.CSSProperties}>
           {TABS.map(([k, t]) => (
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); if (k === 'chat') setO((x) => ({ ...x, unread: 0 })) }}>
               {t}
@@ -306,13 +324,47 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
           {tab === 'mine' && (
             <>
               <h4>your order <small>{o.status > 0 ? 'locked · ask in the chat for changes' : 'editable until she accepts it'}</small></h4>
-              <dl>
-                <dt>type</dt><dd>photo set · 6 photos</dd>
-                <dt>your idea</dt><dd>a sunset on a rooftop, me sitting on the edge with my legs hanging, soft and a little sad ♡</dd>
-                <dt>world</dt><dd>mine</dd>
-                <dt>extras</dt><dd>rush, 48 h</dd>
-                <dt>need it by</dt><dd>dec 1</dd>
-              </dl>
+              <p className="idea">“a sunset on a rooftop, me sitting on the edge with my legs hanging, soft and a little sad ♡”</p>
+              {kind === 'photo' ? (
+                <section className="grp">
+                  <span className="kick">the shoot</span>
+                  <div className="facts">
+                    <span><small>photos</small><b>8</b><em>6 + 2 extra</em></span>
+                    <span><small>format</small><b className="ratio"><i style={{ aspectRatio: '4/5' }} /><i style={{ aspectRatio: '9/16' }} /></b><em>4:5 · 9:16</em></span>
+                    <span><small>session</small><b>sat 21:00</b><em>your time · cet</em></span>
+                    <span><small>need it by</small><b>dec 1</b><em>rush, 48 h</em></span>
+                  </div>
+                  <span className="sub">who&apos;s in it</span>
+                  <div className="who">
+                    {CAST.map((c) => <span key={c.n} className={c.on ? 'on' : ''} style={{ '--c': c.c } as React.CSSProperties}><i />{c.n}</span>)}
+                    <LinkCard l={{ kind: 'world', url: '#', title: 'your avatar', sub: 'avtr_8f2c…', img: PICS[0] }} />
+                  </div>
+                  <span className="sub">where</span>
+                  <div className="cards"><LinkCard l={sniff('https://vrchat.com/home/world/wrld_4cf554b4-430c-4f8f-b53e-1f294eed230b')!} /></div>
+                </section>
+              ) : (
+                <section className="grp">
+                  <span className="kick">the model</span>
+                  <span className="sub">base model <em className="req">booth only</em></span>
+                  <div className="cards"><LinkCard l={sniff('https://booth.pm/ja/items/5123877')!} /></div>
+                  <span className="sub">options</span>
+                  <div className="opts">
+                    {MODEL_OPTS.map(([n, v, on]) => <span key={n} className={on ? 'on' : ''}><i />{n}<em>+€{v}</em></span>)}
+                  </div>
+                  <span className="sub">your files</span>
+                  <div className="cards"><LinkCard l={sniff('https://mega.nz/folder/AbCdEf')!} /></div>
+                  <p className="meta">change: swap the hoodie for the bunny outfit, add sps, quest version please</p>
+                </section>
+              )}
+              <section className="grp">
+                <span className="kick">rights</span>
+                <div className="facts">
+                  <span><small>usage</small><b>socials</b><em>personal + posting</em></span>
+                  <span><small>her gallery</small><b>after 30 d</b><em>then she can post it</em></span>
+                  <span><small>credit</small><b>@mochi.vr</b><em>when she posts it</em></span>
+                  {kind === 'edit' ? <span><small>license</small><b>creator</b><em><a href="#license">read it</a></em></span> : <span><small>gift</small><b>no</b><em>it&apos;s for you</em></span>}
+                </div>
+              </section>
               <span className="kick">references</span>
               <div className="refs">{REFS.map((r, k) => <i key={k} style={{ backgroundImage: `url(${r})` }} />)}</div>
               <span className="kick">outfit &amp; assets</span>
@@ -352,7 +404,7 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
               )}
               {o.preview && !o.delivered && !changing && (
                 <div className="choose">
-                  <button className="love" onClick={() => { setLoved(true); setPose('blush'); say('yay ♡'); setTab('pay') }}>{loved ? 'loved ♡' : 'love it ♡'}</button>
+                  <button className="love" onClick={(e) => { setLoved(true); setPose('blush'); say('yay ♡'); const d = dlg.current; if (d) { const r = d.getBoundingClientRect(), b = e.currentTarget.getBoundingClientRect(); confetti(d, b.left - r.left + b.width / 2, b.top - r.top, 30) } setTimeout(() => setTab('pay'), 900) }}>{loved ? 'loved ♡' : 'love it ♡'}</button>
                   {!loved && <button className="ghostb" onClick={() => setChanging(true)}>{extra ? 'ask for changes · +€8' : 'ask for changes'}</button>}
                 </div>
               )}
@@ -398,15 +450,12 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
 
         <aside className="osum">
           <span className="kick">order #0043</span>
-          <b className="t">photo set</b>
+          <b className="t">{kind === 'photo' ? 'photo set' : 'avatar edit'}</b>
           <ul>
-            <li><span>base · 6 photos</span><em>€25</em></li>
-            <li><span>rush, 48 h</span><em>+€15</em></li>
-            <li><span>code SPRING</span><em>−€15</em></li>
-            {extra && <li><span>extra round</span><em>+€8</em></li>}
+            {lines.map(([n, v]) => <li key={n}><span>{n}</span><em>{v < 0 ? `−€${-v}` : `${n.startsWith('base') ? '' : '+'}€${v}`}</em></li>)}
           </ul>
-          <div className="tot"><span>total</span><b>€{extra ? 33 : 25}</b></div>
-          <div className="paid"><span>paid</span><em>€{paid}</em></div>
+          <div className="tot"><span>total</span><b key={total}>€{total}</b></div>
+          <div className="paid"><span>paid</span><em key={paid}>€{paid}</em></div>
           <div className="due"><span>due now</span><em>€{!o.deposit || (loved && !o.rest) ? 12.5 : 0}</em></div>
           <a className="tos" href="#tos">tos · refunds</a>
         </aside>
@@ -415,6 +464,7 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
       <div className="osim">
         <span>mockup · simulate</span>
         {(Object.keys(ACTS) as Ev[]).map((e) => <button key={e} disabled={playing} onClick={() => play([e])}>{e}</button>)}
+        <button onClick={() => { setKind((k) => (k === 'photo' ? 'edit' : 'photo')); setTab('mine') }}>{kind === 'photo' ? 'show an edit order' : 'show a photo order'}</button>
         <button disabled={playing} onClick={() => { setO(START); setLoved(false); setPaidNote(null); void play(['queue', 'deposit', 'msg']) }}>replay a visit</button>
       </div>
     </dialog>
