@@ -66,10 +66,11 @@ body.locked #nav{transform:translateY(-140%);opacity:0}
   filter:drop-shadow(1.5px 0 0 #1a0410) drop-shadow(-1.5px 0 0 #1a0410) drop-shadow(0 1.5px 0 #1a0410) drop-shadow(0 -1.5px 0 #1a0410) drop-shadow(9px 11px 0 rgb(12 0 16 / .45))}
 #mascot3d.intro{z-index:450}
 .m>#mascot3d{position:absolute;inset:auto;width:auto;height:auto;z-index:1}
-.m[data-fade=bottom]>#mascot3d{mask-image:linear-gradient(to bottom,#000 70%,transparent)}
-.m[data-fade=top]>#mascot3d{mask-image:linear-gradient(to top,#000 70%,transparent)}
-.m[data-fade=left]>#mascot3d{mask-image:linear-gradient(to left,#000 70%,transparent)}
-.m[data-fade=right]>#mascot3d{mask-image:linear-gradient(to right,#000 70%,transparent)}
+/* the canvas bleeds 0.35 of the slot on each side (stage.ts BLEED): the slot edge sits at (1+.35)/(1+.7)=79.4% of it, so the fade ends there */
+.m[data-fade=bottom]>#mascot3d{mask-image:linear-gradient(to bottom,#000 65%,transparent 79.4%)}
+.m[data-fade=top]>#mascot3d{mask-image:linear-gradient(to top,#000 65%,transparent 79.4%)}
+.m[data-fade=left]>#mascot3d{mask-image:linear-gradient(to left,#000 65%,transparent 79.4%)}
+.m[data-fade=right]>#mascot3d{mask-image:linear-gradient(to right,#000 65%,transparent 79.4%)}
 .m.has-3d .body{visibility:hidden}
 .m:not([data-mock]) .body{visibility:hidden}
 body.locked:has(#mascot3d) .m:not([data-intro]) .body{visibility:hidden}
