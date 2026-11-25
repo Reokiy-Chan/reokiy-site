@@ -2,6 +2,7 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { BELL_CAPTIONS, COMM_IDLE_CAPTION, COMMISSION_TIERS, SIGN_CAPTIONS, TAG_CAPTIONS } from '../content/commissions'
 import { backend, type ShopStatus } from '../lib/backend'
+import { COMMISSIONS_URL } from '../lib/commissionsUrl'
 import { anim, reducedMotion, wait } from '../lib/motion'
 import { useArrival } from '../lib/useArrival'
 import { hush, say } from '../mascot/bubble'
@@ -9,7 +10,6 @@ import { getPose, setPose } from '../mascot/director'
 import { isHolder, mascotOn, onMascotOn } from '../mascot/presence'
 import { markTrip } from '../mascot/trip'
 import { pickVariant } from '../mascot/variant'
-import CommissionPopup from './CommissionPopup'
 import MascotSlot from './MascotSlot'
 import '../styles/sections/commissions.css'
 
@@ -47,12 +47,8 @@ export default function Commissions() {
   const [split, setSplit] = useState(false)
   const [status, setStatus] = useState<ShopStatus>(DEFAULT_STATUS)
   const [closed, setClosed] = useState(false)
-  const [queued, setQueued] = useState(DEFAULT_STATUS.queued)
   const [sel, setSel] = useState<number | null>(null)
   const [cap, setCap] = useState(COMM_IDLE_CAPTION)
-  const [popOpen, setPopOpen] = useState(false)
-  const [origin, setOrigin] = useState<HTMLElement | null>(null)
-  const [popTier, setPopTier] = useState<number | null>(null)
 
   useEffect(() => {
     setV(pickVariant('comm', 3))
@@ -101,7 +97,6 @@ export default function Commissions() {
         if (!live) return
         setStatus(s)
         setClosed(!s.open)
-        setQueued(s.queued)
       })
       .catch(() => {})
     return () => {
@@ -230,11 +225,19 @@ export default function Commissions() {
     reprint.current = setTimeout(show, 350)
   }
 
-  const openPop = (e: MouseEvent<HTMLElement>) => {
+  /** "request a slot" / "request this": the commissions site opens in a new tab right in the click (a later window.open is blocked), then she hands over the ticket */
+  const openShop = (e: MouseEvent<HTMLElement>) => {
     e.preventDefault()
-    setOrigin(acts() ? slotEl.current : e.currentTarget)
-    setPopTier(sel)
-    setPopOpen(true)
+    window.open(`${COMMISSIONS_URL}/${sel == null ? '' : `?type=${KINDS[sel]}`}`, '_blank')
+    markTrip({ commissioned: sel == null ? 'any' : KINDS[sel] })
+    setCap('Tears the ticket off the pad and hands it over. "Off you go ♡"')
+    if (acts()) {
+      acting.current++
+      setPose('staple')
+      const sig = cancel
+      const my = acting.current
+      wait(1400).then(() => !sig?.aborted && alive.current && acting.current === my && setPose('idle'))
+    }
   }
 
   const ring = async () => {
@@ -362,7 +365,7 @@ export default function Commissions() {
               <hr />
               50% up front · 18+ only<br />
               TURNAROUND ....... 1–3 wks
-              <a className="go" href="#" onClick={openPop}>request this →</a>
+              <a className="go" href="#" onClick={openShop}>request this →</a>
             </>
           ) : (
             <>
@@ -377,36 +380,17 @@ export default function Commissions() {
               no reselling · credit me
               <hr />
               TURNAROUND ....... 1–3 wks
-              <a className="go" href="#" onClick={openPop}>request a slot →</a>
+              <a className="go" href="#" onClick={openShop}>request a slot →</a>
             </>
           )}
         </div>
         <span className="slot" />
         <div className="box">
           <span><b id="qw">{status.working}</b><small>working on</small></span>
-          <span><b id="qq">{queued}</b><small>in queue</small></span>
+          <span><b id="qq">{status.queued}</b><small>in queue</small></span>
           <span><b>{status.slotsLeft}</b><small>slots left</small></span>
         </div>
       </div>
-      <CommissionPopup
-        open={popOpen}
-        onClose={() => setPopOpen(false)}
-        origin={origin}
-        tier={popTier}
-        shopClosed={closed}
-        slotsLeft={status.slotsLeft}
-        slotsTotal={status.slotsTotal}
-        onSubmitted={(chosen) => {
-          setQueued((q) => q + 1)
-          markTrip({ commissioned: KINDS[chosen] })
-          if (acts()) {
-            setPose('staple')
-            const sig = cancel
-            wait(1400).then(() => !sig?.aborted && alive.current && setPose('idle'))
-          }
-          setCap('KA-CHUNK. Staples your request to the queue. Proud.')
-        }}
-      />
     </section>
   )
 }

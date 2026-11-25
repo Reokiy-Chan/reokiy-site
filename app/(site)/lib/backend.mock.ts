@@ -6,8 +6,7 @@ const delay = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 let entries = 318
 let entered = false
 let entryNumber: number | undefined
-let requests = 42
-let queued = 4
+const queued = 4
 
 /** Mock backed by the mockup's values; state lives in module memory only. */
 export const mockBackend: Backend = {
@@ -44,14 +43,6 @@ export const mockBackend: Backend = {
   },
   async getShopStatus() {
     return { open: true, slotsTotal: 5, slotsLeft: 2, working: 3, queued }
-  },
-  async submitCommission() {
-    requests += 1
-    queued += 1
-    return { ok: true, number: requests, position: 5 }
-  },
-  async joinWaitlist() {
-    return { ok: true }
   },
   /** Shaped like the real POST /api/redeem success and error responses. */
   redeem: async (code) =>
