@@ -29,7 +29,10 @@
 @keyframes commissions-tagswing{0%{transform:rotate(0)}20%{transform:rotate(14deg)}45%{transform:rotate(-9deg)}70%{transform:rotate(4deg)}100%{transform:none}}
 #commissions .ptag.sel .bx{background:var(--pink)}
 #commissions .counter{position:absolute;left:0;right:0;bottom:0;height:22vh;z-index:7;background:var(--wine);border-top:10px solid var(--rose)}
-#commissions .counter:before{content:'';position:absolute;left:0;right:0;top:0;height:14px;background:repeating-linear-gradient(90deg,transparent 0 60px,rgba(0,0,0,.15) 60px 62px)}
+#commissions .counter:before{content:'';position:absolute;left:0;right:0;top:0;bottom:0;background:repeating-linear-gradient(90deg,transparent 0 60px,rgba(0,0,0,.15) 60px 62px)}
+#commissions .counter:after{content:'';position:absolute;left:3vw;right:3vw;top:34px;bottom:18px;border:2px solid rgba(0,0,0,.2);border-radius:10px;box-shadow:inset 0 2px 0 rgba(255,255,255,.06)}
+#commissions .rail:before,#commissions .rail:after{content:'';position:absolute;top:-4px;width:12px;height:12px;border-radius:50%;background:var(--ink)}
+#commissions .rail:before{left:-4px}#commissions .rail:after{right:-4px}
 #commissions .bell{position:absolute;left:50vw;bottom:calc(22vh + 6px);z-index:8;width:70px;cursor:pointer;transform-origin:50% 100%}
 #commissions .bell svg{width:70px;height:56px;fill:#e9c46a}
 #commissions .bell.ding{animation:commissions-ding .4s var(--back)}
