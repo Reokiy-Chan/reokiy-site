@@ -1,6 +1,6 @@
 'use client'
 // Products in depth, her desk with your order on the monitor, and the footer.
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import MascotSlot from '../../../../(site)/components/MascotSlot'
 import { usePin, useSeen, Split, setPose, say, type Pose } from '../kit'
 import { Pat } from './scenes'
@@ -197,8 +197,8 @@ export function Configurator({ d, step, set, pressing, go }: { d: Draft; step: n
           const locked = !canReach(d, k)
           const click = set && go && !locked && k !== step
           return (
-            <li key={s} className={`${k < step ? 'done' : k === step ? 'now' : ''} ${locked ? 'locked' : ''}`} onClick={click ? () => go(k) : undefined} role={click ? 'button' : undefined} tabIndex={click ? 0 : undefined} onKeyDown={click ? (e) => { if (e.key === 'Enter') go(k) } : undefined}>
-              <i>{locked ? <svg viewBox="0 0 24 24" aria-label="locked"><path d="M7 11V8a5 5 0 0 1 10 0v3h1.5v10h-13V11zm2 0h6V8a3 3 0 0 0-6 0z" /></svg> : k < step ? '✓' : k + 1}</i>{s}
+            <li key={s} className={`${k < step || d.sent ? 'done' : k === step ? 'now' : ''} ${locked ? 'locked' : ''}`} onClick={click ? () => go(k) : undefined} role={click ? 'button' : undefined} tabIndex={click ? 0 : undefined} onKeyDown={click ? (e) => { if (e.key === 'Enter') go(k) } : undefined}>
+              <i>{locked ? <svg viewBox="0 0 24 24" aria-label="locked"><path d="M7 11V8a5 5 0 0 1 10 0v3h1.5v10h-13V11zm2 0h6V8a3 3 0 0 0-6 0z" /></svg> : k < step || d.sent ? '✓' : k + 1}</i>{s}
             </li>
           )
         })}
@@ -417,6 +417,17 @@ const CBEATS: { pose: Pose; line: string; cap: string; at: { l: string; t: strin
   { pose: 'slamDrawer', line: 'send it!', cap: 'sign in with discord and send. no payment yet, she reviews it first.', at: { l: '58%', t: '22%' } },
   { pose: 'blush', line: 'see you in your dms ♡', cap: 'done. the bot dms you your spot in line, and your order page goes live.', at: { l: '70%', t: '-4%' } },
 ]
+const WALK = ['what are we making', 'your idea', 'the shoot', 'references', 'extras and a date', 'rights and send', 'sent ♡']
+const NEXT = '.dnav .btnp'
+const AIM: [number, string, string?][][] = [
+  [[0, '.types button[data-k="0"]'], [0.8, NEXT]],
+  [[0, '.pane textarea'], [0.82, '.pane .seg button', 'just me'], [0.93, NEXT]],
+  [[0, '.qty button[aria-label="more"]'], [0.17, '.fmts button', '4:5'], [0.28, '.fmts button', '9:16'], [0.38, '.cast button', 'reokiy'], [0.48, '.cast button', 'mira'], [0.6, '.seg button', 'one of hers'], [0.76, '.seg button', 'sat 21:00'], [0.93, NEXT]],
+  [[0, '.drop'], [0.93, NEXT]],
+  [[0, '.xtras button', 'skip the line'], [0.4, '.xtras button', 'raw files'], [0.7, '.pane .fld input'], [0.93, NEXT]],
+  [[0, '.seg button', 'socials'], [0.12, '.seg button', 'after 30 days'], [0.22, '.pane .fld input'], [0.36, '.checks button', '18'], [0.47, '.checks button', 'terms'], [0.62, '.send']],
+  [],
+]
 export function OrderRoom({ buddy, avatar }: { buddy: boolean; avatar: Avatar }) {
   const [ref, p] = usePin<HTMLElement>()
   const n = CBEATS.length
@@ -433,15 +444,15 @@ export function OrderRoom({ buddy, avatar }: { buddy: boolean; avatar: Avatar })
     ...EMPTY,
     type: i > 0 || lp > 0.45 ? 0 : null,
     idea: i < 1 ? '' : i > 1 ? IDEA : IDEA.slice(0, Math.round(clamp(lp * 1.3) * IDEA.length)),
-    people: after(1, 0.9) ? 'just me' : '',
+    people: after(1, 0.88) ? 'just me' : '',
     qty: after(2, 0.15) ? 8 : 5,
     format: [...(after(2, 0.25) ? ['4:5'] : []), ...(after(2, 0.35) ? ['9:16'] : [])],
     cast: [...(after(2, 0.45) ? ['reokiy'] : []), ...(after(2, 0.55) ? ['mira'] : [])],
     world: after(2, 0.7) ? 'one of hers' : '',
     session: after(2, 0.85) ? 'sat 21:00' : '',
     refs: i < 3 ? 0 : i > 3 ? 4 : Math.min(4, Math.floor(lp * 5)),
-    extras: [after(4, 0.3), false, after(4, 0.6)],
-    date: after(4, 0.85) ? 'before dec 20' : '',
+    extras: [after(4, 0.1), false, after(4, 0.5)],
+    date: after(4, 0.8) ? 'before dec 20' : '',
     usage: after(5, 0.1) ? 'socials' : 'personal',
     gallery: after(5, 0.2) ? 'after 30 days' : 'yes',
     credit: after(5, 0.3) ? '@mochi.vr' : '',
@@ -449,11 +460,38 @@ export function OrderRoom({ buddy, avatar }: { buddy: boolean; avatar: Avatar })
     sent: i === 6,
   }
   const step = Math.min(LAST, i)
-  const pressing = i === 5 && lp > 0.75
+  const pressing = i === 5 && lp > 0.7
   useEffect(() => {
     if (!pressing || !box.current) return
     box.current.animate([{ transform: 'none' }, { transform: 'translateY(8px)' }, { transform: 'translateY(-2px)' }, { transform: 'none' }], { duration: 400, easing: 'cubic-bezier(.34,1.56,.64,1)' })
   }, [pressing])
+  const target = (AIM[i] ?? []).filter(([at]) => lp >= at).at(-1)
+  const aimKey = target ? `${i}:${target[1]}:${target[2] ?? ''}` : ''
+  const [aim, setAim] = useState<{ x: number; y: number } | null>(null)
+  useLayoutEffect(() => {
+    const root = box.current
+    root?.querySelectorAll('.aim').forEach((e) => e.classList.remove('aim'))
+    if (!root || !target) { setAim(null); return }
+    const [, sel, txt] = target
+    const point = () => {
+      const el = [...root.querySelectorAll<HTMLElement>(sel)].find((e) => !txt || e.textContent?.includes(txt))
+      if (!el) return
+      el.classList.add('aim')
+      const pane = el.closest('.pane') as HTMLElement | null
+      if (pane) {
+        const pr = pane.getBoundingClientRect(), er = el.getBoundingClientRect()
+        if (er.top < pr.top + 30 || er.bottom > pr.bottom - 30) pane.scrollTop += er.top - pr.top - pr.height / 2 + er.height / 2
+      }
+      const br = root.getBoundingClientRect(), er = el.getBoundingClientRect()
+      setAim({ x: er.left - br.left + Math.min(er.width * 0.55, 70), y: er.top - br.top + er.height * 0.6 })
+    }
+    point()
+    // the pane slides in on a new step: point again once it has landed
+    const t = setTimeout(point, 650)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aimKey])
+  const nextPress = i < LAST && target?.[1] === NEXT && lp > 0.96
   // your turn: the same form, but yours to fill
   const [mine, setMine] = useState<Draft | null>(null)
   const [myStep, setMyStep] = useState(0)
@@ -464,12 +502,27 @@ export function OrderRoom({ buddy, avatar }: { buddy: boolean; avatar: Avatar })
         <div className="otext">
           <span className="kick">ordering</span>
           <h2 className="sh2">she&apos;ll show<br />you how</h2>
-          <p key={i}>{b.cap}</p>
+          <ol className="walk">
+            {WALK.map((w, k) => (
+              <li key={w} className={k < i ? 'done' : k === i ? 'now' : ''}>
+                <i>{k < i ? '✓' : k + 1}</i><b>{w}</b>
+                {k === i && <><p>{b.cap}</p><span className="bar"><em style={{ width: `${Math.round(lp * 100)}%` }} /></span></>}
+              </li>
+            ))}
+          </ol>
           <button className="ghost" onClick={() => { setMine({ ...EMPTY }); setMyStep(0) }}>skip, let me do it →</button>
         </div>
         <div className="cbox" ref={box}>
-          <MascotSlot id="cs-order" w={240} h={400} shot="full" className="om" style={{ left: b.at.l, top: b.at.t }} />
+          <MascotSlot id="cs-order" w={200} h={200} shot="bust" className="om" />
           <Configurator d={d} step={step} pressing={pressing} />
+          <div className={`dnav ${i >= LAST ? 'gone' : ''}`} aria-hidden="true">
+            <span className="ghost">← back</span>
+            <span className={`btnp ${nextPress ? 'press' : ''}`}>next →</span>
+          </div>
+          <span className={`hand ${aim ? 'on' : ''}`} style={aim ? { transform: `translate(${aim.x}px, ${aim.y}px)` } : undefined} aria-hidden="true">
+            <i key={aimKey} />
+            <svg viewBox="0 0 24 24"><path d="M5 2.5v17.2l4.4-4.1 2.9 6.4 3.1-1.4-2.9-6.3h6z" fill="#fde8ef" stroke="#14040f" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+          </span>
           {i === 3 && <span className="toss" key={d.refs} aria-hidden="true" style={{ backgroundImage: `url(${ALLP[(d.refs * 3 + 1) % ALLP.length]})` }} />}
           {i === 6 && <div className="party" aria-hidden="true">{Array.from({ length: 24 }, (_, k) => <i key={k} style={{ '--k': k } as React.CSSProperties} />)}</div>}
         </div>

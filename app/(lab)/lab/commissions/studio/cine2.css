@@ -255,3 +255,36 @@
 .ck .cfg .arow button{border:0;background:none;color:#fde8ef;opacity:.55;font:700 14px var(--fb);cursor:pointer;padding:6px}
 .ck .cfg .arow button:hover{opacity:1;color:#ff8a8c}
 .ck .minenav .btnp:disabled{opacity:.35;cursor:default}
+
+/* the demo: the walk on the left, her hand on the form, a next button that gets pressed */
+.ck .corder .otext .sh2{font-size:clamp(40px,4.4vw,74px);margin:8px 0 18px}
+.ck .otext .walk{list-style:none;margin:0 0 22px;padding:0;display:grid;gap:7px;max-width:36ch}
+.ck .otext .walk li{display:grid;grid-template-columns:26px 1fr;column-gap:12px;align-items:center;opacity:.32;transition:opacity .4s}
+.ck .otext .walk li.done{opacity:.6}
+.ck .otext .walk li.now{opacity:1}
+.ck .otext .walk i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 11px var(--fb);font-style:normal;border:1.5px solid currentColor}
+.ck .otext .walk .done i{background:var(--ink);color:var(--milk);border-color:var(--ink)}
+.ck .otext .walk .now i{background:var(--pink);color:var(--night);border-color:var(--pink);animation:ck-pop .45s var(--back)}
+.ck .otext .walk b{font:700 15px var(--fd);letter-spacing:-.01em;transition:font-size .4s var(--expo)}
+.ck .otext .walk .now b{font-size:22px;color:var(--ptitle)}
+.ck .otext .walk p{grid-column:2;margin:4px 0 8px;min-height:0;max-width:none;font:500 15px/1.45 var(--fb)}
+.ck .otext .walk .bar{grid-column:2;height:3px;border-radius:2px;background:color-mix(in oklch,var(--ink) 12%,transparent);overflow:hidden;margin-bottom:6px}
+.ck .otext .walk .bar em{display:block;height:100%;background:var(--pink);transition:width .2s linear}
+.ck .cbox .om{left:auto;right:24px;top:auto;bottom:62px}
+.ck .cbox .cfg .pane{animation:ck-slide-in .6s var(--expo) both}
+@keyframes ck-slide-in{from{opacity:0;transform:translateX(48px)}}
+.ck .cbox .aim{outline:2px solid var(--pink);outline-offset:3px;box-shadow:0 0 0 9px rgba(240,160,184,.12)}
+.ck .cbox .dnav{display:flex;justify-content:space-between;align-items:center;margin-top:14px;transition:opacity .4s}
+.ck .cbox .dnav.gone{opacity:0}
+.ck .cbox .dnav .btnp{transition:transform .25s var(--back)}
+.ck .cbox .dnav .btnp.press{transform:translateY(4px) scale(.96)}
+.ck .cbox .hand{position:absolute;left:0;top:0;width:30px;height:30px;z-index:8;pointer-events:none;opacity:0;transition:transform .55s var(--expo),opacity .3s}
+.ck .cbox .hand.on{opacity:1}
+.ck .cbox .hand svg{position:relative;width:30px;height:30px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
+.ck .cbox .hand i{position:absolute;left:-8px;top:-8px;width:22px;height:22px;border-radius:50%;border:2px solid var(--pink);animation:ck-tap .55s .4s ease-out both}
+@keyframes ck-tap{from{transform:scale(.3);opacity:1}to{transform:scale(1.9);opacity:0}}
+@media (prefers-reduced-motion:reduce){.ck .cbox .hand{transition:none}.ck .cbox .hand i{animation:none;opacity:0}}
+@media (max-width:767px){.ck .cbox .hand,.ck .cbox .dnav{display:none}}
+.ck .cbox .dnav .btnp,.ck .cbox .dnav .ghost{font-size:16px;padding:10px 22px}
+.ck .cbox .dnav .ghost{padding:4px 0}
+.ck .cbox .dnav{justify-content:flex-end;gap:22px;padding-right:calc(250px + 30px)}
