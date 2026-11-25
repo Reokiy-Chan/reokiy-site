@@ -171,11 +171,11 @@
 .ck .opane .pv.open > i{filter:blur(.6px) saturate(.9);opacity:1;transition:filter 1s,opacity 1s}
 .ck .opane .pv.pinning{cursor:crosshair;outline:2px dashed var(--pink);outline-offset:-2px}
 .ck .opane .wm{position:absolute;inset:0;pointer-events:none}
-.ck .opane .wm .tile{position:absolute;inset:-30%;display:flex;flex-wrap:wrap;gap:34px 54px;align-content:center;justify-content:center;rotate:-24deg}
-.ck .opane .wm .tile b{display:flex;align-items:center;gap:6px;font:900 18px var(--fd);letter-spacing:-.03em;color:rgba(253,232,239,.32);white-space:nowrap}
-.ck .opane .wm .tile img{width:26px;height:26px;opacity:.4}
+.ck .opane .wm .tile{position:absolute;inset:-30%;display:flex;flex-wrap:wrap;gap:40px 70px;align-content:center;justify-content:center;rotate:-24deg}
+.ck .opane .wm .tile b{display:flex;align-items:center;gap:8px;font:900 20px var(--fd);letter-spacing:-.03em;color:rgba(253,232,239,.38);text-shadow:0 1px 2px rgba(12,0,16,.25);white-space:nowrap}
+.ck .opane .wm .tile img{width:44px;height:44px;opacity:.5;filter:drop-shadow(0 1px 2px rgba(12,0,16,.3))}
 .ck .opane .wm .seal{position:absolute;left:50%;top:50%;translate:-50% -50%;display:grid;justify-items:center;gap:6px}
-.ck .opane .wm .seal img{width:min(26%,150px);min-width:90px;opacity:.55;filter:drop-shadow(0 4px 20px rgba(0,0,0,.4))}
+.ck .opane .wm .seal img{width:min(42%,260px);min-width:140px;opacity:.72;filter:drop-shadow(0 4px 20px rgba(0,0,0,.4))}
 .ck .opane .wm .seal small{font:800 11px var(--fd);letter-spacing:.14em;text-transform:uppercase;color:#fde8ef;background:rgba(12,0,16,.55);padding:4px 10px;border-radius:999px}
 .ck .opane .pv > small,.ck .opane .hintpin{position:absolute;left:12px;bottom:12px;font:600 12px var(--fb);padding:6px 11px;border-radius:999px;background:rgba(12,0,16,.7);color:#fde8ef}
 .ck .opane .pin{position:absolute;width:26px;height:30px;display:grid;place-items:center;padding-bottom:4px;font:900 12px var(--fd);color:var(--night);background:var(--pink);border-radius:50% 50% 50% 2px;translate:0 -100%;animation:ck-pin .4s var(--back) both}
