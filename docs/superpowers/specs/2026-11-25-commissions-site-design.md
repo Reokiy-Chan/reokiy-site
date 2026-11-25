@@ -164,6 +164,21 @@ The order form clients use. The landing page shows the same component with her f
 - The client can **edit fields and references while the order is "new"**; once the owner moves it, it is fixed and changes go through the thread.
 - The client can **cancel it themselves before the deposit is paid**. After that, they ask in the thread and the owner decides by the TOS.
 
+## Order page (owner, 2026-11-25)
+
+The client's page for one order. They come back to it many times, so it is practical first.
+
+**Her act:** when something changed since the client's last visit, she performs it once on arrival, and several changes play one after another. With no news she stays calm in her spot. Acts: kicks the queue number down, stamps "paid" on the payment, brings a new message in, pulls the cover off the preview, throws the redeem code.
+
+**Contents, top to bottom (designer calls on layout):**
+1. Her, the order number, type, status and estimate.
+2. The status timeline (the owner's statuses from the admin).
+3. **Payments:** the deposit and the rest, with the payment methods set in the admin (name, link or handle, note). Each shows the amount and the order number as the reference, plus "i've paid", which notifies the owner to check and mark it.
+4. **Conversation:** the thread, the same one that reaches the client by DM.
+5. **Their order:** fields and references, editable while "new"; the cancel button while the deposit is unpaid.
+6. **Preview:** the owner uploads it in the admin. Images get the owner's **watermark** and lower quality on the server. Videos stream at low resolution with the watermark on top and no download (designer call). "love it" or "changes". **Rounds are counted**: from the third, a change round costs an extra price set per type in the admin, which the client accepts before sending it.
+7. **Delivery:** the redeem code (bound to their account), then the review form.
+
 ## Still open
 
 - The client's **order page** (status, payments, thread, files, redeem code) is not mocked yet. An earlier idea the owner liked: she acts on the order as it moves (kicks the queue number, stamps "paid", cranks the progress bar, pulls the cover off the preview, throws the code).
