@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { safeAdminNext } from './app/lib/adminNext'
 
 // Web Crypto API — works in both Edge and Node.js runtimes
 async function verifyTokenEdge(token: string, secret: string): Promise<boolean> {
@@ -100,8 +101,16 @@ export async function proxy(request: NextRequest) {
     const token = request.cookies.get(process.env.NODE_ENV === 'development' ? 'admin_session_dev' : 'admin_session')?.value
     const secret = process.env.ADMIN_SECRET // no fallback: a missing secret locks the panel instead of opening it
 
+    // Sends the visitor to the login and remembers where they were headed
+    const toLogin = () => {
+      const url = new URL('/admin/login', request.url)
+      const next = safeAdminNext(pathname + request.nextUrl.search)
+      if (next && next !== '/admin') url.searchParams.set('next', next)
+      return NextResponse.redirect(url)
+    }
+
     if (!token || !secret || !(await verifyTokenEdge(token, secret))) {
-      return NextResponse.redirect(new URL('/admin/login', request.url))
+      return toLogin()
     }
 
     const payload = decodePayload(token)
@@ -109,12 +118,12 @@ export async function proxy(request: NextRequest) {
     // ✅ FIX: Si el payload no es JSON válido con identidad → rechazar
     // Same 12 h lifetime as SESSION_TTL_MS; the API re-checks the user on every request
     if (!payload || !payload.r || typeof payload.iat !== 'number' || Date.now() - payload.iat > 12 * 60 * 60 * 1000) {
-      return NextResponse.redirect(new URL('/admin/login', request.url))
+      return toLogin()
     }
 
     // Setup token solo sirve para terminar el setup
     if (payload.setup) {
-      return NextResponse.redirect(new URL('/admin/login', request.url))
+      return toLogin()
     }
 
     // Permission gate: non-root users must have 'admin' or 'owner'
@@ -123,7 +132,9 @@ export async function proxy(request: NextRequest) {
       // a commissions-only user gets the commissions room and nothing else
       const hasAccess = perms.includes('admin') || perms.includes('owner') || (perms.includes('commissions') && (pathname === '/admin/commissions' || pathname.startsWith('/admin/commissions/')))
       if (!hasAccess) {
-        return NextResponse.redirect(new URL('/admin/login', request.url))
+        // logged in but not allowed here: send them somewhere they can use, never back to the login (that would loop)
+        const dest = perms.includes('commissions') ? '/admin/commissions' : '/'
+        return NextResponse.redirect(new URL(dest, request.url))
       }
     }
   }

@@ -1,6 +1,12 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { safeAdminNext } from '@/app/lib/adminNext'
+
+// Where to go after signing in: the page the proxy bounced us from, else the console
+function afterLogin(): string {
+  return safeAdminNext(new URLSearchParams(window.location.search).get('next')) ?? '/admin'
+}
 
 type Mode = 'password' | 'webauthn'
 
@@ -177,7 +183,7 @@ export default function AdminLogin() {
       const data = await verRes.json()
       if (!verRes.ok) throw new Error(data.error ?? 'Verification failed')
 
-      window.location.replace('/admin')
+      window.location.replace(afterLogin())
     } catch (e: unknown) {
       const msg = (e as Error).message
       if (msg.includes('cancelled') || msg.includes('NotAllowedError')) {
@@ -200,7 +206,7 @@ export default function AdminLogin() {
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
         if (data.needsSetup) { setSetupName(data.name ?? username); setLoading(false); return }
-        window.location.replace('/admin')
+        window.location.replace(afterLogin())
       } else {
         setError(data.error ?? 'Invalid credentials'); setShake(n => n + 1); setLoading(false)
       }
@@ -329,7 +335,7 @@ export default function AdminLogin() {
         </div>
       </div>
 
-      {setupName && <SetupModal name={setupName} onDone={() => window.location.replace('/admin')} />}
+      {setupName && <SetupModal name={setupName} onDone={() => window.location.replace(afterLogin())} />}
 
       <style>{`
         @keyframes lg-in { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
