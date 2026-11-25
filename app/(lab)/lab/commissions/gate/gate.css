@@ -1,0 +1,54 @@
+.ck .gate{min-height:100vh;display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:4vw;padding:120px 6vw 80px;position:relative;overflow:hidden;background:radial-gradient(55% 60% at 72% 40%,color-mix(in oklch,var(--rose) 40%,transparent),transparent 72%)}
+.ck .gtext{display:grid;justify-items:start;gap:18px;max-width:560px}
+.ck .gtext .sh2{font-size:clamp(84px,12vw,200px);margin:0;animation:ck-g-drop .7s var(--back) both}
+.ck .gtext p{font:500 19px/1.5 var(--fb);max-width:40ch;margin:0;animation:ck-g-rise .6s .1s var(--expo) both}
+.ck .gtext .btnp.dc{display:inline-flex;align-items:center;gap:12px;background:#5865f2;color:#fff;box-shadow:0 8px 0 #3b44a8}
+.ck .gtext .btnp.dc:hover{box-shadow:0 11px 0 #3b44a8}
+.ck .gtext .btnp.dc svg{width:26px;height:26px;fill:currentColor}
+@keyframes ck-g-drop{from{opacity:0;transform:translateY(-40px) rotate(-3deg)}}
+@keyframes ck-g-rise{from{opacity:0;transform:translateY(16px)}}
+
+/* slots: the capacity as little pills that fill up */
+.ck .gate .slots{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ck .gate .slots i{width:34px;height:14px;border-radius:999px;border:1.5px solid color-mix(in oklch,var(--ink) 35%,transparent)}
+.ck .gate .slots i.on{background:var(--pink);border-color:var(--pink);animation:ck-g-fill .5s calc(var(--i) * 90ms + .3s) var(--back) both}
+.ck .gate .slots small{flex-basis:100%;font:500 13px var(--fb);opacity:.6}
+@keyframes ck-g-fill{from{transform:scaleX(.2);opacity:0}}
+
+/* the waitlist stub: a torn ticket */
+.ck .gate .stub{position:relative;display:grid;grid-template-columns:repeat(3,auto);gap:10px 34px;align-items:end;padding:22px 28px;border-radius:16px;background:var(--ink);color:var(--milk);rotate:-2deg;box-shadow:0 18px 40px -16px rgba(0,0,0,.6);animation:ck-g-stamp .55s var(--back) both}
+.ck .gate .stub .kick{opacity:.55}
+.ck .gate .stub b{display:block;font:900 46px/1 var(--fd);letter-spacing:-.05em;color:var(--cherry)}
+.ck .gate .stub b.sm{font-size:20px;letter-spacing:-.02em;color:inherit}
+.ck .gate .stub .punch{position:absolute;left:-9px;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;background:var(--milk)}
+.ck .gate .stub .ghostb{grid-column:1/-1;justify-self:start;background:none;border:0;border-bottom:1.5px solid currentColor;color:inherit;font:600 13px var(--fb);opacity:.6;cursor:pointer;padding:0}
+@keyframes ck-g-stamp{from{opacity:0;transform:scale(1.3) rotate(6deg)}}
+
+/* the sign hangs from two cords and sways; it turns over when the state changes */
+.ck .gate .hang{position:relative;height:min(76vh,680px);display:grid;justify-items:center;align-content:start;perspective:900px}
+.ck .gate .cord{position:absolute;top:-140px;width:2px;height:190px;background:color-mix(in oklch,var(--ink) 45%,transparent)}
+.ck .gate .cord.l{left:calc(50% - 120px);rotate:9deg;transform-origin:top}
+.ck .gate .cord.r{left:calc(50% + 120px);rotate:-9deg;transform-origin:top}
+.ck .gate .board{margin-top:40px;transform-origin:50% -60px;animation:ck-g-sway 4.5s ease-in-out infinite;transition:transform .38s var(--inout)}
+.ck .gate .board.turn{transform:rotateY(90deg)}
+.ck .gate .face{display:grid;justify-items:center;padding:22px 46px 18px;border-radius:18px;background:#fef0f4;color:#2b0613;border:4px solid #2b0613;box-shadow:0 10px 0 #6b0010,0 30px 60px -20px rgba(0,0,0,.7)}
+.ck .gate .face small{font:700 13px var(--fb);letter-spacing:.14em;text-transform:uppercase;opacity:.6}
+.ck .gate .face b{font:900 92px/.9 var(--fd);letter-spacing:-.06em;color:var(--cherry)}
+.ck .gate .face em{font:600 11px var(--fb);font-style:normal;letter-spacing:.12em;text-transform:uppercase;opacity:.45;margin-top:6px}
+@keyframes ck-g-sway{0%,100%{rotate:-2.5deg}50%{rotate:2.5deg}}
+.ck .gate .gm{position:absolute;left:50%;bottom:0;translate:-30% 0}
+
+.ck .gsim{position:fixed;left:50%;bottom:14px;translate:-50% 0;z-index:30;display:flex;gap:6px;align-items:center;padding:8px 12px;border-radius:14px;border:1px dashed rgba(240,160,184,.5);background:rgba(20,4,15,.9);color:#fde8ef;font:700 10px var(--fb);letter-spacing:.12em;text-transform:uppercase}
+.ck .gsim button{font:600 12px var(--fb);letter-spacing:0;text-transform:none;color:inherit;background:none;border:1px solid rgba(253,232,239,.2);border-radius:999px;padding:4px 10px;cursor:pointer}
+.ck .gsim button.on{background:var(--pink);color:#14040f;border-color:var(--pink)}
+
+@media (prefers-reduced-motion:reduce){.ck .gate .board{animation:none}.ck .gate *{animation-duration:.01ms!important}}
+@media (max-width:767px){
+  .ck .gate{grid-template-columns:1fr;padding:100px 16px 90px}
+  .ck .gate .hang{height:auto;order:-1}
+  .ck .gate .cord{display:none}
+  .ck .gate .board{margin-top:0}
+  .ck .gate .face b{font-size:64px}
+  .ck .gate .gm{display:none}
+  .ck .gate .stub{grid-template-columns:1fr 1fr}
+}
