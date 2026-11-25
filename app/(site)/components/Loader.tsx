@@ -23,7 +23,7 @@ function layoutFor(v: number, vw: number, vh: number): Layout {
   return { shot: 'bust', w: 800, h: 710, left: vw / 2 - 400, top: vh - 470, fore: [0.5, 0.3, 0.42, 0.53], dx: 0, dy: -0.09 * vh } // peek-bottom: head and reaching hand over the bottom edge
 }
 
-/** Letters drop, counter runs to 100, she waits to be booped, then the sheet shrinks into the hero panel and the word travels into the title. */
+/** Letters drop, counter runs to 100, she gets booped on her own, then the sheet shrinks into the hero panel and the word travels into the title. */
 export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const word = useRef<HTMLDivElement>(null)
@@ -33,11 +33,8 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
   const done = useRef(onDone)
   done.current = onDone
   const [intro, setIntro] = useState(false)
-  const [boop, setBoop] = useState(false)
   const [booped, setBooped] = useState(false)
   const introOn = useRef(false)
-  const boopFn = useRef<() => void>(() => {})
-  const btn = useRef<HTMLButtonElement>(null)
   const [lay, setLay] = useState(-1) // loader layout, picked when she turns up
   const layRef = useRef(-1)
 
@@ -94,16 +91,13 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
       show(100)
       later(() => { setPose('idle'); morph() }, 350)
     }
-    // 100 and she is ready: wait for the boop (no timeout), then she tips back out of frame
-    const offerBoop = () => {
+    // 100 and she is ready: a beat to see her, then she gets booped on her own and tips back out of frame
+    const autoBoop = () => {
       ending = true
       clearInterval(iv)
       show(100)
-      setBoop(true)
-      boopFn.current = () => {
-        if (!live || booped) return
-        booped = true
-        if (btn.current) btn.current.style.display = 'none'
+      later(() => {
+        if (!live) return
         setBooped(true)
         setPose('boopBack')
         const g = document.getElementById('lgm')
@@ -113,7 +107,7 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
           [{ transform: 'none', opacity: 1 }, { transform: 'scale(.96)', opacity: 1, offset: 0.1 }, { transform: 'translateY(60vh) scaleY(.8)', opacity: 0 }],
           { duration: 780, easing: 'ease-in', fill: 'forwards' },
         ).finished.then(fin, fin)
-      }
+      }, 600)
     }
     iv = setInterval(() => {
       const l = getLoad()
@@ -121,7 +115,7 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
       if (real) {
         n = Math.min(100, Math.max(n, n + Math.ceil((l.pct - n) * 0.06)))
         show(n)
-        if (l.state === 'ready' && Date.now() - t0 >= 1200 && n >= 100) introOn.current ? offerBoop() : end()
+        if (l.state === 'ready' && Date.now() - t0 >= 1200 && n >= 100) introOn.current ? autoBoop() : end()
         else if (l.state !== 'ready' && Date.now() - t0 >= 9500) end()
       } else {
         n = Math.min(100, n + Math.ceil(Math.random() * 6))
@@ -177,18 +171,6 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
     g.style.left = wr.left + wr.width * 0.56 - L.w / 2 + 'px'
     g.style.top = wr.top + wr.height * 0.2 - L.h * 0.5 + 'px'
   }, [intro, lay])
-  useEffect(() => {
-    if (!boop) return
-    const r = document.getElementById('lgm')?.getBoundingClientRect()
-    const b = btn.current
-    if (r && b) {
-      const [fx, fy, bw, bh] = layoutFor(layRef.current, innerWidth, innerHeight).fore
-      b.style.width = r.width * bw + 'px'; b.style.height = r.height * bh + 'px'
-      b.style.left = r.left + r.width * fx - r.width * bw / 2 + 'px'; b.style.top = r.top + r.height * fy - r.height * bh / 2 + 'px'
-    }
-    b?.focus()
-  }, [boop])
-
   const LAY = layoutFor(lay, typeof innerWidth === 'number' ? innerWidth : 1440, typeof innerHeight === 'number' ? innerHeight : 900)
   return (
     <>
@@ -197,9 +179,8 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
       <div className="word" id="lword" ref={word}>
         {[...'reokiy'].map((c, i) => <span key={i}>{c}</span>)}
       </div>
-      <span className="hint" aria-live="polite">{booped ? 'bonk ♡' : boop ? 'boop her forehead ♡' : 'loading her world…'}</span>
+      <span className="hint" aria-live="polite">{booped ? 'bonk ♡' : 'loading her world…'}</span>
       {intro && <MascotSlot id="lgm" intro shot={LAY.shot} w={LAY.w} h={LAY.h} label="" style={{ left: LAY.left, top: LAY.top }} />}
-      {boop && <button type="button" className="boop" ref={btn} aria-label="Boop her forehead" onClick={() => boopFn.current()} />}
       <span className="count" id="lcount" ref={count}>00</span>
       <div className="bar"><i id="lbar" ref={bar} /></div>
     </div>

@@ -15,7 +15,5 @@
 #loader #lgm{position:fixed;z-index:2}
 /* face layout: the loader sits above the intro canvas (z 450), the pink sheet stays behind her */
 #loader.lface{z-index:460}
-#loader .boop{position:fixed;width:300px;height:340px;z-index:3;pointer-events:auto;background:none;border:0;padding:0;cursor:pointer;border-radius:50%}
-#loader .boop:focus-visible{outline:2px dashed var(--ink);outline-offset:-6px}
 #loader.lface .word,#loader.lface .count,#loader.lface .hint{color:#fde8ef;text-shadow:0 3px 0 rgba(43,6,19,.55),0 0 24px rgba(43,6,19,.5)}
 #loader.lface .bar i{background:#fde8ef}
