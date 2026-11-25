@@ -1,0 +1,189 @@
+/* commissions room, on top of console.css. Everything under .cmr (a wrapper inside the wall and the deck slots) */
+.console .wallscr:has(.cmwallc){height:560px}
+.cmr.cmwallc{position:absolute;inset:0;padding:56px 18px 18px}
+.cmr.cmmodsc{display:contents}
+.cmr .chans{position:absolute;left:18px;top:14px;display:flex;gap:3px;background:var(--glass);border:1px solid var(--glass-line);border-radius:999px;padding:3px;z-index:3}
+.cmr .chans button{padding:5px 12px;border-radius:999px;font:600 12px var(--fb);opacity:.75;display:flex;gap:6px;align-items:center}
+.cmr .chans button.on{background:var(--ink);color:var(--milk);opacity:1}
+.cmr .chans em{font:700 10px var(--fb);font-style:normal;background:var(--pink);color:var(--night);border-radius:999px;padding:1px 6px}
+
+/* the shop sign, top right of the wall */
+.cmr .sign{position:absolute;right:16px;top:10px;z-index:3;display:grid;grid-template-columns:auto auto;align-items:center;gap:2px 12px;padding:6px 12px 6px 14px;border-radius:12px;background:#fdf3f6;color:#2b0613;box-shadow:0 4px 0 #c9a3b1;transition:transform .35s var(--back)}
+.cmr .sign:active{transform:rotateX(70deg)}
+.cmr .sign b{font:900 22px/1 var(--fd);letter-spacing:-.05em;color:#3ba55d;grid-row:1/3}
+.cmr .sign.shut b{color:var(--cherry)}
+.cmr .sign .pills{display:flex;gap:3px}
+.cmr .sign .pills i{width:16px;height:7px;border-radius:4px;box-shadow:inset 0 0 0 1.5px #c9a3b1}
+.cmr .sign .pills i.on{background:var(--cherry);box-shadow:none}
+.cmr .sign small{font:600 10px var(--fb);opacity:.7;display:flex;gap:5px;align-items:center}
+.cmr .led.off{background:#747f8d;box-shadow:none;width:7px;height:7px}
+
+/* the board: one column per status */
+.cmr .board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(165px,1fr);gap:10px;height:100%;overflow-x:auto;scrollbar-width:thin}
+.cmr .board .col{display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:14px;background:rgba(253,232,239,.025);overflow-y:auto;scrollbar-width:none;transition:background .3s}
+.cmr .board .col.drop{background:rgba(240,160,184,.06);outline:1.5px dashed rgba(240,160,184,.3);outline-offset:-2px}
+.cmr .board .col header{display:flex;align-items:center;gap:8px;padding:2px 4px 4px}
+.cmr .board .col header b{font:900 15px var(--fd);color:var(--pink)}
+.cmr .board .col header .act{width:6px;height:6px;border-radius:50%;background:var(--pink);margin-left:auto;box-shadow:0 0 6px var(--pink)}
+.cmr .card{position:relative;display:grid;gap:7px;padding:10px 11px;border-radius:12px;background:#1a0512;box-shadow:0 4px 0 #0a0106,inset 0 0 0 1px #3a1428;cursor:grab;transition:transform .3s var(--back),box-shadow .3s;animation:console-cm-in .45s var(--back) both}
+.cmr .card:hover{transform:translateY(-2px) rotate(-.6deg);box-shadow:0 7px 0 #0a0106,inset 0 0 0 1px #6a2a48}
+.cmr .card.sel{box-shadow:0 4px 0 #0a0106,inset 0 0 0 1.5px var(--pink)}
+.cmr .card .h{display:flex;align-items:center;gap:7px}
+.cmr .card .h .pfp{width:22px;height:22px}
+.cmr .card .h b{font:900 15px var(--fd);letter-spacing:-.04em}
+.cmr .card .h span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmr .card .un{margin-left:auto;font:700 10px var(--fb);font-style:normal;background:var(--pink);color:var(--night);border-radius:999px;min-width:18px;text-align:center;padding:1px 5px}
+.cmr .card .m{display:flex;justify-content:space-between;align-items:center;font:700 12px var(--fb)}
+.cmr .card .m span{display:flex;align-items:center;gap:6px}
+.cmr .ty{font:600 11px var(--fb);opacity:.75}
+.cmr .ty.edit{color:#c9a7e8;opacity:1}.cmr .ty.video{color:#f2c879;opacity:1}
+.cmr .card .q{font:600 11px var(--fb);color:var(--idle)}
+.cmr .pb{width:26px;height:5px;border-radius:3px;background:rgba(253,232,239,.15);position:relative;overflow:hidden}
+.cmr .pb:after{content:"";position:absolute;inset:0;background:#3ba55d;transform-origin:left;transform:scaleX(0)}
+.cmr .pb.p1:after{transform:scaleX(.5)}.cmr .pb.p2:after{transform:scaleX(1)}
+.cmr .card .t{display:flex;flex-wrap:wrap;gap:4px}
+.cmr .card .t span{font:600 10px var(--fb);padding:2px 7px;border-radius:999px;background:rgba(253,232,239,.08)}
+.cmr .card .t .booth{background:rgba(252,77,80,.16);color:#ff8a8c}
+.cmr .card .t .skip{background:var(--pink);color:var(--night)}
+.cmr .card .t .bad{background:var(--cherry);color:#fff}
+.cmr .card .next{position:absolute;right:8px;bottom:8px;width:24px;height:24px;border-radius:8px;background:rgba(253,232,239,.08);font:900 13px var(--fd);opacity:0;transition:opacity .2s,background .2s,transform .3s var(--back)}
+.cmr .card:hover .next{opacity:1}
+.cmr .card .next:hover{background:var(--pink);color:var(--night);transform:translateX(2px)}
+@keyframes console-cm-in{from{opacity:0;transform:translateY(10px) scale(.96)}}
+
+/* the order on the wall */
+.cmr .order{display:grid;grid-template-rows:auto 1fr;gap:14px;height:100%;animation:console-cm-in .4s var(--expo) both}
+.cmr .oh{display:grid;grid-template-columns:auto 1fr;align-items:end;gap:4px 24px}
+.cmr .oh .kick{grid-column:1/-1}
+.cmr .oh .g{font-size:84px;line-height:.8;color:var(--pink)}
+.cmr .oh .steps{display:flex;gap:4px;flex-wrap:wrap;justify-self:end}
+.cmr .oh .steps button{font:700 11px var(--fb);padding:6px 10px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--glass-line);opacity:.55;transition:opacity .2s,background .2s}
+.cmr .oh .steps button.done{opacity:.8;background:rgba(253,232,239,.08)}
+.cmr .oh .steps button.now{opacity:1;background:var(--pink);color:var(--night);box-shadow:none}
+.cmr .od{display:grid;grid-template-columns:1.1fr 1.2fr 1fr;gap:18px;align-content:start;overflow:auto}
+.cmr .od section{display:grid;gap:8px;align-content:start}
+.cmr .od p{font:500 15px/1.5 var(--fb)}
+.cmr .od .facts{grid-template-columns:repeat(2,1fr);gap:8px}
+.cmr .od .facts span{display:grid;padding:8px 10px;border-radius:10px;background:rgba(253,232,239,.04)}
+.cmr .od .facts small{opacity:.55}
+.cmr .od .facts b{font:800 14px var(--fd)}
+.cmr .od .refs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cmr .od .refs a{display:block;aspect-ratio:4/3;border-radius:8px;background:center/cover}
+.cmr .od .edit{grid-column:1/-1;justify-self:start;font:600 12px var(--fb);border-bottom:1.5px solid var(--pink);cursor:pointer}
+
+/* shop, waiting, content */
+.cmr .shop{display:grid;grid-template-columns:1fr 1fr;gap:22px;height:100%;overflow:auto;animation:console-cm-in .4s var(--expo) both}
+.cmr .shop section{display:grid;gap:6px;align-content:start}
+.cmr .shop .kick{margin-top:6px}
+.cmr .srow{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:10px;background:rgba(253,232,239,.035);font-size:13px}
+.cmr .srow b{font:800 14px var(--fd)}
+.cmr .srow .act{font:600 11px var(--fb);padding:2px 8px;border-radius:999px;background:rgba(240,160,184,.12);color:var(--pink)}
+.cmr .srow label{display:flex;align-items:center;gap:4px;font-size:12px;opacity:.8}
+.cmr .srow label:first-of-type{margin-left:auto}
+.cmr .srow .open{margin-left:auto;font:600 12px var(--fb);color:var(--pink)}
+.cmr .srow .pfp{width:22px;height:22px}
+.cmr .grip{width:8px;height:14px;background:radial-gradient(circle,rgba(253,232,239,.4) 1px,transparent 1.5px) 0 0/4px 4px;cursor:grab}
+.cmr .add{justify-self:start;font:700 12px var(--fb);padding:7px 12px;border-radius:10px;box-shadow:inset 0 0 0 1.5px var(--glass-line)}
+.cmr .knobs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cmr .knobs label{display:grid;justify-items:center;padding:10px 6px;border-radius:12px;background:var(--night);box-shadow:0 4px 0 #000}
+.cmr .knobs b,.cmr .knobs input,.cmr .knobs button{font:900 20px var(--fd);color:var(--pink);letter-spacing:-.04em}
+.cmr .knobs small{opacity:.65}
+
+/* deck modules for the selected order */
+.console .mods:has(.cmmodsc){grid-template-columns:1fr 1.1fr 1.3fr 1fr 1fr}
+.cmr .mod input{width:100%;min-width:0;background:#0c0209;border:1px solid #3a1428;border-radius:8px;padding:7px 9px;font:13px var(--fb);color:var(--ink)}
+.cmr .mod form,.cmr .adj{display:flex;gap:6px;margin-top:8px}
+.cmr .mod form button,.cmr .adj button,.cmr .pay button{flex:none;font:900 12px var(--fd);padding:7px 10px;border-radius:8px;background:var(--pink);color:var(--night);box-shadow:0 3px 0 #a85a72}
+.cmr .pay button:disabled{opacity:.35;box-shadow:none}
+.cmr .adj input:first-child{flex:.8}
+.cmr .pay{position:relative;display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;background:var(--night);margin-bottom:6px}
+.cmr .pay b{font:800 14px var(--fd);display:block}
+.cmr .pay small{opacity:.6}
+.cmr .pay>span:not(.stamp){font:800 14px var(--fd)}
+.cmr .stamp{font:900 15px var(--fd);color:#3ba55d;border:2px solid #3ba55d;border-radius:6px;padding:1px 7px;rotate:-8deg;text-transform:uppercase}
+.cmr .stamp.hit{animation:console-cm-stamp .5s var(--back)}
+@keyframes console-cm-stamp{from{transform:scale(2.4);opacity:0}}
+.cmr .thread{display:grid;gap:6px;max-height:150px;overflow:auto}
+.cmr .thread p{display:grid;padding:7px 9px;border-radius:10px;background:var(--night);font-size:12px;line-height:1.4}
+.cmr .thread p.me{background:#3a1428;margin-left:18px}
+.cmr .thread b{font:800 11px var(--fb);opacity:.7}
+.cmr .thread small{opacity:.5;justify-self:end}
+.cmr .dz{display:grid;place-items:center;text-align:center;gap:4px;padding:18px 10px;border-radius:12px;border:1.5px dashed #6a2a48;font:700 13px var(--fd)}
+.cmr .dz small{font:500 11px var(--fb);opacity:.6}
+.cmr .rounds{display:flex;align-items:center;gap:5px;margin-top:10px}
+.cmr .rounds i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--pink)}
+.cmr .rounds i.used{background:var(--pink)}
+.cmr .rounds small{margin-left:auto;opacity:.6}
+.cmr .client{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px dashed #3a1428}
+.cmr .client .kick{margin:0}
+.cmr .ban{margin-left:auto;font:700 11px var(--fb);color:#ff8a8c}
+.cmr .card .m{gap:8px}
+.cmr .mod>.kick{gap:8px;white-space:nowrap}
+.cmr .mod>.kick span:last-child{overflow:hidden;text-overflow:ellipsis}
+
+/* wired up: what the mockup had no place for */
+.cmr .pfp.ph{display:grid;place-items:center;background:var(--rose);font:900 11px var(--fd);text-transform:uppercase;color:var(--ink)}
+.cmr .none{font:500 12px var(--fb);opacity:.55;padding:6px 4px}
+.cmr .none.wait{position:absolute;inset:60px 18px auto;font-size:14px}
+.cmr .board .col.gone{background:rgba(253,232,239,.012)}
+.cmr .board .col.gone .card{opacity:.6}
+.cmr .od .facts b{overflow-wrap:anywhere;white-space:pre-line}
+.cmr .od .refs a{background-position:center;background-size:cover}
+.cmr .noteline{grid-column:1/-1;display:grid;gap:6px}
+.cmr .noteline input,.cmr .srow input:not([type]),.cmr .srow input[type=text],.cmr .tedit input,.cmr .tedit select,.cmr .tedit textarea,.cmr .md-edit textarea,.cmr .srow select,.cmr .mod select{min-width:0;background:#0c0209;border:1px solid #3a1428;border-radius:8px;padding:7px 9px;font:13px var(--fb);color:var(--ink)}
+.cmr .noteline input{width:100%}
+.cmr .mod select.via{margin-top:2px;width:100%}
+.cmr .srow input.nm{font:800 14px var(--fd);width:130px;flex:none}
+.cmr .srow input.cl{flex:1}
+.cmr .srow select.act{font:600 11px var(--fb);color:var(--pink);background:rgba(240,160,184,.12);border:0;border-radius:999px;padding:3px 8px}
+.cmr .srow.lock{opacity:.55}
+.cmr .srow label.first{margin-left:0;opacity:1}
+.cmr .srow button.open{background:none}
+.cmr .acts{display:flex;gap:10px;align-items:center;margin-top:4px}
+.cmr .acts .add{margin:0}
+.cmr .acts a.add{display:inline-block}
+.cmr .savebtn{margin-left:auto;font:900 12px var(--fd);padding:7px 12px;border-radius:8px;background:var(--pink);color:var(--night);box-shadow:0 3px 0 #a85a72}
+.cmr .savebtn:disabled{background:none;box-shadow:inset 0 0 0 1.5px var(--glass-line);color:var(--ink);opacity:.45}
+.cmr .acts .savebtn:only-child{margin-left:0}
+.cmr .add:disabled{opacity:.4}
+.cmr .knobs input{width:100%;text-align:center;background:none;border:0;outline:0;font:900 20px var(--fd);color:var(--pink);letter-spacing:-.04em;padding:0}
+.cmr .knobs button{background:none}
+.cmr .tcard{display:grid;gap:6px}
+.cmr .tcard.on>.srow{box-shadow:inset 0 0 0 1px #6a2a48}
+.cmr .tedit{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 12px;padding:10px;border-radius:10px;background:rgba(253,232,239,.025)}
+.cmr .tedit label{display:grid;gap:3px;font:600 11px var(--fb);opacity:.9}
+.cmr .tedit.one{grid-template-columns:1fr}
+.cmr .tedit textarea,.cmr .md-edit textarea{width:100%;resize:vertical;line-height:1.45}
+.cmr .md-edit{display:grid;gap:8px}
+.cmr .md-edit textarea{font:13px/1.5 ui-monospace,Consolas,monospace}
+.cmr .tedit .rights{grid-column:1/-1;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.cmr .tedit .rights label{display:flex;align-items:center;gap:5px;font:500 12px var(--fb)}
+.cmr .hint{font:500 11px/1.4 var(--fb);opacity:.6;grid-column:1/-1}
+.cmr .mod .hint{display:block;margin-top:8px}
+.cmr .open{cursor:pointer}
+.cmr .pv{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px}
+.cmr .pv a{aspect-ratio:4/3;border-radius:6px;background:center/cover}
+.cmr .dz{cursor:pointer}
+.cmr .dlv{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.cmr .dlv input:first-child{flex:1 1 100%}
+.cmr .pick{flex:none;display:grid;place-items:center;font:600 12px var(--fb);padding:7px 10px;border-radius:8px;box-shadow:inset 0 0 0 1.5px #3a1428;cursor:pointer}
+.cmr .cancel{margin-top:8px;font:700 11px var(--fb);color:#ff8a8c}
+.cmr .mod button:disabled{opacity:.35}
+.cmr .sign{cursor:pointer}
+.cmr .sign:hover{transform:none}
+
+@media (max-width:1100px){
+  .console .mods:has(.cmmodsc){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cmr .od{grid-template-columns:1fr 1fr}
+}
+@media (max-width:767px){
+  .console .mods:has(.cmmodsc){grid-template-columns:1fr}
+  .console .wallscr:has(.cmwallc){height:640px}
+  .cmr .od,.cmr .shop,.cmr .tedit{grid-template-columns:1fr}
+  .cmr .oh{grid-template-columns:1fr}
+  .cmr .oh .steps{justify-self:start}
+  .cmr .oh .g{font-size:56px}
+  .cmr .chans{max-width:calc(100% - 140px);overflow-x:auto;scrollbar-width:none}
+  .cmr .srow{flex-wrap:wrap}
+}
+.cmr .tedit>.open{justify-self:start;color:#ff8a8c;font:600 12px var(--fb)}

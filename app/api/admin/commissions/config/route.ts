@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { getConfig, saveConfig } from '@/app/lib/commissions/config'
-import type { ShopConfig, TypeConfig } from '@/app/lib/commissions/types'
+import { CANCELLED } from '@/app/lib/commissions/defaults'
+import type { ShopConfig, Status, TypeConfig } from '@/app/lib/commissions/types'
 import { guard, audit, send, bad } from '../guard'
 
 export const dynamic = 'force-dynamic'
@@ -54,10 +55,36 @@ export async function PATCH(req: NextRequest) {
       if (p.pricing === 'fixed' || p.pricing === 'quote') n.pricing = p.pricing
       const base = int(p.baseCents, 0, 10_000_000); if (base !== null) n.baseCents = base
       const round = int(p.roundCents, 0, 10_000_000); if (round !== null) n.roundCents = round
+      if (p.rights && typeof p.rights === 'object') n.rights = { usage: typeof p.rights.usage === 'boolean' ? p.rights.usage : t.rights.usage, license: typeof p.rights.license === 'boolean' ? p.rights.license : t.rights.license }
       if (Array.isArray(p.extras)) n.extras = t.extras.map((e) => { const q = p.extras.find((x: any) => x?.id === e.id); const c = q ? int(q.priceCents, 0, 10_000_000) : null; return c === null ? e : { ...e, priceCents: c } })
       return n
     })
     changed.push('types')
+  }
+
+  if (b.statuses !== undefined) {
+    // the list order is the board order. Existing ids stay (orders point at them); new ones get an id from their name; 'cancelled' is always last and fixed
+    const ACTS = ['kick', 'stamp', 'mail', 'push', 'curtain', 'throw']
+    if (!Array.isArray(b.statuses) || b.statuses.length > 12) return bad('up to 12 statuses')
+    const have = new Map(cfg.statuses.map((x) => [x.id, x]))
+    const list: Status[] = []
+    for (const x of b.statuses as any[]) {
+      const label = str(x?.label, 30), client = str(x?.client, 120)
+      if (!label || client === null) return bad('a status needs a name')
+      if (x.act !== null && !ACTS.includes(x.act)) return bad('that act does not exist')
+      if (typeof x.active !== 'boolean' || typeof x.finished !== 'boolean') return bad('active and finished are true or false')
+      let id = typeof x.id === 'string' ? x.id : ''
+      if (id) { if (!have.has(id) || id === CANCELLED.id) return bad('unknown status') }
+      else { id = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'status'; if (have.has(id)) id += '-2' }
+      if (list.some((y) => y.id === id)) return bad('a status is listed twice')
+      list.push({ id, label, client, act: x.act, active: x.active, finished: x.finished })
+    }
+    const old = cfg.statuses.filter((x) => x.id !== CANCELLED.id)
+    if (old.some((x) => !list.some((y) => y.id === x.id))) return bad('a status with orders cannot be removed')
+    if (list[0]?.id !== old[0]?.id) return bad('the first status stays first')
+    if (list.filter((x) => x.finished).length !== 1) return bad('exactly one status is the finished one')
+    next.statuses = [...list, have.get(CANCELLED.id) ?? CANCELLED]
+    changed.push('statuses')
   }
 
   if (b.payMethods !== undefined) {

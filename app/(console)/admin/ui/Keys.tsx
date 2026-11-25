@@ -11,7 +11,7 @@ const KEYS: KeyDef[] = [
   { label: 'rewards', old: '/admin/classic/codes' },
   { label: 'raffles', old: '/admin/classic/raffles' },
   { label: 'accounts', old: '/admin/classic/users' },
-  { label: 'commissions' },
+  { label: 'commissions', href: '/admin/commissions' },
   { label: 'calendar' },
   { label: 'stats', href: '/admin/stats' },
   { label: 'security', old: '/admin/classic/settings' },

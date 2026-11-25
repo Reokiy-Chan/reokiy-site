@@ -5,7 +5,7 @@ import { getBan } from '@/app/lib/commissions/queue'
 import { notifyClient } from '@/app/lib/commissions/notify'
 import { putPreview, putPrivate, removePrivate, fileMeta } from '@/app/lib/commissions/files'
 import { store } from '@/app/lib/commissions/store'
-import { getCodeByString, createCode } from '@/app/lib/codes'
+import { getCode, getCodeByString, createCode } from '@/app/lib/codes'
 import { appendEvent } from '@/app/lib/events'
 import type { ShopConfig } from '@/app/lib/commissions/types'
 import { guard, audit, send, bad } from '../../guard'
@@ -35,7 +35,8 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   const o = await getOrder((await params).id)
   if (!o) return bad('not found', 404)
   const mine = await listOrders((x) => x.clientId === o.clientId)
-  return send({ order: o, note: (await store.hget<string>('notes', o.id)) ?? '', client: { id: o.clientId, orders: mine.length, last: Math.max(...mine.map((x) => x.createdAt)), ban: await getBan(o.clientId) } })
+  const code = o.delivery ? await getCode(o.delivery.codeId) : null
+  return send({ order: o, delivery: code ? { code: code.code, redeemed: !!o.delivery?.redeemedAt } : null, note: (await store.hget<string>('notes', o.id)) ?? '', client: { id: o.clientId, orders: mine.length, last: Math.max(...mine.map((x) => x.createdAt)), ban: await getBan(o.clientId) } })
 }
 
 /** json, or multipart for the ops that carry files (preview, deliver): the fields plus `files` */
