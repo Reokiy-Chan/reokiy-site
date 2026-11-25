@@ -9,6 +9,8 @@ export type AuditAction =
   | 'user.resetOtp' | 'user.requirePasswordChange' | 'user.sendMessage'
   | 'code.create' | 'code.delete'
   | 'raffle.create' | 'raffle.update' | 'raffle.delete' | 'raffle.pick'
+  | 'commission.move' | 'commission.pay' | 'commission.price' | 'commission.quote' | 'commission.message' | 'commission.preview'
+  | 'commission.deliver' | 'commission.ban' | 'commission.note' | 'commission.cancel' | 'commission.config' | 'commission.waitlist'
   | 'fansly.update'
   | 'account.update' | 'account.password'
   | 'webauthn.register' | 'webauthn.delete'

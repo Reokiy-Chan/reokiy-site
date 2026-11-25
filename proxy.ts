@@ -120,7 +120,8 @@ export async function proxy(request: NextRequest) {
     // Permission gate: non-root users must have 'admin' or 'owner'
     if (payload.r !== 'root') {
       const perms = Array.isArray(payload.p) ? payload.p : []
-      const hasAccess = perms.includes('admin') || perms.includes('owner')
+      // a commissions-only user gets the commissions room and nothing else
+      const hasAccess = perms.includes('admin') || perms.includes('owner') || (perms.includes('commissions') && (pathname === '/admin/commissions' || pathname.startsWith('/admin/commissions/')))
       if (!hasAccess) {
         return NextResponse.redirect(new URL('/admin/login', request.url))
       }

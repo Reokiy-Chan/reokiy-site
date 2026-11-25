@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getClient } from '@/app/lib/commissions/session'
 import { getSession } from '@/app/lib/auth'
 import { fileMeta, readPrivate } from '@/app/lib/commissions/files'
+import { canCommissions } from '@/app/lib/commissions/can'
 import { getOrder } from '@/app/lib/commissions/orders'
 
 export const runtime = 'nodejs'
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
   } else {
     const a = await getSession(req)
-    if (!a || a.setup || !(a.p === 'all' || a.p.includes('commissions'))) return notFound()
+    if (!a || a.setup || !canCommissions(a)) return notFound()
   }
   const body = await readPrivate(m)
   if (!body) return notFound()

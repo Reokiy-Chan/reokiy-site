@@ -54,11 +54,13 @@ const STATUSES: [string, Status['act'], string][] = [
   ['preview', 'curtain', 'your preview is ready'],
   ['delivered', 'throw', 'it is yours'],
 ]
+/** terminal: an order the owner (or the client, before the deposit) cancels. Not active, so it frees its slot */
+export const CANCELLED: Status = { id: 'cancelled', label: 'cancelled', client: 'this order was cancelled', act: null, active: false, finished: false }
 const priced = (rows: [string, number][]): Opt[] => rows.map(([n, c]) => opt(n, { priceCents: c }))
 
 export const DEFAULT_CONFIG: ShopConfig = {
   types,
-  statuses: STATUSES.map(([label, act, client]) => ({ id: slug(label), label, client, act, active: label !== 'delivered', finished: label === 'delivered' })),
+  statuses: [...STATUSES.map(([label, act, client]) => ({ id: slug(label), label, client, act, active: label !== 'delivered', finished: label === 'delivered' })), CANCELLED],
   usage: priced([['personal', 0], ['socials', 0], ['commercial', 2000]]),
   gallery: priced([['yes', 0], ['after 30 days', 0], ['never', 1000]]),
   licenses: LICENSES,

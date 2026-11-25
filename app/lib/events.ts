@@ -4,7 +4,7 @@ import { USE_KV, getRedis } from './redis'
 import { hit } from './ratelimit'
 import { placeLabel, type Geo } from './geo'
 
-export type EventKind = 'visit' | 'code' | 'raffle' | 'threat' | 'live'
+export type EventKind = 'visit' | 'code' | 'raffle' | 'threat' | 'live' | 'commission'
 export interface ConsoleEvent {
   id: string; ts: number; kind: EventKind
   /** Holds the literal token "{obj}" where the bold object goes. */

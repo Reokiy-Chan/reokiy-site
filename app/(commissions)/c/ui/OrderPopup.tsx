@@ -134,7 +134,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
   const copy = (k: string, val: string) => { void navigator.clipboard?.writeText(val).catch(() => {}); setCopied(k); setTimeout(() => setCopied((c) => (c === k ? null : c)), 1600) }
 
   const close = () => onClose()
-  const statuses = config.statuses
+  const statuses = config.statuses.filter((s) => s.id !== 'cancelled') // a cancelled order is off the rail
   const live = text.match(URL_RE)?.map(sniff).filter(Boolean) as Link[] | undefined
 
   let body = null

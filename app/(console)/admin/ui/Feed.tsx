@@ -13,7 +13,7 @@ export default function Feed({ events }: { events: ConsoleEvent[] }) {
         const [a, b = ''] = e.text.split('{obj}')
         const cls = `ev${e.kind === 'threat' ? ' bad' : ''}${initial.current!.has(e.id) ? ' still' : ''}`
         return (
-          <div className={cls} key={e.id}>
+          <div className={cls} key={e.id} data-kind={e.kind}>
             {a}{e.obj ? <b>{e.obj}</b> : null}{b}
           </div>
         )
