@@ -308,3 +308,4 @@
 .ck .cfg .lnk.drive > i{background:#1fa463;color:#fff}
 .ck .cfg .lnk.mega > i{background:#d9272e;color:#fff}
 .ck .cfg .lnk.avatar > i,.ck .cfg .lnk.world > i{background:var(--night);color:#fde8ef}
+.ck .cfg .checks .tosl{justify-self:start;font:600 13px var(--fb);color:var(--ink);text-decoration:underline;text-decoration-color:var(--pink);text-decoration-thickness:2px;text-underline-offset:3px;padding:2px 4px}

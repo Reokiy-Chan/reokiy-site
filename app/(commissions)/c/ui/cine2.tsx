@@ -361,6 +361,7 @@ export function StepBody({ d, k, set, pressing, review, send, codeMsg }: { d: Dr
         <div className="checks">
           <button disabled={ro} className={d.adult ? 'on' : ''} onClick={() => upd((v) => ({ ...v, adult: !v.adult }))}><i />i&apos;m 18 or older</button>
           <button disabled={ro} className={d.terms ? 'on' : ''} onClick={() => upd((v) => ({ ...v, terms: !v.terms }))}><i />i read the terms: 50% up front, no reselling, credit her</button>
+          <a className="tosl" href="/c/tos?from=order">read the terms first →</a>
         </div>
         <button className={`send ${pressing ? 'press' : ''}`} disabled={ro || !(d.adult && d.terms) || !send || send.busy} onClick={send?.onSend}>
           <svg viewBox="0 0 24 24"><path d={DISCORD} /></svg>
@@ -601,7 +602,7 @@ export function Footer({ buddy, avatar }: { buddy: boolean; avatar: Avatar }) {
       <div className="fgrid">
         <div>
           <span className="kick">commissions</span>
-          <a href="#order">products</a><a href="#how">how it works</a><a href="#order-page">your order</a><a href="#faq">questions</a><a href="#tos">terms</a>
+          <a href="#order">products</a><a href="#how">how it works</a><a href="#order-page">your order</a><a href="#faq">questions</a><a href="/c/tos">terms</a>
         </div>
         <div>
           <span className="kick">find me</span>

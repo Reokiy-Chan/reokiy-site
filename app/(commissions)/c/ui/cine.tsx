@@ -403,7 +403,9 @@ export function AskMe({ faq }: { faq: { q: string; a: string; keys: string[] }[]
   const [log, setLog] = useState<{ q: string; a: string }[]>([])
   const ask = (q: string) => {
     const low = q.toLowerCase()
-    const hit = QA.find((x) => x.q === q) ?? QA.find((x) => x.keys.some((k) => low.includes(k)))
+    // the chip's own question, else the entry whose keys (and long question words) show up most in what was typed
+    const score = (x: (typeof QA)[number]) => x.keys.filter((k) => k && low.includes(k.toLowerCase())).length + x.q.toLowerCase().split(/W+/).filter((w) => w.length > 4 && low.includes(w)).length
+    const hit = QA.find((x) => x.q === q) ?? QA.map((x) => [x, score(x)] as const).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0]?.[0]
     setPose(hit?.pose ?? 'cheekyCover')
     say(hit ? 'good question!' : 'ooh, tricky')
     setLog((l) => [...l.slice(-1), { q, a: hit?.a ?? 'that one i’d rather answer myself. sign in and dm me through the bot ♡' }])
