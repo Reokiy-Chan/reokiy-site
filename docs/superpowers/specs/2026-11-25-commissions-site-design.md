@@ -138,6 +138,32 @@ The configurator in the mockup is the real component (`Configurator` in `cine2.t
 | Reviews | One per delivered order, editable until approved. The Discord name and avatar show publicly only if the client ticks "show my name and avatar"; otherwise the review is anonymous. A photo shows only if the client attaches one with that review. |
 | Admin | A new "commissions" permission in the existing permission system. Only holders see orders, threads and files. |
 
+## Configurator (owner, 2026-11-25)
+
+The order form clients use. The landing page shows the same component with her filling it in.
+
+**Entry**
+- The client signs in with Discord **before starting**. The draft is saved to their account and resumes on any device. Abandoned drafts show in the admin (designer call).
+- Gates before the first step (designer calls):
+  - banned: a message with the end date, or "permanent";
+  - at the **per-client active-order limit** (set in the admin): sent to their current order;
+  - shop full or closed: they join the **waitlist** instead.
+
+**Steps (hybrid)**
+- Fixed: **type → [custom steps] → references → extras and date → send**.
+- Per type, the owner adds one or more custom steps in the admin, each with its own fields (text, choice, date, file, checkbox). The 18+ confirmation is always on the send step.
+- Her gags run on the fixed steps. On custom steps she reacts by field kind: reads text, looks at the picked choice, takes the file (designer call).
+
+**Price**
+- Fixed-price types show the total live, extras included.
+- Quote types show no total. The order waits as "waiting for a price" and takes no slot; when the client accepts the price it takes a slot, or joins the waitlist if full (designer call).
+- **Discount codes:** a new reward kind in the existing codes system (€X or X% off commissions), entered on the send step.
+- A "need it by" date earlier than the current estimate shows a warning and suggests the rush extra (designer call).
+
+**After sending**
+- The client can **edit fields and references while the order is "new"**; once the owner moves it, it is fixed and changes go through the thread.
+- The client can **cancel it themselves before the deposit is paid**. After that, they ask in the thread and the owner decides by the TOS.
+
 ## Still open
 
 - The client's **order page** (status, payments, thread, files, redeem code) is not mocked yet. An earlier idea the owner liked: she acts on the order as it moves (kicks the queue number, stamps "paid", cranks the progress bar, pulls the cover off the preview, throws the code).
