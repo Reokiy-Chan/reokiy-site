@@ -1,16 +1,14 @@
 'use client'
 // Products in depth, her desk with your order on the monitor, and the footer.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import MascotSlot from '../../../../(site)/components/MascotSlot'
 import { usePin, useSeen, Split, setPose, say, type Pose } from '../kit'
 import { Pat } from './scenes'
 import { ModelSlot, type Avatar } from './cine'
-import { sniff, LinkCard } from './orderpop'
+import { sniff, LinkCard, URL_RE as URLS, isBooth } from './links'
 
 import './cine2.css'
 
-const URLS = /https?:\/\/[^\s]+/g
-const isBooth = (u: string) => sniff(u.trim())?.kind === 'booth'
 
 const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.jpg`)
 const ALLP = PICS
@@ -171,7 +169,7 @@ export function canReach(d: Draft, k: number): boolean {
   return need.slice(0, Math.min(k, need.length)).every(Boolean)
 }
 /** every line of the price, so the summary and the total never disagree */
-function priceLines(d: Draft): [string, number][] {
+export function priceLines(d: Draft): [string, number][] {
   if (d.type === null) return []
   const p = PRODUCTS[d.type]
   const q = QTY[d.type]
@@ -188,27 +186,10 @@ function priceLines(d: Draft): [string, number][] {
 }
 const toggle = (xs: string[], x: string) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x])
 const LAST = 5
+/** the step names, which change with the type */
+export const stepNames = (d: Draft) => ['type', 'your idea', d.type === 1 ? 'the model' : 'the shoot', 'references', 'extras', 'send']
 export function Configurator({ d, step, set, pressing, go }: { d: Draft; step: number; set?: (f: (d: Draft) => Draft) => void; pressing?: boolean; go?: (k: number) => void }) {
-  const [assetDraft, setAssetDraft] = useState('')
-  const p = d.type === null ? null : PRODUCTS[d.type]
-  const q = d.type === null ? null : QTY[d.type]
-  const lines = priceLines(d)
-  const total = lines.reduce((t, [, v]) => t + v, 0)
-  const ro = !set
-  const upd = (f: (d: Draft) => Draft) => set?.(f)
-  const edit = d.type === 1
-  const steps = ['type', 'your idea', edit ? 'the model' : 'the shoot', 'references', 'extras', 'send']
-  const base = d.base ? sniff(d.base) : null
-  const badBase = !!d.base && base?.kind !== 'booth'
-  const files = d.files ? sniff(d.files) : null
-  const world = d.worldUrl ? sniff(d.worldUrl) : null
-  const avatar = d.avatar ? sniff(d.avatar) : null
-  const ideaLinks = (d.idea.match(URLS) ?? []).map(sniff).filter((l) => l !== null)
-  const derived = edit ? ideaBooth(d) : []
-  const assets = assetsOf(d)
-  const newAsset = assetDraft.trim()
-  const badAsset = !!newAsset && !isBooth(newAsset)
-  const addAsset = () => { if (!newAsset || badAsset) return; upd((v) => ({ ...v, assets: assetsOf(v).some((u) => sniff(u)?.id === sniff(newAsset)?.id) ? v.assets : [...v.assets, newAsset] })); setAssetDraft('') }
+  const steps = stepNames(d)
   return (
     <div className="cfg" data-step={step}>
       <ol className="rail">
@@ -230,7 +211,33 @@ export function Configurator({ d, step, set, pressing, go }: { d: Draft; step: n
             <p>you&apos;re in! the shop bot just sent you a dm with your spot in line.</p>
             <span className="spot">#3 in line · eta about 9 days</span>
           </div>
-        ) : step === 0 ? (
+        ) : <StepBody d={d} k={step} set={set} pressing={pressing} />}
+      </div>
+      <OrderSum d={d} />
+    </div>
+  )
+}
+
+/** one step of the form: the configurator shows one at a time, the order popup shows them all */
+export function StepBody({ d, k, set, pressing, review }: { d: Draft; k: number; set?: (f: (d: Draft) => Draft) => void; pressing?: boolean; review?: boolean }) {
+  const [assetDraft, setAssetDraft] = useState('')
+  const p = d.type === null ? null : PRODUCTS[d.type]
+  const q = d.type === null ? null : QTY[d.type]
+  const ro = !set
+  const upd = (f: (d: Draft) => Draft) => set?.(f)
+  const edit = d.type === 1
+  const base = d.base ? sniff(d.base) : null
+  const badBase = !!d.base && base?.kind !== 'booth'
+  const files = d.files ? sniff(d.files) : null
+  const world = d.worldUrl ? sniff(d.worldUrl) : null
+  const avatar = d.avatar ? sniff(d.avatar) : null
+  const ideaLinks = (d.idea.match(URLS) ?? []).map(sniff).filter((l) => l !== null)
+  const derived = edit ? ideaBooth(d) : []
+  const assets = assetsOf(d)
+  const newAsset = assetDraft.trim()
+  const badAsset = !!newAsset && !isBooth(newAsset)
+  const addAsset = () => { if (!newAsset || badAsset) return; upd((v) => ({ ...v, assets: assetsOf(v).some((u) => sniff(u)?.id === sniff(newAsset)?.id) ? v.assets : [...v.assets, newAsset] })); setAssetDraft('') }
+  return k === 0 ? (
           <>
             <h4>what are we making?</h4>
             <div className="types">
@@ -242,7 +249,7 @@ export function Configurator({ d, step, set, pressing, go }: { d: Draft; step: n
               ))}
             </div>
           </>
-        ) : step === 1 ? (
+        ) : k === 1 ? (
           <>
             <h4>{edit ? 'what should change?' : 'tell me about it'}</h4>
             <label className="fld"><span>{edit ? 'the changes, as a list is fine' : 'the mood, the pose, the story'}</span>
@@ -257,7 +264,7 @@ export function Configurator({ d, step, set, pressing, go }: { d: Draft; step: n
               <div className="fld"><span>people in it</span><div className="seg">{['just me', 'two', 'three +'].map((w) => <button key={w} disabled={ro} className={d.people === w ? 'on' : ''} onClick={() => upd((v) => ({ ...v, people: w }))}>{w}</button>)}</div></div>
             )}
           </>
-        ) : step === 2 && edit ? (
+        ) : k === 2 && edit ? (
           <>
             <h4>the model</h4>
             <div className="fld">
@@ -295,7 +302,7 @@ export function Configurator({ d, step, set, pressing, go }: { d: Draft; step: n
               <div className="seg tall">{LICENSES.map(([n, t]) => <button key={n} disabled={ro} className={d.license === n ? 'on' : ''} onClick={() => upd((v) => ({ ...v, license: n }))}><b>{n}</b><small>{t}</small></button>)}</div>
             </div>
           </>
-        ) : step === 2 ? (
+        ) : k === 2 ? (
           <>
             <h4>the shoot</h4>
             {q && (
@@ -327,7 +334,7 @@ export function Configurator({ d, step, set, pressing, go }: { d: Draft; step: n
               <div className="seg">{['no, just send it', ...SLOTS].map((w) => <button key={w} disabled={ro} className={(d.session || 'no, just send it') === w ? 'on' : ''} onClick={() => upd((v) => ({ ...v, session: w === 'no, just send it' ? '' : w }))}>{w}</button>)}</div>
             </div>
           </>
-        ) : step === 3 ? (
+        ) : k === 3 ? (
           <>
             <h4>show me what you like</h4>
             <div className={`drop ${d.refs ? 'has' : ''}`}>
@@ -336,7 +343,7 @@ export function Configurator({ d, step, set, pressing, go }: { d: Draft; step: n
             </div>
             <small className="note">private. only you and i can see them.</small>
           </>
-        ) : step === 4 ? (
+        ) : k === 4 ? (
           <>
             <h4>extras and timing</h4>
             <div className="xtras">
@@ -360,6 +367,7 @@ export function Configurator({ d, step, set, pressing, go }: { d: Draft; step: n
                 </div>
               </div>
             </div>
+            {!review && (<>
             <div className="checks">
               <button disabled={ro} className={d.adult ? 'on' : ''} onClick={() => upd((v) => ({ ...v, adult: !v.adult }))}><i />i&apos;m 18 or older</button>
               <button disabled={ro} className={d.terms ? 'on' : ''} onClick={() => upd((v) => ({ ...v, terms: !v.terms }))}><i />i read the terms: 50% up front, no reselling, credit her</button>
@@ -368,27 +376,37 @@ export function Configurator({ d, step, set, pressing, go }: { d: Draft; step: n
               <svg viewBox="0 0 24 24"><path d="M20 4.5a17 17 0 0 0-4.3-1.3l-.5 1a16 16 0 0 0-4.4 0l-.5-1A17 17 0 0 0 6 4.5C3.3 8.6 2.5 12.6 2.9 16.5a17 17 0 0 0 5.2 2.6l1.1-1.8-1.7-.8.4-.3a12 12 0 0 0 10.2 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.5-4.5-.8-8.5-3.1-12zM9.3 14.1c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm5.4 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z" /></svg>
               sign in with discord and send
             </button>
+            </>)}
           </>
-        )}
-      </div>
-      <aside className="sum">
-        <span className="kick">your order</span>
-        <b className="t">{p ? p.name : 'nothing yet'}</b>
-        <ul>
-          {lines.length ? lines.map(([n, v]) => <li key={n}><span>{n}</span><em>{n.startsWith('base') ? `${p?.from ? 'from ' : ''}€${v}` : `+€${v}`}</em></li>) : <li><span>base</span><em>·</em></li>}
-          {!edit && d.cast.length > 0 && <li className="info"><span>cast</span><em>{d.cast.join(', ')}</em></li>}
-          {!edit && d.format.length > 0 && <li className="info"><span>format</span><em>{d.format.join(' · ')}</em></li>}
-          {edit && <li className="info"><span>license</span><em>{d.license}</em></li>}
-          <li className="info"><span>references</span><em>{d.refs || '·'}</em></li>
-        </ul>
-        <div className="tot"><span>total</span><b key={total}>€{total}</b></div>
-        <small>{p ? (edit ? 'a quote: she confirms the price after looking at your model' : `€${(total / 2).toFixed(2)} up front, the rest before delivery`) : 'pick a type to see the price'}</small>
-      </aside>
-    </div>
   )
 }
 
-const IDEA = 'a sunset on a rooftop, me sitting on the edge with my legs hanging, soft and a little sad ♡'
+/** the price, line by line. extra: lines the order picks up later (a code, an extra round) */
+export function OrderSum({ d, label = 'your order', extra = [], note, children }: { d: Draft; label?: string; extra?: [string, number][]; note?: ReactNode; children?: ReactNode }) {
+  const p = d.type === null ? null : PRODUCTS[d.type]
+  const edit = d.type === 1
+  const lines = [...priceLines(d), ...extra]
+  const total = lines.reduce((t, [, v]) => t + v, 0)
+  return (
+    <aside className="sum">
+      <span className="kick">{label}</span>
+      <b className="t">{p ? p.name : 'nothing yet'}</b>
+      <ul>
+        {lines.length ? lines.map(([n, v]) => <li key={n}><span>{n}</span><em>{v < 0 ? `−€${-v}` : n.startsWith('base') ? `${p?.from ? 'from ' : ''}€${v}` : `+€${v}`}</em></li>) : <li><span>base</span><em>·</em></li>}
+        {!edit && d.cast.length > 0 && <li className="info"><span>cast</span><em>{d.cast.join(', ')}</em></li>}
+        {!edit && d.format.length > 0 && <li className="info"><span>format</span><em>{d.format.join(' · ')}</em></li>}
+        {edit && <li className="info"><span>license</span><em>{d.license}</em></li>}
+        <li className="info"><span>references</span><em>{d.refs || '·'}</em></li>
+      </ul>
+      <div className="tot"><span>total</span><b key={total}>€{total}</b></div>
+      {children}
+      {note !== undefined ? note : <small>{p ? (edit ? 'a quote: she confirms the price after looking at your model' : `€${(total / 2).toFixed(2)} up front, the rest before delivery`) : 'pick a type to see the price'}</small>}
+    </aside>
+  )
+}
+export const totalOf = (d: Draft, extra: [string, number][] = []) => [...priceLines(d), ...extra].reduce((t, [, v]) => t + v, 0)
+
+export const IDEA = 'a sunset on a rooftop, me sitting on the edge with my legs hanging, soft and a little sad ♡'
 // what she does at each beat, where she stands (relative to the configurator), and what the form looks like
 const CBEATS: { pose: Pose; line: string; cap: string; at: { l: string; t: string } }[] = [
   { pose: 'reachRow', line: 'photos, obviously', cap: 'first, what are we making. three types, each with its own price and time.', at: { l: '4%', t: '-6%' } },

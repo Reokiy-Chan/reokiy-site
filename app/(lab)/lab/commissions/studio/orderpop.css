@@ -302,3 +302,36 @@
 }
 @media (prefers-reduced-motion:reduce){.ck .opop *,.ck .opop *::after{animation:none!important}.ck .ostage .motes{display:none}}
 @media (max-width:767px){.ck .opane .facts{grid-template-columns:1fr 1fr}}
+
+/* the body is the configurator's own shell: rail, pane, summary. always dark, like the configurator */
+.ck .opop .cfg.opbody{--ink:#fde8ef;--milk:#14040f;--ptitle:var(--pink);--glass-line:rgba(240,160,184,.14);min-height:0;border:0;border-top:1px solid rgba(240,160,184,.14);border-radius:0;box-shadow:none;grid-template-columns:190px 1fr 250px}
+.ck .opbody .pane{max-height:none;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.ck .opbody .rail{display:flex;flex-direction:column;gap:6px;padding:22px 14px}
+.ck .opbody .rail li{opacity:.6;cursor:pointer;padding:8px 10px;border-radius:12px;transition:opacity .3s,background .3s,transform .4s var(--back)}
+.ck .opbody .rail li:hover{opacity:1;transform:translateX(3px)}
+.ck .opbody .rail li.now{opacity:1;background:rgba(240,160,184,.1);animation:ck-tabon .45s var(--back)}
+.ck .opbody .rail i{font-size:12px}
+.ck .opbody .rail .tl{display:grid;gap:2px}
+.ck .opbody .rail .tl small{font:500 11px var(--fb);color:#ff8a8c}
+.ck .opbody .rail em{margin-left:auto;font:700 11px var(--fb);font-style:normal;min-width:20px;height:20px;border-radius:10px;display:grid;place-items:center;background:var(--pink);color:var(--night);animation:ck-pop .4s var(--back)}
+.ck .opbody .rail em.dot{min-width:8px;height:8px}
+.ck .opbody .rail .railfoot{margin-top:auto;cursor:default;font:500 11px/1.4 var(--fb);opacity:.4}
+.ck .opbody .rail .railfoot:hover{transform:none;opacity:.4}
+.ck .opbody .sum .paid,.ck .opbody .sum .due{display:flex;justify-content:space-between;align-items:baseline;font-size:13px}
+.ck .opbody .sum .due em{font:800 18px var(--fd);font-style:normal;color:var(--pink)}
+.ck .opbody .sum .paid em{font-style:normal}
+/* your order: every step, stacked, in the configurator's own controls */
+.ck .opbody .steps{display:grid;gap:14px}
+.ck .opbody .rstep{min-height:0;display:grid;gap:14px;padding:18px 20px;border-radius:16px;border:1px solid rgba(253,232,239,.1);background:rgba(253,232,239,.025)}
+.ck .opbody .rstep h4{display:none}
+.ck .opbody .rk{display:flex;align-items:center;gap:10px;font:700 12px var(--fb);letter-spacing:.14em;text-transform:uppercase;color:var(--pink)}
+.ck .opbody .rk i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;letter-spacing:0;background:var(--pink);color:#14040f}
+.ck .opbody .rstep :disabled{cursor:default}
+@media (max-width:767px){
+  .ck .opop .cfg.opbody{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .ck .opbody .rail{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid rgba(253,232,239,.08);padding:10px}
+  .ck .opbody .rail .railfoot,.ck .opbody .rail .tl small{display:none}
+  .ck .opbody .sum{display:none}
+}
+.ck .opbody .sum .tos{color:inherit;opacity:.55;font-size:12px;text-underline-offset:3px}
+.ck .opbody .rstep button:disabled:not(.on){opacity:.35}

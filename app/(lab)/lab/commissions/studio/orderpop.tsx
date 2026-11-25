@@ -1,73 +1,18 @@
 'use client'
 // Your order, as a popup over the commissions site. Top: her stage, where she acts out what
 // changed since your last visit. Bottom: the same panel language as the configurator.
-import { Fragment, useCallback, useEffect, useRef, useState, useMemo, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, useMemo, } from 'react'
 import MascotSlot from '../../../../(site)/components/MascotSlot'
 import { setPose, say, type Pose } from '../kit'
 import { confetti } from '../../../../(site)/lib/motion'
+import { sniff, LinkCard, Rich, URL_RE, type Link } from './links'
+import { StepBody, OrderSum, stepNames, priceLines, EMPTY, type Draft } from './cine2'
 import './orderpop.css'
 
 const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.jpg`)
 const LOGO = '/images/logo-1024.webp'
 const STATUSES = ['new', 'in line', 'deposit paid', 'in work', 'preview', 'delivered']
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
-
-/* ------------------------------------------------------------------ */
-/* links: pasted urls become cards (same recognizer as the admin)      */
-/* ------------------------------------------------------------------ */
-type Kind = 'booth' | 'drive' | 'mega' | 'world' | 'avatar' | 'image' | 'web'
-type Link = { kind: Kind; url: string; title: string; sub?: string; price?: string; img?: string; eur?: number; id?: string }
-// mockup stand-in for booth's public item json (booth.pm/ja/items/<id>.json, fetched server-side later)
-const BOOTH: Record<string, { name: string; shop: string; price: string; eur: number; img: string }> = {
-  '5123877': { name: 'Pastel Hoodie', shop: 'mochi atelier', price: '¥1,500', eur: 9, img: PICS[1] },
-  '4410023': { name: 'Bunny Ears', shop: 'usagi works', price: '¥800', eur: 5, img: PICS[3] },
-}
-// unknown items get a mock price until the real booth lookup exists
-const BOOTH_FALLBACK_EUR = 6
-const URL_RE = /https?:\/\/[^\s]+/g
-export function sniff(raw: string): Link | null {
-  let u: URL
-  try { u = new URL(raw) } catch { return null }
-  const h = u.hostname.replace(/^www\./, '')
-  const item = /booth\.pm$/.test(h) && u.pathname.match(/items\/(\d+)/)
-  if (item) {
-    const b = BOOTH[item[1]]
-    return { kind: 'booth', url: raw, title: b?.name ?? 'booth item', sub: b ? `${b.shop} · #${item[1]}` : `#${item[1]}`, price: b?.price, img: b?.img, eur: b?.eur ?? BOOTH_FALLBACK_EUR, id: item[1] }
-  }
-  if (h === 'drive.google.com') return { kind: 'drive', url: raw, title: 'google drive', sub: u.pathname.includes('folders') ? 'folder' : 'file' }
-  if (h === 'mega.nz') return { kind: 'mega', url: raw, title: 'mega', sub: u.pathname.startsWith('/folder') ? 'folder' : 'file' }
-  const w = h.endsWith('vrchat.com') && raw.match(/wrld_[\w-]+/)
-  if (w) return { kind: 'world', url: raw, title: 'vrchat world', sub: w[0].slice(0, 13) + '…' }
-  const av = h.endsWith('vrchat.com') && raw.match(/avtr_[\w-]+/)
-  if (av) return { kind: 'avatar', url: raw, title: 'vrchat avatar', sub: av[0].slice(0, 13) + '…' }
-  if (/\.(jpe?g|png|webp|gif)$/i.test(u.pathname)) return { kind: 'image', url: raw, title: u.pathname.split('/').pop() ?? 'image', sub: h, img: raw }
-  return { kind: 'web', url: raw, title: h, sub: u.pathname.length > 1 ? u.pathname.slice(0, 24) : undefined }
-}
-const GLYPH: Record<Kind, string> = { booth: 'booth', drive: 'drive', mega: 'mega', world: 'world', avatar: 'avi', image: 'img', web: 'link' }
-export function LinkCard({ l }: { l: Link }) {
-  return (
-    <a className={`lnk ${l.kind}`} href={l.url} target="_blank" rel="noreferrer">
-      {l.img ? <i style={{ backgroundImage: `url(${l.img})` }} /> : <i><span>{GLYPH[l.kind]}</span></i>}
-      <span className="lt"><b>{l.title}</b>{l.sub && <small>{l.sub}</small>}</span>
-      {l.price ? <em>{l.price}</em> : l.kind === 'booth' && <em className="tag">booth</em>}
-    </a>
-  )
-}
-/** text with its urls swapped for cards */
-function Rich({ text }: { text: string }) {
-  const parts: ReactNode[] = []
-  const cards: Link[] = []
-  let at = 0
-  for (const m of text.matchAll(URL_RE)) {
-    parts.push(text.slice(at, m.index))
-    const l = sniff(m[0])
-    if (l) cards.push(l); else parts.push(m[0])
-    at = (m.index ?? 0) + m[0].length
-  }
-  parts.push(text.slice(at))
-  const t = parts.join('').trim()
-  return <>{t && <span>{t}</span>}{cards.length > 0 && <span className="cards">{cards.map((l, k) => <LinkCard key={k} l={l} />)}</span>}</>
-}
 
 /* ------------------------------------------------------------------ */
 /* the order                                                           */
@@ -95,11 +40,20 @@ const ACTS: Record<Ev, { label: string; pose: Pose; line: string; tab: Tab; fx: 
   delivered: { label: 'it’s yours', pose: 'paperPlane', line: 'catch! ♡', tab: 'files', fx: 'code', apply: (o) => ({ ...o, rest: true, delivered: true, status: 5 }) },
 }
 // who can be in a shoot: her and the family, each with her own color
-const CAST = [
-  { n: 'reokiy', c: '#f0a0b8', on: true }, { n: 'airi', c: '#f2c879', on: false }, { n: 'mira', c: '#c9a7e8', on: true },
-  { n: 'noa', c: '#f5a37a', on: false }, { n: 'yuki', c: '#9fc6ef', on: false }, { n: 'rin', c: '#e48aa0', on: false }, { n: 'hana', c: '#f7b6d2', on: false },
-]
-const MODEL_OPTS: [string, number, boolean][] = [['sps', 20, true], ['toggles / outfit swap', 15, true], ['physbones tuning', 10, false], ['face tracking', 25, false]]
+const ORDERS: Record<'photo' | 'edit', Draft> = {
+  photo: {
+    ...EMPTY, type: 0, idea: 'a sunset on a rooftop, me sitting on the edge with my legs hanging, soft and a little sad ♡ can she wear this? https://booth.pm/ja/items/5123877',
+    people: 'just me', qty: 8, format: ['4:5', '9:16'], cast: ['reokiy', 'mira'], avatar: 'https://vrchat.com/home/avatar/avtr_8f2c41d0-77aa-4b1e-9c11-2f0d3e5a9b10',
+    world: 'yours', worldUrl: 'https://vrchat.com/home/world/wrld_4cf554b4-430c-4f8f-b53e-1f294eed230b', session: 'sat 21:00',
+    refs: 3, extras: [true, false, false], date: 'dec 1', usage: 'socials', gallery: 'after 30 days', credit: '@mochi.vr', adult: true, terms: true,
+  },
+  edit: {
+    ...EMPTY, type: 1, idea: 'swap the hoodie for the bunny outfit and add sps https://booth.pm/ja/items/4410023',
+    base: 'https://booth.pm/ja/items/5123877', opts: [true, true, false, false], files: 'https://mega.nz/folder/AbCdEf', license: 'creator',
+    refs: 3, gallery: 'after 30 days', credit: '@mochi.vr', adult: true, terms: true,
+  },
+}
+const GLY: Record<string, string> = { pay: '€', chat: '✉', mine: '#', preview: '◐', files: '↓' }
 const SHOTS = [5, 2, 6]
 const REFS = [PICS[1], PICS[4], PICS[6]]
 
@@ -145,9 +99,9 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
   const [note, setNote] = useState('')
   const [loved, setLoved] = useState(false)
   const [stars, setStars] = useState(0)
-  const [refs, setRefs] = useState<string[]>(['https://booth.pm/ja/items/5123877', 'https://booth.pm/ja/items/4410023'])
-  const [refDraft, setRefDraft] = useState('')
   const [kind, setKind] = useState<'photo' | 'edit'>('photo')
+  const [order, setOrder] = useState<Draft>(ORDERS.photo)
+  useEffect(() => { setOrder(ORDERS[kind]) }, [kind])
   const alive = useRef(false)
   const msgsEnd = useRef<HTMLDivElement>(null)
 
@@ -215,18 +169,15 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
 
   const close = () => onClose()
   const word = STATUSES[o.status]
-  const paid = (o.deposit ? 12.5 : 0) + (o.rest ? 12.5 : 0)
   const extra = o.rounds >= 2
-  const lines: [string, number][] = [
-    ...(kind === 'photo'
-      ? [['base · 6 photos', 25], ['2 extra photos', 8], ['skip the line', 15]] as [string, number][]
-      : [['base · avatar edit', 40] as [string, number], ...MODEL_OPTS.filter((x) => x[2]).map(([n, v]) => [n, v] as [string, number])]),
-    ['code SPRING', -15] as [string, number],
-    ...(extra ? [['extra round', 8]] as [string, number][] : []),
-  ]
-  const total = lines.reduce((t, [, v]) => t + v, 0)
+  // what the order picked up after it was sent
+  const later: [string, number][] = [['code SPRING', -15], ...(extra ? [['extra round', 8] as [string, number]] : [])]
+  const total = [...priceLines(order), ...later].reduce((t, [, v]) => t + v, 0)
+  const half = total / 2
+  const eur = (v: number) => `€${Number.isInteger(v) ? v : v.toFixed(2)}`
+  const paid = (o.deposit ? half : 0) + (o.rest ? half : 0)
+  const names = stepNames(order)
   const live = draft.match(URL_RE)?.map(sniff).filter(Boolean) as Link[] | undefined
-  const refLive = sniff(refDraft.trim())
   return (
     <dialog ref={dlg} className="opop" onCancel={(e) => { e.preventDefault(); close() }} onClick={(e) => { if (e.target === dlg.current) close() }} aria-label="your order #0043">
       <div className="ostage" data-fx={fx ?? undefined}>
@@ -255,41 +206,43 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
         <button className="x" onClick={close} aria-label="close">✕</button>
       </div>
 
-      <div className="obody">
-        <nav className="orail" style={{ '--i': TABS.findIndex(([k]) => k === tab) } as React.CSSProperties}>
+      <div className="cfg opbody">
+        <ol className="rail">
           {TABS.map(([k, t]) => (
-            <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); if (k === 'chat') setO((x) => ({ ...x, unread: 0 })) }}>
-              {t}
+            <li key={k} className={tab === k ? 'now' : ''} role="button" tabIndex={0}
+              onClick={() => { setTab(k); if (k === 'chat') setO((x) => ({ ...x, unread: 0 })) }}
+              onKeyDown={(e) => { if (e.key === 'Enter') { setTab(k); if (k === 'chat') setO((x) => ({ ...x, unread: 0 })) } }}>
+              <i>{GLY[k]}</i>
+              <span className="tl">{t}{k === 'pay' && !o.deposit && <small>{eur(half)} due</small>}</span>
               {k === 'chat' && o.unread > 0 && tab !== 'chat' && <em>{o.unread}</em>}
               {k === 'preview' && o.preview && !loved && <em className="dot" />}
-              {k === 'pay' && !o.deposit && <small>€12.50 due</small>}
-            </button>
+            </li>
           ))}
-          <span className="railfoot">updates also reach your discord dms</span>
-        </nav>
+          <li className="railfoot">updates also reach your discord dms</li>
+        </ol>
 
-        <div className="opane" key={tab}>
+        <div className="pane opane" key={tab}>
           {tab === 'pay' && (
             <>
-              <h4>payments <small>{paid ? `€${paid} of €25 paid` : 'nothing paid yet'}</small></h4>
+              <h4>payments <small>{paid ? `${eur(paid)} of ${eur(total)} paid` : 'nothing paid yet'}</small></h4>
               <div className="meter" aria-hidden="true"><i className={o.deposit ? 'on' : ''} /><i className={o.rest ? 'on' : ''} /></div>
               <div className={`prow ${fx === 'stamp' ? 'hit' : ''}`}>
                 <div><b>deposit</b><small>{o.deposit ? 'paid nov 20 · paypal' : 'half up front, it starts your order'}</small></div>
-                <span>€12.50</span>
+                <span>{eur(half)}</span>
                 <em className={o.deposit ? 'ok' : paidNote === 'deposit' ? 'wait' : ''}>{o.deposit ? 'paid' : paidNote === 'deposit' ? 'checking' : 'to pay'}</em>
                 {o.deposit && <span className="mini">paid ♡</span>}
               </div>
               <div className="prow">
                 <div><b>the rest</b><small>{o.rest ? 'paid nov 27 · ko-fi' : o.deposit ? 'when you love the preview' : 'after the deposit'}</small></div>
-                <span>€12.50</span>
+                <span>{eur(half)}</span>
                 <em className={o.rest ? 'ok' : ''}>{o.rest ? 'paid' : 'later'}</em>
                 {o.rest && <span className="mini">paid ♡</span>}
               </div>
               {!o.deposit || (loved && !o.rest) ? (
                 <div className="methods">
                   <span className="kick">pay with</span>
-                  <a href="#paypal"><b>paypal</b><small>paypal.me/[handle] · friends &amp; family</small><span>€12.50 →</span></a>
-                  <a href="#kofi"><b>ko-fi</b><small>ko-fi.com/[handle] · one-off</small><span>€12.50 →</span></a>
+                  <a href="#paypal"><b>paypal</b><small>paypal.me/[handle] · friends &amp; family</small><span>{eur(half)} →</span></a>
+                  <a href="#kofi"><b>ko-fi</b><small>ko-fi.com/[handle] · one-off</small><span>{eur(half)} →</span></a>
                   <div className="ref">
                     <span>put this in the note so she knows it&apos;s you</span>
                     <button onClick={() => copy('ref', '#0043')}>#0043 <em>{copied === 'ref' ? 'copied ♡' : 'copy'}</em></button>
@@ -328,58 +281,14 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
           {tab === 'mine' && (
             <>
               <h4>your order <small>{o.status > 0 ? 'locked · ask in the chat for changes' : 'editable until she accepts it'}</small></h4>
-              <p className="idea">“a sunset on a rooftop, me sitting on the edge with my legs hanging, soft and a little sad ♡”</p>
-              {kind === 'photo' ? (
-                <section className="grp">
-                  <span className="kick">the shoot</span>
-                  <div className="facts">
-                    <span><small>photos</small><b>8</b><em>6 + 2 extra</em></span>
-                    <span><small>format</small><b className="ratio"><i style={{ aspectRatio: '4/5' }} /><i style={{ aspectRatio: '9/16' }} /></b><em>4:5 · 9:16</em></span>
-                    <span><small>session</small><b>sat 21:00</b><em>your time · cet</em></span>
-                    <span><small>need it by</small><b>dec 1</b><em>skip the line</em></span>
-                  </div>
-                  <span className="sub">who&apos;s in it</span>
-                  <div className="who">
-                    {CAST.map((c) => <span key={c.n} className={c.on ? 'on' : ''} style={{ '--c': c.c } as React.CSSProperties}><i />{c.n}</span>)}
-                    <LinkCard l={{ kind: 'avatar', url: '#', title: 'your avatar', sub: 'avtr_8f2c…', img: PICS[0] }} />
-                  </div>
-                  <span className="sub">where</span>
-                  <div className="cards"><LinkCard l={sniff('https://vrchat.com/home/world/wrld_4cf554b4-430c-4f8f-b53e-1f294eed230b')!} /></div>
-                </section>
-              ) : (
-                <section className="grp">
-                  <span className="kick">the model</span>
-                  <span className="sub">base model <em className="req">booth only</em></span>
-                  <div className="cards"><LinkCard l={sniff('https://booth.pm/ja/items/5123877')!} /></div>
-                  <span className="sub">options</span>
-                  <div className="opts">
-                    {MODEL_OPTS.map(([n, v, on]) => <span key={n} className={on ? 'on' : ''}><i />{n}<em>+€{v}</em></span>)}
-                  </div>
-                  <span className="sub">your files</span>
-                  <div className="cards"><LinkCard l={sniff('https://mega.nz/folder/AbCdEf')!} /></div>
-                  <p className="meta">change: swap the hoodie for the bunny outfit, add sps</p>
-                </section>
-              )}
-              <section className="grp">
-                <span className="kick">rights</span>
-                <div className="facts">
-                  {kind === 'edit' ? <span><small>license</small><b>creator</b><em><a href="#license">read it</a></em></span> : <span><small>usage</small><b>socials</b><em>personal + posting</em></span>}
-                  <span><small>her gallery</small><b>after 30 d</b><em>then she can post it</em></span>
-                  <span><small>credit</small><b>@mochi.vr</b><em>when she posts it</em></span>
-                  <span><small>gift</small><b>no</b><em>it&apos;s for you</em></span>
-                </div>
-              </section>
-              <span className="kick">references</span>
-              <div className="refs">{REFS.map((r, k) => <i key={k} style={{ backgroundImage: `url(${r})` }} />)}</div>
-              <span className="kick">outfit &amp; assets</span>
-              <div className="cards">{refs.map((r, k) => { const l = sniff(r); return l && <LinkCard key={k} l={l} /> })}</div>
-              {o.status === 0 && (
-                <form className="addref" onSubmit={(e) => { e.preventDefault(); if (refLive) { setRefs((x) => [...x, refDraft.trim()]); setRefDraft('') } }}>
-                  <input value={refDraft} onChange={(e) => setRefDraft(e.target.value)} placeholder="paste a booth, drive or image link" />
-                  {refLive && <span className="found">{GLYPH[refLive.kind]} detected</span>}
-                  <button disabled={!refLive}>add</button>
-                </form>
-              )}
+              <div className="steps">
+                {[1, 2, 3, 4, 5].map((k) => (
+                  <section key={k} className="rstep">
+                    <span className="rk"><i>{k + 1}</i>{names[k]}</span>
+                    <StepBody d={order} k={k} set={o.status === 0 ? (f) => setOrder(f) : undefined} review />
+                  </section>
+                ))}
+              </div>
               <div className="acts">
                 <button className="ghostb" disabled={o.status > 0}>edit</button>
                 <button className="ghostb danger" disabled={o.deposit}>cancel order</button>
@@ -452,17 +361,10 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
           )}
         </div>
 
-        <aside className="osum">
-          <span className="kick">order #0043</span>
-          <b className="t">{kind === 'photo' ? 'photo set' : 'avatar edit'}</b>
-          <ul>
-            {lines.map(([n, v]) => <li key={n}><span>{n}</span><em>{v < 0 ? `−€${-v}` : `${n.startsWith('base') ? '' : '+'}€${v}`}</em></li>)}
-          </ul>
-          <div className="tot"><span>total</span><b key={total}>€{total}</b></div>
-          <div className="paid"><span>paid</span><em key={paid}>€{paid}</em></div>
-          <div className="due"><span>due now</span><em>€{!o.deposit || (loved && !o.rest) ? 12.5 : 0}</em></div>
-          <a className="tos" href="#tos">tos · refunds</a>
-        </aside>
+        <OrderSum d={order} label="order #0043" extra={later} note={<a className="tos" href="#tos">tos · refunds</a>}>
+          <div className="paid"><span>paid</span><em key={paid}>{eur(paid)}</em></div>
+          <div className="due"><span>due now</span><em>{eur(!o.deposit || (loved && !o.rest) ? half : 0)}</em></div>
+        </OrderSum>
       </div>
 
       <div className="osim">
