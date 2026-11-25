@@ -4,7 +4,7 @@ import { getConfig } from './config'
 import { priceDraft, joinWaitlist, lineUp, estimateDays, takesSlot, listOrders as allOrders, type Ev, type Msg, type Order } from './queue'
 import { totalCents, validateDraft } from './price'
 import { claimRefs } from './files'
-import { getCode } from '../codes'
+import { getCode, getCodeByString } from '../codes'
 import type { Draft, ShopConfig } from './types'
 
 export type { Ev, Msg, Order }
@@ -25,6 +25,8 @@ export function patchOrder(id: string, fn: (o: Order) => Order): Promise<Order |
     return n
   })
 }
+/** thrown inside a patchOrder callback to refuse the change: the lock is released and nothing is written */
+export class Refused extends Error {}
 export const addMessage = (id: string, msg: Msg) => patchOrder(id, (o) => ({ ...o, thread: [...o.thread, msg].slice(-500) }))
 export const withEvent = (o: Order, text: string, act?: string, status?: string): Order => ({ ...o, events: [...o.events, { at: Date.now(), text, ...(status ? { status } : {}), ...(act ? { act } : {}) }].slice(-200) })
 
@@ -77,7 +79,8 @@ export async function claimSlot(cfg: ShopConfig, id: string): Promise<{ ok: true
 export async function editOrder(cfg: ShopConfig, id: string, draft: Draft): Promise<{ ok: true } | { ok: false; error: string }> {
   const cur = await getOrder(id)
   if (!cur) return { ok: false, error: 'not found' }
-  if (cur.status !== cfg.statuses[0]?.id || cur.payments.deposit.paid) return { ok: false, error: 'it is locked now, ask her in the chat' }
+  const locked = (o: Order) => o.status !== cfg.statuses[0]?.id || o.payments.deposit.paid || !!o.payments.deposit.claimed || o.quote?.state === 'accepted'
+  if (locked(cur)) return { ok: false, error: 'it is locked now, ask her in the chat' }
   const next: Draft = { ...draft, type: cur.type, code: cur.draft.code }
   const v = validateDraft(cfg, next)
   if (!v.ok) return { ok: false, error: v.error }
@@ -86,12 +89,21 @@ export async function editOrder(cfg: ShopConfig, id: string, draft: Draft): Prom
   const mine = next.refs.filter((r) => own.has(r))
   next.refs = [...mine, ...(await claimRefs(cur.clientId, next.refs.filter((r) => !own.has(r)), id))]
   const t = cfg.types.find((x) => x.key === cur.type)
-  await patchOrder(id, (o) => {
-    const code = o.lines.find((l) => l.label.startsWith('code '))
-    const sub = totalCents(lines)
-    const all = code ? [...lines, { ...code, cents: -Math.min(-code.cents, sub) }] : lines
-    return withEvent(retotal({ ...o, draft: next, lines: all, skipLine: next.extras.some((x) => t?.extras.find((e) => e.id === x)?.skipLine) }), 'you edited your order')
-  })
+  const sub = totalCents(lines)
+  const stored = cur.lines.find((l) => l.label.startsWith('code '))
+  const dc = stored ? (await getCodeByString(stored.label.slice(5)))?.discount : undefined // already spent: only its terms are read
+  try {
+    await patchOrder(id, (o) => {
+      if (locked(o)) throw new Refused('it is locked now, ask her in the chat') // re-checked under the lock
+      const code = o.lines.find((l) => l.label.startsWith('code '))
+      const off = !code ? 0 : dc ? (dc.cents ?? Math.round(sub * (dc.percent ?? 0) / 100)) : -code.cents
+      const all = code ? [...lines, { ...code, cents: -Math.min(Math.max(0, off), sub) }] : lines
+      return withEvent(retotal({ ...o, draft: next, lines: all, skipLine: next.extras.some((x) => t?.extras.find((e) => e.id === x)?.skipLine) }), 'you edited your order')
+    })
+  } catch (e) {
+    if (e instanceof Refused) return { ok: false, error: e.message }
+    throw e
+  }
   return { ok: true }
 }
 
