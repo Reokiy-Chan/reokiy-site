@@ -6,6 +6,7 @@ import MascotSlot from '../../../(site)/components/MascotSlot'
 import { setPose, say, type Pose } from './kit'
 import { confetti } from '../../../(site)/lib/motion'
 import { sniff, LinkCard, Rich, URL_RE, eur, type Link } from './links'
+import PushButton from './PushButton'
 import { StepBody, OrderSum, stepNames, useCfg } from './cine2'
 import type { Ev, Order } from '../../../lib/commissions/queue'
 import type { Draft } from '../../../lib/commissions/types'
@@ -205,7 +206,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
               {k === 'preview' && previewOpen && !o.loved && !finished && <em className="dot" />}
             </li>
           ))}
-          <li className="railfoot">updates also reach your discord dms</li>
+          <li className="railfoot">updates also reach your discord dms<PushButton /></li>
         </ol>
 
         <div className="pane opane" key={tab}>

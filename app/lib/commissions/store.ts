@@ -64,6 +64,11 @@ export const store = {
     if (USE_KV) { await (await getRedis()).set(PREFIX + key, JSON.stringify(value)); return }
     await serial(() => fsWrite(key, value))
   },
+  /** appends to a list (the bot's DM queue); nothing reads it back here */
+  async rpush(key: string, value: unknown): Promise<void> {
+    if (USE_KV) { await (await getRedis()).rpush(PREFIX + key, JSON.stringify(value)); return }
+    await serial(() => { const l = fsRead(key); fsWrite(key, [...(Array.isArray(l) ? l : []), value]) })
+  },
   async incr(key: string): Promise<number> {
     if (USE_KV) return (await getRedis()).incr(PREFIX + key)
     return serial(() => { const n = (Number(fsRead(key)) || 0) + 1; fsWrite(key, n); return n })
