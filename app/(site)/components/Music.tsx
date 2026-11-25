@@ -467,7 +467,7 @@ export default function Music() {
         </h2>
       </div>
       <Turntable refs={refs} an={an} title={title} artist={artist} state={state} playing={playing} disabled={!live} onToggle={() => api.current.play(!ctl.current.on)}>
-        {asleep && <MascotSlot id="mms" w={340} h={250} shot="full" caption="Asleep on the platter…" />}
+        {asleep && <MascotSlot id="mms" w={390} h={380} shot="full" caption="Asleep on the platter…" />}
       </Turntable>
       <div className="crate" id="crate">
         {tracks.map((t, i) => (
