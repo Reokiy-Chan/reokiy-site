@@ -4,7 +4,6 @@ import { reducedMotion, wait } from '../lib/motion'
 import { getPose, setPose } from '../mascot/director'
 import { currentSay, hush, say } from '../mascot/bubble'
 import MascotSlot from './MascotSlot'
-import '../styles/sections/breakers.css'
 
 const IDLE_MS = 9000
 const KNOCK_LINE = 'hellooo? still there??'
@@ -13,13 +12,13 @@ const off = () => reducedMotion() || innerWidth < 768
 /** Page-wide mascot gags: idle knock on the screen, and a one-time swing off the nav on entering #collabs. */
 export default function RhythmBreakers() {
   const knockRef = useRef<HTMLElement | null>(null)
-  const root = useRef<HTMLDivElement>(null)
+  const nvRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
-    const host = root.current
     // the slot registers in its own effect; it is in the DOM by now
     const kn = knockRef.current ?? document.getElementById('kn')
-    if (!kn || !host) return
+    const nv = nvRef.current ?? document.getElementById('nv')
+    if (!kn || !nv) return
     let dead = false
     let idleT: ReturnType<typeof setTimeout> | undefined
     let hung = false
@@ -98,38 +97,67 @@ export default function RhythmBreakers() {
     addEventListener('resize', onResize)
     resetIdle()
 
+    // nav swing: she hangs from the menu in the overlay slot #nv, the nav bends under her, then she drops to #cm
+    let htok = 0
+    let hanging = false
+    let hprev: ReturnType<typeof getPose> = 'idle'
+    let navAnims: Animation[] = []
+    let hy = 0
+    const hend = () => {
+      hanging = false
+      nv.setAttribute('data-away', '')
+      navAnims.forEach((a) => a.cancel())
+      navAnims = []
+      const p = getPose()
+      if (p === 'hangNav' || p === 'dropFall') setPose(hprev)
+    }
     const hang = async () => {
       const nav = document.getElementById('nav')
-      if (!nav) return
-      const mockup = new URLSearchParams(location.search).has('mockup')
-      const h = document.createElement('div')
-      h.className = 'hang'
-      h.innerHTML = `<div class="m" style="position:static"><div class="body" style="--w:80px;--h:150px">mascot</div>${mockup ? '<div class="act">Swings from the menu!</div>' : ''}</div>`
-      host.appendChild(h)
+      if (!nav || off() || !has3d()) return
+      const my = ++htok
+      const stop = () => dead || my !== htok
+      hprev = getPose()
+      hanging = true
+      hy = scrollY
+      nv.removeAttribute('data-away')
+      await new Promise<void>((res) => {
+        const t = setTimeout(res, 2500)
+        nv.addEventListener('mascot:landed', () => { clearTimeout(t); res() }, { once: true })
+      })
+      if (stop()) return
+      if (!nv.classList.contains('has-3d')) return hend()
+      setPose('hangNav')
       const back = 'cubic-bezier(.34,1.56,.64,1)'
-      h.animate([{ transform: 'translate(-50%,-240px)' }, { transform: 'translate(-50%,0)' }], { duration: 500, easing: back, fill: 'forwards' })
-      nav.animate([{ transform: 'none' }, { transform: 'translateY(14px) rotate(4deg)' }], { duration: 500, easing: back, fill: 'forwards' })
-      await wait(500)
-      const sw = h.animate([{ rotate: '-18deg' }, { rotate: '18deg' }], { duration: 500, iterations: 3, direction: 'alternate', easing: 'ease-in-out', composite: 'add' })
-      await wait(1500)
-      sw.cancel()
-      nav.animate(
+      navAnims.push(nav.animate([{ transform: 'none' }, { transform: 'translateY(14px) rotate(4deg)' }], { duration: 500, easing: back, fill: 'forwards' }))
+      await wait(2000)
+      if (stop()) return
+      navAnims.push(nav.animate(
         [{ transform: 'translateY(14px) rotate(4deg)' }, { transform: 'translateY(-10px) rotate(-3deg)' }, { transform: 'none' }],
         { duration: 600, easing: back, fill: 'forwards' },
-      )
-      try {
-        await h.animate(
-          [{ transform: 'translate(-50%,0) rotate(0)' }, { transform: 'translate(-50%,110vh) rotate(260deg)' }],
-          { duration: 900, easing: 'cubic-bezier(.55,0,1,.45)', fill: 'forwards' },
-        ).finished
-      } catch {}
-      h.remove()
+      ))
+      setPose('dropFall')
+      await wait(650)
+      if (stop()) return
+      hend() // the slot goes away: the stage sends her down to #cm
     }
+    const hAbort = () => {
+      if (!hanging) return
+      htok++
+      hend()
+    }
+    const onHInput = (e: Event) => {
+      if (e.type === 'scroll' && Math.abs(scrollY - hy) < 500) return // the scroll that brought her here
+      hAbort()
+    }
+    const hevs = ['wheel', 'keydown', 'touchstart', 'pointerdown', 'scroll'] as const
+    hevs.forEach((e) => addEventListener(e, onHInput, { passive: true }))
+    const onHResize = () => { if (off()) hAbort() }
+    addEventListener('resize', onHResize)
 
     const target = document.getElementById('collabs')
     const io = new IntersectionObserver(
       (es) => {
-        if (!es[0].isIntersecting || hung || off() || blocked()) return
+        if (!es[0].isIntersecting || hung || off() || blocked() || knocking) return
         hung = true
         void hang()
       },
@@ -144,12 +172,16 @@ export default function RhythmBreakers() {
       evs.forEach((e) => removeEventListener(e, onInput))
       removeEventListener('resize', onResize)
       io.disconnect()
-      host.querySelectorAll('.hang').forEach((n) => n.remove())
+      htok++
+      if (hanging) hend()
+      hevs.forEach((e) => removeEventListener(e, onHInput))
+      removeEventListener('resize', onHResize)
     }
   }, [])
 
   return (
-    <div id="breakers" ref={root}>
+    <div id="breakers">
+      <MascotSlot id="nv" w={280} h={470} shot="full" overlay away slotRef={nvRef} label="3D mascot (hanging)" caption="Swings from the menu!" className="nv" />
       <MascotSlot id="kn" w={540} h={540} shot="face" overlay away slotRef={knockRef} label="3D mascot (close-up)" className="kn" />
     </div>
   )

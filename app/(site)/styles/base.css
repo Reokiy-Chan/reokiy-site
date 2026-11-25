@@ -74,7 +74,9 @@ body.locked #nav{transform:translateY(-140%);opacity:0}
 .m.has-3d .body{visibility:hidden}
 /* gag overlay slot: the idle knock (RhythmBreakers) */
 #kn{position:fixed;left:50%;bottom:3vh;translate:-50% 0;z-index:180}
-@media (max-width:767px),(prefers-reduced-motion:reduce){#kn{display:none}}
+/* nav swing: hangs just under the nav, hands at its lower edge */
+#nv{position:fixed;left:50%;top:60px;translate:-50% 0;z-index:88;pointer-events:none}
+@media (max-width:767px),(prefers-reduced-motion:reduce){#kn,#nv{display:none}}
 .m:not([data-mock]) .body{visibility:hidden}
 body.locked:has(#mascot3d) .m:not([data-intro]) .body{visibility:hidden}
 @media (prefers-reduced-motion:reduce){#mascot3d{transition:none!important}}

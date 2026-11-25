@@ -47,7 +47,7 @@ type Side = 'Left' | 'Right'
 type Put = (name: string, ...rots: [THREE.Vector3, number][]) => void
 type Builder = (t: number, put: Put, s: (side: Side) => number) => void
 const SIDES: Side[] = ['Left', 'Right']
-const ROLE_POSES = new Set<string>(['runSkid', 'dropSquash', 'rideIn', 'outOfBreath', 'walkOff', 'sleepTurntable', 'yawnArrive', 'takeTag', 'readTag', 'ladderDown', 'countCash', 'slamDrawer', 'staple', 'dozeCounter', 'crank', 'catchCapsule', 'openCapsule', 'magnifier', 'digDome', 'kickCrank', 'rollAway', 'reachRow', 'plugCord', 'paperPlane', 'footFlick', 'cheekyCover', 'blush', 'holdCup', 'backAlready', 'sitWave', 'knockScreen'])
+const ROLE_POSES = new Set<string>(['runSkid', 'dropSquash', 'rideIn', 'outOfBreath', 'walkOff', 'sleepTurntable', 'yawnArrive', 'takeTag', 'readTag', 'ladderDown', 'countCash', 'slamDrawer', 'staple', 'dozeCounter', 'crank', 'catchCapsule', 'openCapsule', 'magnifier', 'digDome', 'kickCrank', 'rollAway', 'reachRow', 'plugCord', 'paperPlane', 'footFlick', 'cheekyCover', 'blush', 'holdCup', 'backAlready', 'sitWave', 'knockScreen', 'hangNav', 'dropFall'])
 const POSE_BONES = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'LeftUpperArm', 'RightUpperArm', 'LeftLowerArm', 'RightLowerArm', 'LeftUpperLeg', 'RightUpperLeg', 'LeftLowerLeg', 'RightLowerLeg', 'LeftHand', 'RightHand']
 
 export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Life {
@@ -153,6 +153,28 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
       const other: Side = rightArm === 'Right' ? 'Left' : 'Right'
       put(`${other}UpperArm`, [Z, s(other) * -6 * DEG])
       put(`${other}LowerArm`, [X, -50 * DEG])
+    },
+    hangNav(t, put, s) {
+      // hangs from the nav by both hands: arms straight up, body swaying, legs trailing the swing
+      const sw = Math.sin(t * 2.4)
+      put('Hips', [Z, 9 * DEG * sw])
+      put('Spine', [Z, 4 * DEG * sw])
+      put('Head', [X, -6 * DEG], [Z, -5 * DEG * sw])
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [Z, s(side) * 168 * DEG])
+        put(`${side}LowerArm`, [Z, s(side) * 6 * DEG])
+        put(`${side}UpperLeg`, [Z, s(side) * (5 + 4 * sw) * DEG], [X, 8 * DEG])
+        put(`${side}LowerLeg`, [X, 14 * DEG])
+      }
+    },
+    dropFall(t, put, s) {
+      // lets go: arms flung up, legs kicking
+      const flap = 18 * DEG * Math.sin(t * 7 * Math.PI * 2)
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [Z, s(side) * (140 * DEG + flap)])
+        put(`${side}UpperLeg`, [Z, s(side) * 14 * DEG], [X, (-18 + 12 * Math.sin(t * 9)) * DEG])
+      }
+      put('Head', [X, -14 * DEG])
     },
     flail(t, put, s) {
       const flap = 25 * DEG * Math.sin(t * 6 * Math.PI * 2)
