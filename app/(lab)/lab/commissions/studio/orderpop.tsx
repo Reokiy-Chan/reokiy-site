@@ -1,7 +1,7 @@
 'use client'
 // Your order, as a popup over the commissions site. Top: her stage, where she acts out what
 // changed since your last visit. Bottom: the same panel language as the configurator.
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, useMemo, type ReactNode } from 'react'
 import MascotSlot from '../../../../(site)/components/MascotSlot'
 import { setPose, say, type Pose } from '../kit'
 import './orderpop.css'
@@ -93,10 +93,25 @@ const SHOTS = [5, 2, 6]
 const REFS = [PICS[1], PICS[4], PICS[6]]
 
 /** the preview's watermark: her logo tiled on the bias, one big seal in the middle */
+// seeded per round: the scatter is stable while you look, and different on every round (harder to clone out)
+function scatter(seed: number, n: number) {
+  let s = seed * 9301 + 49297
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647)
+  // jittered grid: random-looking but no clumps or holes
+  const cols = 8, rows = Math.ceil(n / cols)
+  return Array.from({ length: n }, (_, k) => ({ x: ((k % cols) + r()) / cols * 100, y: (Math.floor(k / cols) + r()) / rows * 100, size: 26 + r() * 54, rot: -40 + r() * 80, op: 0.28 + r() * 0.3, word: r() < 0.35 }))
+}
 function Watermark({ round }: { round: number }) {
+  const marks = useMemo(() => scatter(round, 48), [round])
   return (
     <span className="wm" aria-hidden="true">
-      <span className="tile">{Array.from({ length: 24 }, (_, k) => <b key={k}><img src={LOGO} alt="" />reokiy</b>)}</span>
+      <span className="scatter">
+        {marks.map((m, k) => (
+          <b key={k} style={{ left: `${m.x}%`, top: `${m.y}%`, rotate: `${m.rot}deg`, opacity: m.op, '--s': `${m.size}px` } as React.CSSProperties}>
+            <img src={LOGO} alt="" />{m.word && 'reokiy'}
+          </b>
+        ))}
+      </span>
       <span className="seal"><img src={LOGO} alt="" /><small>preview · round {round}</small></span>
     </span>
   )

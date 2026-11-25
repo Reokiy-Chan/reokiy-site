@@ -171,9 +171,9 @@
 .ck .opane .pv.open > i{filter:blur(.6px) saturate(.9);opacity:1;transition:filter 1s,opacity 1s}
 .ck .opane .pv.pinning{cursor:crosshair;outline:2px dashed var(--pink);outline-offset:-2px}
 .ck .opane .wm{position:absolute;inset:0;pointer-events:none}
-.ck .opane .wm .tile{position:absolute;inset:-30%;display:flex;flex-wrap:wrap;gap:40px 70px;align-content:center;justify-content:center;rotate:-24deg}
-.ck .opane .wm .tile b{display:flex;align-items:center;gap:8px;font:900 20px var(--fd);letter-spacing:-.03em;color:rgba(253,232,239,.38);text-shadow:0 1px 2px rgba(12,0,16,.25);white-space:nowrap}
-.ck .opane .wm .tile img{width:44px;height:44px;opacity:.5;filter:drop-shadow(0 1px 2px rgba(12,0,16,.3))}
+.ck .opane .wm .scatter{position:absolute;inset:0}
+.ck .opane .wm .scatter b{position:absolute;translate:-50% -50%;display:flex;align-items:center;gap:calc(var(--s)*.15);font:900 calc(var(--s)*.42) var(--fd);letter-spacing:-.03em;color:#fde8ef;white-space:nowrap;text-shadow:0 1px 2px rgba(12,0,16,.3)}
+.ck .opane .wm .scatter img{width:var(--s);height:var(--s);filter:drop-shadow(0 1px 2px rgba(12,0,16,.35))}
 .ck .opane .wm .seal{position:absolute;left:50%;top:50%;translate:-50% -50%;display:grid;justify-items:center;gap:6px}
 .ck .opane .wm .seal img{width:min(42%,260px);min-width:140px;opacity:.72;filter:drop-shadow(0 4px 20px rgba(0,0,0,.4))}
 .ck .opane .wm .seal small{font:800 11px var(--fd);letter-spacing:.14em;text-transform:uppercase;color:#fde8ef;background:rgba(12,0,16,.55);padding:4px 10px;border-radius:999px}
