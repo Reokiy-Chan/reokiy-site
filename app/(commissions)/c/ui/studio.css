@@ -1,0 +1,8 @@
+/* landing: the buddy and footer rules not covered by cine.css / cine2.css */
+.ck .buddy{position:absolute;z-index:8;height:300px;width:130px;pointer-events:none;animation:ck-buddy 2.6s ease-in-out infinite}
+.ck .b-foot{left:calc(50% + 90px);bottom:0;height:240px;width:100px}
+.ck .otext{display:flex;flex-direction:column;gap:20px;align-self:center}
+.ck .otext p{font-size:18px;line-height:1.55;max-width:460px}
+.ck .sftm{left:50%;bottom:0;margin-left:-130px}
+@media (max-width:767px){.ck .buddy{display:none}}
+@keyframes ck-buddy{50%{transform:translateY(-6px) rotate(2deg)}}
