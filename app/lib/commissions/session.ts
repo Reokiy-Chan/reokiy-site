@@ -42,11 +42,15 @@ export function verifyClient(token: string | undefined, secret: string, maxAgeSe
 
 /** Only a path or a *.reokiy.com url; anything else falls back to "/". */
 export function safeReturnTo(r: string | null | undefined): string {
-  if (!r) return '/'
-  if (/^\/(?![/\\])/.test(r)) return r
+  if (!r || /[\u0000-\u0020\u007f-\u009f\\]/.test(r)) return '/'
+  const BASE = 'https://reokiy.com'
   try {
-    const u = new URL(r)
-    if (u.protocol === 'https:' && (u.hostname === 'reokiy.com' || u.hostname.endsWith('.reokiy.com'))) return r
+    const u = new URL(r, BASE)
+    if (r.startsWith('/')) return !r.startsWith('//') && u.origin === BASE ? r : '/'
+    const h = u.hostname
+    const prodOk = u.protocol === 'https:' && (h === 'reokiy.com' || h.endsWith('.reokiy.com'))
+    const devOk = process.env.NODE_ENV !== 'production' && u.protocol === 'http:' && (h === 'localhost' || h.endsWith('.localhost'))
+    if (prodOk || devOk) return r
   } catch {}
   return '/'
 }

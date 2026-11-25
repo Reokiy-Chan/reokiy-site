@@ -6,6 +6,7 @@ export const URL_RE = /https?:\/\/[^\s]+/g
 export function sniff(raw: string): SniffedLink | null {
   let u: URL
   try { u = new URL(raw) } catch { return null }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null
   const h = u.hostname.replace(/^www\./, '')
   const item = /(^|\.)booth\.pm$/.test(h) && u.pathname.match(/items\/(\d+)/)
   if (item) return { kind: 'booth', url: raw, title: 'booth item', sub: `#${item[1]}`, id: item[1] }

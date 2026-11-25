@@ -16,6 +16,8 @@ test('tampered or expired token returns null', () => {
 test('returnTo of an external url is rejected', () => {
   assert.equal(safeReturnTo('https://evil.com'), '/')
   assert.equal(safeReturnTo('//evil.com'), '/')
+  for (const bad of ['/\t/evil.com', '/\n/evil.com', '/\\evil.com', 'https://reokiy.com.evil.com', 'javascript:alert(1)'])
+    assert.equal(safeReturnTo(bad), '/', JSON.stringify(bad))
   assert.equal(safeReturnTo('/c'), '/c')
   assert.equal(safeReturnTo('https://commissions.reokiy.com/c'), 'https://commissions.reokiy.com/c')
 })

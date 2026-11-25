@@ -1,4 +1,5 @@
 import path from 'path'
+import { randomUUID } from 'crypto'
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
 import { USE_KV, getRedis } from '../redis'
 
@@ -22,6 +23,7 @@ function parse<T>(v: unknown): T | null {
   return v as T
 }
 
+const RELEASE = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end"
 const locks = new Map<string, number>()
 // file mode is single-process: a promise chain keeps each read-modify-write atomic
 let chain: Promise<unknown> = Promise.resolve()
@@ -71,8 +73,9 @@ export const store = {
     if (USE_KV) {
       const kv = await getRedis()
       const k = `${PREFIX}lock:${name}`
-      const ok = await kv.set(k, '1', { nx: true, ex: ttlSec })
-      return ok ? async () => { await kv.del(k) } : null
+      const token = randomUUID()
+      const ok = await kv.set(k, token, { nx: true, ex: ttlSec })
+      return ok ? async () => { await kv.eval(RELEASE, [k], [token]) } : null
     }
     const now = Date.now()
     if ((locks.get(name) ?? 0) > now) return null
