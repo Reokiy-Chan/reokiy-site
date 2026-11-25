@@ -16,12 +16,14 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /* links: pasted urls become cards (same recognizer as the admin)      */
 /* ------------------------------------------------------------------ */
 type Kind = 'booth' | 'drive' | 'mega' | 'world' | 'avatar' | 'image' | 'web'
-type Link = { kind: Kind; url: string; title: string; sub?: string; price?: string; img?: string }
+type Link = { kind: Kind; url: string; title: string; sub?: string; price?: string; img?: string; eur?: number; id?: string }
 // mockup stand-in for booth's public item json (booth.pm/ja/items/<id>.json, fetched server-side later)
-const BOOTH: Record<string, { name: string; shop: string; price: string; img: string }> = {
-  '5123877': { name: 'Pastel Hoodie', shop: 'mochi atelier', price: '¥1,500', img: PICS[1] },
-  '4410023': { name: 'Bunny Ears', shop: 'usagi works', price: '¥800', img: PICS[3] },
+const BOOTH: Record<string, { name: string; shop: string; price: string; eur: number; img: string }> = {
+  '5123877': { name: 'Pastel Hoodie', shop: 'mochi atelier', price: '¥1,500', eur: 9, img: PICS[1] },
+  '4410023': { name: 'Bunny Ears', shop: 'usagi works', price: '¥800', eur: 5, img: PICS[3] },
 }
+// unknown items get a mock price until the real booth lookup exists
+const BOOTH_FALLBACK_EUR = 6
 const URL_RE = /https?:\/\/[^\s]+/g
 export function sniff(raw: string): Link | null {
   let u: URL
@@ -30,7 +32,7 @@ export function sniff(raw: string): Link | null {
   const item = /booth\.pm$/.test(h) && u.pathname.match(/items\/(\d+)/)
   if (item) {
     const b = BOOTH[item[1]]
-    return { kind: 'booth', url: raw, title: b?.name ?? 'booth item', sub: b ? `${b.shop} · #${item[1]}` : `#${item[1]}`, price: b?.price, img: b?.img }
+    return { kind: 'booth', url: raw, title: b?.name ?? 'booth item', sub: b ? `${b.shop} · #${item[1]}` : `#${item[1]}`, price: b?.price, img: b?.img, eur: b?.eur ?? BOOTH_FALLBACK_EUR, id: item[1] }
   }
   if (h === 'drive.google.com') return { kind: 'drive', url: raw, title: 'google drive', sub: u.pathname.includes('folders') ? 'folder' : 'file' }
   if (h === 'mega.nz') return { kind: 'mega', url: raw, title: 'mega', sub: u.pathname.startsWith('/folder') ? 'folder' : 'file' }
@@ -97,7 +99,7 @@ const CAST = [
   { n: 'reokiy', c: '#f0a0b8', on: true }, { n: 'airi', c: '#f2c879', on: false }, { n: 'mira', c: '#c9a7e8', on: true },
   { n: 'noa', c: '#f5a37a', on: false }, { n: 'yuki', c: '#9fc6ef', on: false }, { n: 'rin', c: '#e48aa0', on: false }, { n: 'hana', c: '#f7b6d2', on: false },
 ]
-const MODEL_OPTS: [string, number, boolean][] = [['sps', 20, true], ['toggles / outfit swap', 15, true], ['physbones tuning', 10, false], ['face tracking', 25, false], ['gogo loco', 5, false], ['quest / android', 30, true]]
+const MODEL_OPTS: [string, number, boolean][] = [['sps', 20, true], ['toggles / outfit swap', 15, true], ['physbones tuning', 10, false], ['face tracking', 25, false]]
 const SHOTS = [5, 2, 6]
 const REFS = [PICS[1], PICS[4], PICS[6]]
 
@@ -217,7 +219,7 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
   const extra = o.rounds >= 2
   const lines: [string, number][] = [
     ...(kind === 'photo'
-      ? [['base · 6 photos', 25], ['2 extra photos', 8], ['rush, 48 h', 15]] as [string, number][]
+      ? [['base · 6 photos', 25], ['2 extra photos', 8], ['skip the line', 15]] as [string, number][]
       : [['base · avatar edit', 40] as [string, number], ...MODEL_OPTS.filter((x) => x[2]).map(([n, v]) => [n, v] as [string, number])]),
     ['code SPRING', -15] as [string, number],
     ...(extra ? [['extra round', 8]] as [string, number][] : []),
@@ -334,7 +336,7 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
                     <span><small>photos</small><b>8</b><em>6 + 2 extra</em></span>
                     <span><small>format</small><b className="ratio"><i style={{ aspectRatio: '4/5' }} /><i style={{ aspectRatio: '9/16' }} /></b><em>4:5 · 9:16</em></span>
                     <span><small>session</small><b>sat 21:00</b><em>your time · cet</em></span>
-                    <span><small>need it by</small><b>dec 1</b><em>rush, 48 h</em></span>
+                    <span><small>need it by</small><b>dec 1</b><em>skip the line</em></span>
                   </div>
                   <span className="sub">who&apos;s in it</span>
                   <div className="who">
@@ -355,16 +357,16 @@ export function OrderPopup({ open, from, onClose, news }: { open: boolean; from:
                   </div>
                   <span className="sub">your files</span>
                   <div className="cards"><LinkCard l={sniff('https://mega.nz/folder/AbCdEf')!} /></div>
-                  <p className="meta">change: swap the hoodie for the bunny outfit, add sps, quest version please</p>
+                  <p className="meta">change: swap the hoodie for the bunny outfit, add sps</p>
                 </section>
               )}
               <section className="grp">
                 <span className="kick">rights</span>
                 <div className="facts">
-                  <span><small>usage</small><b>socials</b><em>personal + posting</em></span>
+                  {kind === 'edit' ? <span><small>license</small><b>creator</b><em><a href="#license">read it</a></em></span> : <span><small>usage</small><b>socials</b><em>personal + posting</em></span>}
                   <span><small>her gallery</small><b>after 30 d</b><em>then she can post it</em></span>
                   <span><small>credit</small><b>@mochi.vr</b><em>when she posts it</em></span>
-                  {kind === 'edit' ? <span><small>license</small><b>creator</b><em><a href="#license">read it</a></em></span> : <span><small>gift</small><b>no</b><em>it&apos;s for you</em></span>}
+                  <span><small>gift</small><b>no</b><em>it&apos;s for you</em></span>
                 </div>
               </section>
               <span className="kick">references</span>
