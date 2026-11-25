@@ -5,7 +5,7 @@ import { fileMeta, pendingRefs, putPrivate, removePrivate } from '@/app/lib/comm
 export const runtime = 'nodejs'
 
 const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
-const MAX = 10 * 1024 * 1024
+const MAX = 4 * 1024 * 1024 // a serverless request body stops at 4.5 MB, so the browser shrinks bigger photos first
 const MAX_REFS = 8
 
 export async function POST(req: NextRequest) {
@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   const f = (await req.formData().catch(() => null))?.get('file')
   if (!(f instanceof Blob)) return NextResponse.json({ error: 'no file' }, { status: 400 })
   if (!TYPES.has(f.type)) return NextResponse.json({ error: 'jpg, png or webp only' }, { status: 400 })
-  if (f.size > MAX) return NextResponse.json({ error: 'at most 10 MB per image' }, { status: 400 })
+  if (f.size > MAX) return NextResponse.json({ error: 'at most 4 MB per image' }, { status: 400 })
   if ((await pendingRefs(c.id)).length >= MAX_REFS) return NextResponse.json({ error: `at most ${MAX_REFS} references` }, { status: 400 })
   const id = await putPrivate(Buffer.from(await f.arrayBuffer()), f.type, { clientId: c.id, kind: 'ref' })
   return NextResponse.json({ id })

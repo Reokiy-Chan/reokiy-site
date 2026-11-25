@@ -235,11 +235,22 @@ export function StepBody({ d, k, set, pressing, review, send, codeMsg }: { d: Dr
   const boothy = !!t?.steps.some((s) => s.fields.some((f) => f.boothPriced))
   const ideaLinks = (d.idea.match(URLS) ?? []).slice(0, 20).map(sniff).filter((l) => l !== null)
   const [refErr, setRefErr] = useState('')
+  // the server takes 4 MB at most (the host stops a request at 4.5 MB): a bigger photo is shrunk to a jpeg here first
+  const shrink = async (f: File): Promise<Blob> => {
+    if (f.size <= 3.5 * 1024 * 1024) return f
+    try {
+      const bmp = await createImageBitmap(f)
+      const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height))
+      const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k)
+      cv.getContext('2d')?.drawImage(bmp, 0, 0, cv.width, cv.height)
+      return (await new Promise<Blob | null>((ok) => cv.toBlob(ok, 'image/jpeg', 0.85))) ?? f
+    } catch { return f }
+  }
   const addRefs = async (files: FileList | null) => {
     setRefErr('')
     for (const f of [...(files ?? [])]) {
       if (d.refs.length >= 8) { setRefErr('at most 8 references'); break }
-      const body = new FormData(); body.append('file', f)
+      const body = new FormData(); body.append('file', await shrink(f), f.name)
       const r = await fetch('/api/c/refs', { method: 'POST', body }).then((x) => x.json()).catch(() => ({ error: 'could not upload, try again' }))
       if (r.id) upd((x) => (x.refs.length >= 8 ? x : { ...x, refs: [...x.refs, r.id] })); else { setRefErr(r.error ?? 'could not upload'); break }
     }

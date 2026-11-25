@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-type Permission = 'admin' | 'owner'
+type Permission = 'admin' | 'owner' | 'commissions'
 
 interface PendingMessage { text: string; from: string; at: string }
 
@@ -149,6 +149,7 @@ function UserModal({ initial, onClose, onSaved, onCreated }: {
                 {([
                   { key: 'admin' as Permission, label: 'Admin', desc: 'Full access — cannot create or delete users' },
                   { key: 'owner' as Permission, label: 'Owner', desc: 'Full access — can create, edit and delete users' },
+                  { key: 'commissions' as Permission, label: 'Commissions', desc: 'Commissions orders and private files only' },
                 ] as const).map(opt => {
                   const on = perms.includes(opt.key)
                   return (
@@ -483,7 +484,9 @@ export default function UsersPage() {
                     ? <Badge color="#ffd700" bg="rgba(255,215,0,0.15)">root</Badge>
                     : u.permissions.includes('owner')
                       ? <Badge color="#e8195c" bg="rgba(232,25,92,0.1)">owner</Badge>
-                      : <Badge color="#60a5fa" bg="rgba(96,165,250,0.1)">admin</Badge>
+                      : u.permissions.includes('admin')
+                        ? <Badge color="#60a5fa" bg="rgba(96,165,250,0.1)">admin</Badge>
+                        : <Badge color="#a78bfa" bg="rgba(167,139,250,0.1)">commissions</Badge>
                   }
                   {u.suspended && <Badge color="#f87171" bg="rgba(248,113,113,0.08)">suspended</Badge>}
                   {u.pendingSetup && <Badge color="#fbbf24" bg="rgba(251,191,36,0.08)">setup</Badge>}

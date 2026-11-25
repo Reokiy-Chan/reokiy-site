@@ -6,7 +6,7 @@ import { hashPassword, verifyPassword } from './auth'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export const PERMISSIONS = ['admin', 'owner'] as const
+export const PERMISSIONS = ['admin', 'owner', 'commissions'] as const
 export type Permission = typeof PERMISSIONS[number]
 
 // Kept for import compatibility — points to the new list

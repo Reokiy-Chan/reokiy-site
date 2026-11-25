@@ -2,20 +2,28 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getClient } from '@/app/lib/commissions/session'
 import { getSession } from '@/app/lib/auth'
 import { fileMeta, readPrivate } from '@/app/lib/commissions/files'
+import { getOrder } from '@/app/lib/commissions/orders'
 
 export const runtime = 'nodejs'
 
 const notFound = () => NextResponse.json({ error: 'not found' }, { status: 404 })
 
-/** only the file's client, or an admin; anyone else gets the same 404 as a missing file */
+/** only the file's client, or an admin with the commissions permission; anyone else gets the same 404 as a missing file */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const m = await fileMeta(id)
   if (!m) return notFound()
   const c = await getClient(req)
-  if (c?.id !== m.clientId) {
+  if (m.kind === 'preview' && !m.wm) return notFound() // a preview that was never watermarked is never served
+  if (c?.id === m.clientId) {
+    // a deliverable only reaches the client once the last payment is in
+    if (m.kind === 'file') {
+      const o = m.orderId ? await getOrder(m.orderId) : null
+      if (!o || !o.payments.rest.paid) return notFound()
+    }
+  } else {
     const a = await getSession(req)
-    if (!a || a.setup || !(a.p === 'all' || a.p.includes('admin') || a.p.includes('owner'))) return notFound()
+    if (!a || a.setup || !(a.p === 'all' || a.p.includes('commissions'))) return notFound()
   }
   const body = await readPrivate(m)
   if (!body) return notFound()

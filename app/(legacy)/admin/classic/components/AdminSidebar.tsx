@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'   // ← añadido
 
-type Permission = 'admin' | 'owner'
+type Permission = 'admin' | 'owner' | 'commissions'
 
 const NAV = [
   { href: '/admin/classic', label: 'Overview', icon: '◈' },
