@@ -166,7 +166,7 @@ The order form clients use. The landing page shows the same component with her f
 
 ## Order page (owner, 2026-11-25)
 
-The client's page for one order. They come back to it many times, so it is practical first.
+The client's order, shown as a **popup** (owner) over the commissions site. It pops out of the order pill in the nav ("#0043", with a badge for unread changes), like reokiy.com's popups. They come back to it many times, so it is practical first. Layout (mockup `studio/orderpop.tsx`): a stage on top where she walks along the status line and acts, and below it the configurator's panel language: a rail (payments, chat, your order, preview, your files), the active panel, and the order summary.
 
 **Her act:** when something changed since the client's last visit, she performs it once on arrival, and several changes play one after another. With no news she stays calm in her spot. Acts: kicks the queue number down, stamps "paid" on the payment, brings a new message in, pulls the cover off the preview, throws the redeem code.
 
