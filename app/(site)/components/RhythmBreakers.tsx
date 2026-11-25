@@ -2,11 +2,12 @@
 import { useEffect, useRef } from 'react'
 import { reducedMotion, wait } from '../lib/motion'
 import { getPose, setPose } from '../mascot/director'
-import { hush, say } from '../mascot/bubble'
+import { currentSay, hush, say } from '../mascot/bubble'
 import MascotSlot from './MascotSlot'
 import '../styles/sections/breakers.css'
 
 const IDLE_MS = 9000
+const KNOCK_LINE = 'hellooo? still there??'
 const off = () => reducedMotion() || innerWidth < 768
 
 /** Page-wide mascot gags: idle knock on the screen, and a one-time swing off the nav on entering #collabs. */
@@ -33,17 +34,19 @@ export default function RhythmBreakers() {
 
     let tok = 0 // bumped by every abort: a knock in flight checks it after each await
     let knocking = false
+    let prev: ReturnType<typeof getPose> = 'idle' // the pose she had before knocking: give it back
     const up = () => {
       knocking = false
       kn.setAttribute('data-away', '')
-      if (getPose() === 'knockScreen') setPose('idle')
-      hush()
+      if (getPose() === 'knockScreen') setPose(prev)
+      if (currentSay() === KNOCK_LINE) hush()
     }
     const knock = async () => {
       if (off() || !has3d()) return resetIdle()
       if (blocked() || travelling()) return retry() // waits for a popup or a flight to finish
       const my = ++tok
       const stop = () => dead || my !== tok
+      prev = getPose() // before the flight: leaving her slot may reset it
       knocking = true
       kn.removeAttribute('data-away')
       // she rises from the bottom edge: the stage's travel lands her here
@@ -52,9 +55,12 @@ export default function RhythmBreakers() {
         kn.addEventListener('mascot:landed', () => { clearTimeout(t); res() }, { once: true })
       })
       if (stop()) return
+      // never reached the slot (flight cancelled, no area): do not knock somewhere else
+      if (!kn.classList.contains('has-3d')) { up(); resetIdle(); return }
       setPose('knockScreen')
-      say('hellooo? still there??', { ms: 3200 })
+      say(KNOCK_LINE, { ms: 3200 })
       for (let i = 0; i < 2; i++) {
+        if (stop() || blocked()) return stop() ? undefined : up()
         await wait(550)
         if (stop() || blocked()) return stop() ? undefined : up()
         // main, not body: a transformed body would become the containing block of the fixed #kn

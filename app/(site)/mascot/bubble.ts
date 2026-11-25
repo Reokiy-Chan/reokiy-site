@@ -15,6 +15,8 @@ export function say(text: string, opts?: { ms?: number }): void {
   timer = window.setTimeout(hush, ms)
 }
 
+export const currentSay = (): string | null => cur?.text ?? null
+
 export function hush(): void {
   clearTimeout(timer)
   if (!cur) return
