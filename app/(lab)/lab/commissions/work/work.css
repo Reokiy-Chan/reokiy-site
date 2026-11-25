@@ -1,0 +1,77 @@
+/* work-first direction: lab mockup only */
+.ck .whero{position:relative;height:100vh;min-height:720px;overflow:hidden}
+.ck .wall{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:6px}
+.ck .tile{background:center/cover;animation:ck-kb 18s ease-in-out infinite alternate;transition:transform 1.4s var(--inout)}
+@keyframes ck-kb{from{background-size:110%}to{background-size:130%}}
+.ck .whero.open .t1,.ck .whero.open .t5{transform:translateX(-60%)}
+.ck .whero.open .t2,.ck .whero.open .t6{transform:translateX(60%)}
+.ck .whero.open .t0,.ck .whero.open .t4{transform:translateX(-20%)}
+.ck .whero.open .t3,.ck .whero.open .t7{transform:translateX(20%)}
+.ck .wtint{position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,3,12,.25),rgba(18,3,12,.85))}
+[data-theme=light] .ck .wtint{background:linear-gradient(180deg,rgba(254,240,244,.1),rgba(240,160,184,.7))}
+.ck .whm{left:68%;bottom:0;margin-left:-190px;z-index:10;opacity:0;transform:scale(.6);transition:opacity .6s,transform 1s var(--back) .5s}
+.ck .whero.open .whm{opacity:1;transform:none}
+.ck .wpanel{position:absolute;left:5vw;bottom:8vh;z-index:9;max-width:560px;border-radius:26px;padding:34px;display:flex;flex-direction:column;gap:18px}
+.ck .wpanel p{font-size:18px;line-height:1.5}
+.ck .wpanel .row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+
+.ck .wstripes{position:relative;height:100vh;display:flex;gap:6px;overflow:hidden}
+.ck .stripe{position:relative;flex:1;background:center/cover;text-decoration:none;color:#fde8ef;transition:flex 1s var(--expo);overflow:hidden}
+.ck .stripe::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,3,12,.2),rgba(18,3,12,.9));transition:opacity .6s}
+.ck .stripe.hot{flex:2.6}
+.ck .stripe .sv{position:absolute;left:50%;top:50%;translate:-50% -50%;rotate:-90deg;white-space:nowrap;font:900 9vh var(--fd);letter-spacing:-.05em;opacity:1;transition:opacity .4s}
+.ck .stripe.hot .sv{opacity:0}
+.ck .sinfo{position:absolute;left:3vw;top:16vh;display:flex;flex-direction:column;gap:8px;opacity:0;transform:translateY(30px);transition:all .7s var(--expo)}
+.ck .stripe.hot .sinfo{opacity:1;transform:none;transition-delay:.25s}
+.ck .sinfo b{font:900 clamp(48px,6vw,96px)/.85 var(--fd);letter-spacing:-.06em}
+.ck .sinfo em{font:900 64px/1 var(--fd);font-style:normal;letter-spacing:-.05em;color:#f0a0b8}
+.ck .sinfo small{font-size:16px;opacity:.85}
+.ck .sinfo .how{font-weight:600}
+.ck .sinfo .go{margin-top:14px;font:900 20px var(--fd);background:#f0a0b8;color:#0c0010;padding:14px 22px;border-radius:14px;align-self:flex-start;box-shadow:0 8px 0 #6b0010}
+.ck .wsm{bottom:0;margin-left:-150px;transition:left 1s var(--back);z-index:9}
+.ck .waddons{position:absolute;left:3vw;bottom:5vh;display:flex;gap:10px;z-index:10}
+.ck .waddons .pill{border:0}
+
+.ck .wwalk{height:620vh}
+.ck .wwalk .stick{position:sticky;top:0;height:100vh;overflow:hidden;background:var(--dusk)}
+.ck .wk{position:absolute;left:7vw;top:14vh}
+.ck .road{position:absolute;top:22vh;left:0;display:flex;width:600vw;will-change:transform}
+.ck .milestone{width:100vw;flex:none;padding:0 0 0 calc(50vw + 200px);display:flex;flex-direction:column;gap:12px;opacity:.25;transition:opacity .5s}
+.ck .milestone.on{opacity:1}
+.ck .milestone b{font:900 22vh/.8 var(--fd);letter-spacing:-.06em;color:var(--pink)}
+.ck .milestone h3{font:900 64px/.9 var(--fd);letter-spacing:-.05em}
+.ck .milestone p{font-size:19px;line-height:1.5;max-width:420px}
+.ck .ground{position:absolute;left:0;right:0;bottom:0;height:12vh;background:repeating-linear-gradient(90deg,var(--rose) 0 120px,var(--straw) 120px 240px);border-top:6px solid var(--pink)}
+.ck .wwm{left:30%;bottom:12vh;margin-left:-150px}
+
+.ck .worder{position:relative;height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ck .refs{position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));filter:saturate(.8)}
+.ck .refs span{background:center/cover;animation:ck-kb 22s ease-in-out infinite alternate}
+.ck .opanel{position:relative;z-index:2;width:min(560px,90vw);border-radius:28px;padding:34px;display:flex;flex-direction:column;gap:14px}
+.ck .oh{font:900 72px/.85 var(--fd);letter-spacing:-.06em;color:var(--pink)}
+[data-theme=light] .ck .oh{color:var(--ink)}
+.ck .obar{display:flex;gap:6px;flex-wrap:wrap}
+.ck .obar button{border:2px solid var(--pink);background:transparent;color:var(--ink);font:700 13px var(--fd);padding:8px 12px;border-radius:999px;cursor:pointer}
+.ck .obar button.done{background:var(--rose);border-color:var(--rose)}
+.ck .obar button.on{background:var(--pink);color:var(--night)}
+.ck .msg{padding:12px 16px;border-radius:16px;font-size:15px;max-width:85%}
+.ck .msg.her{background:var(--pink);color:var(--night)}
+.ck .reply{border:2px dashed var(--glass-line);border-radius:14px;padding:12px 16px;font-size:14px;opacity:.7}
+.ck .pay{display:flex;justify-content:space-between;font:900 24px var(--fd)}
+.ck .pay span:last-child{font:600 14px var(--fb);opacity:.7}
+.ck .wom{right:8vw;bottom:0}
+
+.ck .wreviews{padding:14vh 0;min-height:auto;display:flex;flex-direction:column;gap:22px;overflow:hidden}
+.ck .wreviews > .kick{padding-left:7vw}
+.ck .drift{display:flex;gap:18px;width:max-content;animation:ck-drift 40s linear infinite}
+.ck .drift.r1{animation-direction:reverse}
+@keyframes ck-drift{to{transform:translateX(-50%)}}
+.ck .q{display:flex;gap:10px;align-items:center;border-radius:999px;padding:16px 24px;font:700 18px var(--fd);white-space:nowrap}
+.ck .q b{color:var(--pink)}
+.ck .q small{font:500 13px var(--fb);opacity:.6}
+.ck .wfaq{display:grid;grid-template-columns:1fr 1fr;gap:6vw;padding:10vh 7vw;min-height:auto}
+.ck .wfaq details{border-bottom:2px solid var(--rose);padding:16px 0;font:700 20px var(--fd)}
+.ck .wfaq summary{cursor:pointer}
+.ck .wfaq details p{font:400 15px var(--fb);opacity:.8;padding-top:8px}
+.ck .tos{border-radius:22px;padding:28px;display:flex;flex-direction:column;gap:12px;line-height:1.7}
+@media (max-width:767px){.ck .wstripes{flex-direction:column}.ck .stripe .sv{rotate:0deg}.ck .wfaq{grid-template-columns:1fr}.ck .wall{grid-template-columns:repeat(2,1fr)}}
