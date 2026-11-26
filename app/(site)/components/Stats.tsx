@@ -56,6 +56,43 @@ export default function Stats() {
     return () => io.disconnect()
   }, [])
 
+  // Light scroll assist: when a slow scroll comes to rest near the middle of a step, ease to its resting point (the odometer
+  // settled, her gag in view). A fast scroll is left alone, so nobody is held on a step they are rushing past.
+  useEffect(() => {
+    if (reduced || matchMedia('(max-width:767px)').matches) return
+    const REST = 0.62
+    let lastY = scrollY
+    let lastT = performance.now()
+    let peak = 0 // px/ms, decays between events
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const onScroll = () => {
+      const now = performance.now()
+      const v = Math.abs(scrollY - lastY) / Math.max(1, now - lastT)
+      peak = Math.max(v, peak * 0.6)
+      lastY = scrollY
+      lastT = now
+      clearTimeout(timer)
+      timer = setTimeout(settle, 160)
+    }
+    const settle = () => {
+      const el = root.current
+      if (!el || peak > 1.1) { peak = 0; return } // it was fast: skip the assist
+      peak = 0
+      const span = el.offsetHeight - innerHeight
+      if (span <= 0) return
+      const y0 = el.getBoundingClientRect().top + scrollY
+      const q = (scrollY - y0) / span
+      if (q <= 0 || q >= 1) return
+      const st = q * 4
+      const l = st - Math.floor(st)
+      if (Math.abs(l - REST) > 0.3) return // only a light nudge, never a big pull
+      const target = y0 + span * ((Math.floor(st) + REST) / 4)
+      if (Math.abs(target - scrollY) > 4) scrollTo({ top: target, behavior: 'smooth' })
+    }
+    addEventListener('scroll', onScroll, { passive: true })
+    return () => { removeEventListener('scroll', onScroll); clearTimeout(timer) }
+  }, [reduced])
+
   // Mascot walks along with progress unless the throw gag is steering her.
   useEffect(() => {
     const m = smBody.current?.parentElement

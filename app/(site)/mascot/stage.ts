@@ -411,6 +411,18 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     await p
     if (disposed) return
     for (const tex of uploaded) r.initTexture(tex)
+    // warm render, off screen: the first real draw (shadow map, uniforms, skinning buffers) would otherwise freeze the page for a second when the first gag opens
+    try {
+      troot.visible = true
+      root.visible = false
+      r.setSize(64, 64, false)
+      r.render(scene, camera)
+    } catch {
+      /* warm-up is best effort: the twin must still become ready */
+    } finally {
+      root.visible = true
+      troot.visible = false
+    }
     t.ready = true
     wake()
   }

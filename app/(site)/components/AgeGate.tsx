@@ -2,27 +2,24 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { reducedMotion } from '../lib/motion'
+import { AGE_TTL, ageFresh } from '../lib/age'
 import { getLoad, onLoad } from '../mascot/progress'
 import { setPose } from '../mascot/director'
 import { pickVariant } from '../mascot/variant'
 import MascotSlot from './MascotSlot'
 import '../styles/sections/gate.css'
 
-const DAY = 864e5
 const BACK = 'cubic-bezier(.34,1.56,.64,1)'
 /** where the glass slot starts per act variant (knock, press, wave-peek: a double-width slot slid in from the right edge) */
 const GLASS_FROM = ['scale(.35) translateY(30%)', 'scale(.35) translateY(30%)', 'translateX(35%)']
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
-/** True when the gate may be skipped: no ?gate, and a fresh rk-age timestamp (or the rk_age cookie). */
-/** Temporary (owner's request): ask on every visit. Set to true to remember for 30 days again. */
-const REMEMBER_AGE = false
-
+/** True when the gate may be skipped: no ?gate, and the rk-age timestamp (or the rk_age cookie) is under 30 minutes old. */
 export function ageRemembered(): boolean {
-  if (!REMEMBER_AGE || location.search.includes('gate')) return false
+  if (location.search.includes('gate')) return false
   try {
     const t = +(localStorage.getItem('rk-age') ?? 0)
-    if (t && Date.now() - t < 30 * DAY) return true
+    if (t) return ageFresh(t) // the timestamp is the authority; an old one means ask again even if the cookie lingers
   } catch {}
   try {
     return document.cookie.split('; ').includes('rk_age=1')
@@ -32,7 +29,9 @@ export function ageRemembered(): boolean {
 }
 
 export function setAgeCookie() {
-  try { document.cookie = 'rk_age=1; max-age=' + 30 * 86400 + '; path=/; SameSite=Lax' + (process.env.NODE_ENV === 'production' ? '; Domain=.reokiy.com' : '') } catch {}
+  let left = AGE_TTL
+  try { const t = +(localStorage.getItem('rk-age') ?? 0); if (t) left = Math.max(1, AGE_TTL - (Date.now() - t)) } catch {} // restoring: keep the original expiry
+  try { document.cookie = 'rk_age=1; max-age=' + Math.ceil(left / 1000) + '; path=/; SameSite=Lax' + (process.env.NODE_ENV === 'production' ? '; Domain=.reokiy.com' : '') } catch {}
 }
 
 function remember() {
@@ -295,7 +294,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
                 <button className="btnp" id="gyes" ref={yesBtn} onClick={yes}>yes, I’m 18+ ♡</button>
                 <button className="gno" id="gno" onClick={no}>no, get me out</button>
               </div>
-              {REMEMBER_AGE && <small>We’ll remember your answer on this device for 30 days.</small>}
+              <small>We’ll remember your answer on this device for 30 minutes.</small>
             </>
           )}
         </div>

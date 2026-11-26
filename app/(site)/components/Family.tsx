@@ -7,6 +7,9 @@ import '../styles/sections/avatars.css'
 /** Which box the chibi lives in: lie/peek on the photo grid, the rest on the info box. */
 const ON_PHOTOS: Personality[] = ['lie', 'peek']
 
+/** Tiles in the sheet grid; the rest of her gallery lives in the manifest. */
+const SHOWN = 6
+
 export default function Family() {
   const [sel, setSel] = useState<number | null>(null)
   const open = sel !== null
@@ -77,8 +80,10 @@ export default function Family() {
                 {!onPhotos && chibi}
               </div>
               <div className="ph">
-                {m.photos.map((p) => (
-                  <i key={p} style={{ backgroundImage: `url(${p})` }} />
+                {m.photos.slice(0, SHOWN).map((p) => (
+                  <i key={p.src}>
+                    <img src={p.src} width={p.w} height={p.h} alt="" loading="lazy" decoding="async" draggable={false} />
+                  </i>
                 ))}
                 {onPhotos && chibi}
                 {tag}

@@ -2,8 +2,9 @@
 // Your discord picture in the top bar (main site and commissions). Click it and she grabs the bar and drops,
 // dragging your menu down like a blind with her weight: your orders, notifications, sign out.
 // She is drawn by her twin, so the real her stays wherever she was on the page.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { useRouter } from 'next/navigation'
 import MascotSlot from './MascotSlot'
 import { setTwinPose } from '../mascot/director'
 import { say } from '../mascot/bubble'
@@ -19,6 +20,7 @@ export default function ProfileMenu() {
   const [me, setMe] = useState<Me | null | undefined>(undefined) // undefined: still asking
   const [open, setOpen] = useState(false)
   const [here, setHere] = useState('')
+  const router = useRouter()
   const btn = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
 
@@ -37,8 +39,25 @@ export default function ProfileMenu() {
     return () => { clearTimeout(t); removeEventListener('keydown', esc); setTwinPose('idle'); btn.current?.focus({ preventScroll: true }) }
   }, [open])
 
+  // sign out without leaving the page: clear the cookie, drop the session state, close the menu,
+  // and let the server components that read the session (the commissions page) re-render in place.
+  const signOut = async (e: MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault()
+    setOpen(false)
+    try {
+      const r = await fetch('/api/auth/discord/logout', { method: 'POST' })
+      if (!r.ok) throw new Error()
+      setMe(null)
+      router.refresh()
+    } catch { location.href = e.currentTarget.href } // network hiccup: fall back to the plain redirect
+  }
+  // sign in leaves for discord (intrinsic); capture where you are right now so you come back to the same spot
+  const signIn = (e: MouseEvent<HTMLAnchorElement>) => {
+    e.currentTarget.href = `/api/auth/discord/login?returnTo=${encodeURIComponent(location.pathname + location.search + location.hash)}`
+  }
+
   if (me === undefined) return <span className="pfme wait" aria-hidden="true" />
-  if (!me) return <a className="pfme in" href={`/api/auth/discord/login?returnTo=${encodeURIComponent(here)}`}>sign in</a>
+  if (!me) return <a className="pfme in" onClick={signIn} href={`/api/auth/discord/login?returnTo=${encodeURIComponent(here)}`}>sign in</a>
 
   const news = me.orders.reduce((n, o) => n + o.news, 0)
   const live = me.orders.find((o) => !o.done)
@@ -75,7 +94,7 @@ export default function ProfileMenu() {
               )}
               <div className="pfoot">
                 <a href={COMMISSIONS_URL}>commissions ↗</a>
-                <a className="out" href={`/api/auth/discord/logout?returnTo=${encodeURIComponent(here)}`}>sign out</a>
+                <a className="out" onClick={signOut} href={`/api/auth/discord/logout?returnTo=${encodeURIComponent(here)}`}>sign out</a>
               </div>
             </div>
             <div className="pull" aria-hidden="true"><i /></div>

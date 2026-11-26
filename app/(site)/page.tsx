@@ -4,9 +4,8 @@ import { readLive } from '../lib/fansly-live'
 import Portfolio from './Portfolio'
 
 export default async function Page() {
-  // Temporary (owner's request): ask on every visit. Restore with REMEMBER_AGE in AgeGate.tsx.
-  const REMEMBER_AGE = false
-  const gated = !REMEMBER_AGE || (await cookies()).get('rk_age')?.value !== '1'
+  // the rk_age cookie lives 30 minutes (AGE_TTL), so the gate comes back after that
+  const gated = (await cookies()).get('rk_age')?.value !== '1'
   // Only what the hero needs goes to the client (not the schedule/history). Any failure counts as offline.
   let live: { isLive: boolean; title: string; url?: string } = { isLive: false, title: '' }
   try {

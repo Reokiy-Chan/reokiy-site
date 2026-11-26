@@ -1,5 +1,7 @@
 import path from 'path'
+import { randomInt } from 'crypto'
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
+import { withLock } from './commissions/lock'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -12,12 +14,14 @@ export interface RafflePrize {
 }
 
 export interface RaffleEntry {
-  discordUsername: string
+  discordUsername: string   // display name only
+  discordId?: string        // stable key; absent on legacy / manual entries
   enteredAt: string
 }
 
 export interface RaffleWinner {
   discordUsername: string
+  discordId?: string
   pickedAt: string
   prizeId?: string   // which prize was assigned
   prizeLabel?: string
@@ -193,29 +197,33 @@ export async function deleteRaffle(id: string): Promise<void> {
   fsWrite(fsRead().filter(r => r.id !== id))
 }
 
-export async function enterRaffle(id: string, discordUsername: string, ip?: string): Promise<{ ok: boolean; error?: string }> {
-  const raffle = await getRaffle(id)
-  if (!raffle) return { ok: false, error: 'Giveaway not found' }
-  if (raffle.status !== 'active') return { ok: false, error: 'This giveaway has already ended' }
-  if (raffle.entries.some(e => e.discordUsername.toLowerCase() === discordUsername.toLowerCase())) {
-    return { ok: false, error: 'You are already in this giveaway' }
-  }
-  if (raffle.onePerIp && ip && (raffle.entryIps ?? []).includes(ip)) {
-    return { ok: false, error: 'Only one entry per IP address is allowed' }
-  }
-  const banned = (raffle.bannedUsernames ?? []).map(b => b.toLowerCase())
-  if (banned.includes(discordUsername.toLowerCase())) {
-    return { ok: false, error: 'You cannot join this giveaway' }
-  }
-  const globalList = await getGlobalBlacklist()
-  if (globalList.some(e => e.username === discordUsername.toLowerCase())) {
-    return { ok: false, error: 'No puedes participar en este giveaway.' }
-  }
-  const newEntry: RaffleEntry = { discordUsername, enteredAt: new Date().toISOString() }
-  const patch: Partial<Raffle> = { entries: [...raffle.entries, newEntry] }
-  if (raffle.onePerIp && ip) patch.entryIps = [...(raffle.entryIps ?? []), ip]
-  await updateRaffle(id, patch)
-  return { ok: true }
+/** Same account? By Discord id when both sides have one, otherwise by (lowercased) name. */
+export function sameAccount(e: { discordUsername: string; discordId?: string }, name: string, id?: string): boolean {
+  if (id && e.discordId) return e.discordId === id
+  return e.discordUsername.toLowerCase() === name.toLowerCase()
+}
+
+export type EnterError = 'not_found' | 'ended' | 'already_entered' | 'ip_limit' | 'forbidden'
+
+export function enterRaffle(id: string, discordUsername: string, ip?: string, discordId?: string): Promise<{ ok: boolean; error?: EnterError }> {
+  return withLock('raffle:' + id, async () => {
+    const raffle = await getRaffle(id)
+    if (!raffle) return { ok: false, error: 'not_found' as const }
+    if (raffle.status !== 'active') return { ok: false, error: 'ended' as const }
+    if (raffle.endsAt && new Date(raffle.endsAt).getTime() <= Date.now()) return { ok: false, error: 'ended' as const }
+    if (raffle.entries.some(e => sameAccount(e, discordUsername, discordId))) return { ok: false, error: 'already_entered' as const }
+    if (raffle.onePerIp && ip && (raffle.entryIps ?? []).includes(ip)) return { ok: false, error: 'ip_limit' as const }
+    const name = discordUsername.toLowerCase()
+    const banned = (raffle.bannedUsernames ?? []).map(b => b.toLowerCase())
+    if (banned.includes(name) || (discordId && banned.includes(discordId))) return { ok: false, error: 'forbidden' as const }
+    const globalList = await getGlobalBlacklist()
+    if (globalList.some(e => e.username === name || (!!discordId && e.username === discordId))) return { ok: false, error: 'forbidden' as const }
+    const newEntry: RaffleEntry = { discordUsername, ...(discordId ? { discordId } : {}), enteredAt: new Date().toISOString() }
+    const patch: Partial<Raffle> = { entries: [...raffle.entries, newEntry] }
+    if (raffle.onePerIp && ip) patch.entryIps = [...(raffle.entryIps ?? []), ip]
+    await updateRaffle(id, patch)
+    return { ok: true }
+  })
 }
 
 // Add participant manually (admin only)
@@ -245,29 +253,35 @@ export async function removeParticipant(id: string, discordUsername: string): Pr
   return { ok: true }
 }
 
+/** One entry drawn uniformly (crypto random) from those who have not won and are not banned. Names compared lowercase. */
+export function drawOne(entries: RaffleEntry[], won: Set<string>, banned: Set<string>, rand: (n: number) => number = randomInt): RaffleEntry | null {
+  const eligible = entries.filter(e => !won.has(e.discordUsername.toLowerCase()) && !banned.has(e.discordUsername.toLowerCase()))
+  return eligible.length ? eligible[rand(eligible.length)] : null
+}
+
 // Pick a winner — supports multi-winner, prize assignment, and respects bans
-export async function pickWinner(
+export function pickWinner(id: string, prizeId?: string) {
+  return withLock('raffle:' + id, () => pickWinnerUnlocked(id, prizeId))
+}
+
+async function pickWinnerUnlocked(
   id: string,
   prizeId?: string
 ): Promise<{ ok: boolean; winner?: RaffleWinner; raffle?: Raffle; error?: string }> {
   const raffle = await getRaffle(id)
   if (!raffle) return { ok: false, error: 'Giveaway not found' }
+  if (raffle.status !== 'active') return { ok: false, error: 'This giveaway has already ended' }
+  if (prizeId !== undefined && (typeof prizeId !== 'string' || !raffle.prizes.some(p => p.id === prizeId))) {
+    return { ok: false, error: 'Invalid prize' }
+  }
   if (raffle.entries.length === 0) return { ok: false, error: 'No participants' }
 
-  const maxWinners = raffle.maxWinners ?? 1
-  const currentWinners = raffle.winners ?? []
+    const currentWinners = raffle.winners ?? []
   const currentWinnerNames = new Set(currentWinners.map(w => w.discordUsername.toLowerCase()))
   const banned = new Set((raffle.bannedUsernames ?? []).map(b => b.toLowerCase()))
 
-  // Eligible = not already won, not banned
-  const eligible = raffle.entries.filter(
-    e => !currentWinnerNames.has(e.discordUsername.toLowerCase()) &&
-         !banned.has(e.discordUsername.toLowerCase())
-  )
-
-  if (eligible.length === 0) return { ok: false, error: 'No eligible participants left' }
-
-  const pickedEntry = eligible[Math.floor(Math.random() * eligible.length)]
+  const pickedEntry = drawOne(raffle.entries, currentWinnerNames, banned)
+  if (!pickedEntry) return { ok: false, error: 'No eligible participants left' }
 
   // Find prize label if prizeId given
   let prizeLabel: string | undefined
@@ -277,13 +291,14 @@ export async function pickWinner(
 
   const winner: RaffleWinner = {
     discordUsername: pickedEntry.discordUsername,
+    ...(pickedEntry.discordId ? { discordId: pickedEntry.discordId } : {}),
     pickedAt: new Date().toISOString(),
     prizeId,
     prizeLabel,
   }
 
   const newWinners = [...currentWinners, winner]
-  const shouldEnd = newWinners.length >= maxWinners
+  const shouldEnd = newWinners.length >= (raffle.maxWinners ?? 1)
 
   const patch: Partial<Raffle> = {
     winners: newWinners,
@@ -329,5 +344,9 @@ export type PublicRaffle = Omit<Raffle, 'entryIps' | 'bannedUsernames' | 'onePer
 
 export function toPublicRaffle(r: Raffle): PublicRaffle {
   const { entryIps: _ips, bannedUsernames: _banned, onePerIp: _one, ...pub } = r
-  return { ...pub, entries: r.entries.map(e => ({ discordUsername: e.discordUsername, enteredAt: e.enteredAt })) }
+  return {
+    ...pub,
+    entries: r.entries.map(e => ({ discordUsername: e.discordUsername, enteredAt: e.enteredAt })),
+    ...(r.winners ? { winners: r.winners.map(({ discordId: _id, ...w }) => w) } : {}),
+  }
 }

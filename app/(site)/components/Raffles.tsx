@@ -233,22 +233,26 @@ export default function Raffles() {
         <div className="prize glass">
           <span className="kick">{none ? 'next one soon' : 'now running'}</span>
           <h4 aria-level={3}>{none ? 'Nothing running right now' : raffle.prize}</h4>
-          <div className="cd" id="cd">
-            {[['days', 0], ['hours', 1], ['min', 2], ['sec', 3]].map(([label, i]) => (
-              <span key={label}>
-                <b>{pad(time[i as number])}</b>
-                <small>{label}</small>
+          {!none && (
+            <>
+            <div className="cd" id="cd">
+              {[['days', 0], ['hours', 1], ['min', 2], ['sec', 3]].map(([label, i]) => (
+                <span key={label}>
+                  <b>{pad(time[i as number])}</b>
+                  <small>{label}</small>
+                </span>
+              ))}
+            </div>
+            <div className="row">
+              <button className="btnp" id="enter" type="button" disabled={none} onClick={openPop}>
+                enter the raffle →
+              </button>
+              <span className="ents">
+                <b id="ents">{entries}</b> entries
               </span>
-            ))}
-          </div>
-          <div className="row">
-            <button className="btnp" id="enter" type="button" disabled={none} onClick={openPop}>
-              enter the raffle →
-            </button>
-            <span className="ents">
-              <b id="ents">{entries}</b> entries
-            </span>
-          </div>
+            </div>
+            </>
+          )}
           <div className="row">
             <span className="redeem">
               <input

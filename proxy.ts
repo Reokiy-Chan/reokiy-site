@@ -91,7 +91,7 @@ export async function proxy(request: NextRequest) {
   if (onCommissions && pathname.startsWith('/admin')) return new NextResponse('Not Found', { status: 404 })
 
   // Old panel pages moved under /admin/classic (runs before auth so logged-out users still end at login)
-  const moved = pathname.match(/^\/admin\/(account|audit|codes|fansly|geography|live|raffles|sessions|settings|traffic|users)(\/.*)?$/)
+  const moved = pathname.match(/^\/admin\/(account|audit|codes|fansly|geography|live|sessions|settings|traffic|users)(\/.*)?$/)
   if (moved) {
     return NextResponse.redirect(new URL(`/admin/classic/${moved[1]}${moved[2] ?? ''}${request.nextUrl.search}`, request.url), 308)
   }

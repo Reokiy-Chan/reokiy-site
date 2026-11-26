@@ -1,6 +1,8 @@
 import { captchaRequired } from '@/app/lib/captcha'
 import { NextRequest, NextResponse } from 'next/server'
-import { getCodeByString, markUsed } from '@/app/lib/codes'
+import { getCodeByString, consumeCode } from '@/app/lib/codes'
+import { getConfig } from '@/app/lib/commissions/config'
+import { promoBlocks } from '@/app/lib/commissions/promos'
 import { appendEvent, recordThreat, noTok } from '@/app/lib/events'
 import { recordCode } from '@/app/lib/daily'
 import { geoFromHeaders, placeLabel } from '@/app/lib/geo'
@@ -31,6 +33,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid code' }, { status: 404 })
   }
 
+  // a gift code of a promotion that is off, not started or over
+  if (promoBlocks((await getConfig()).promos ?? [], entry.code, Date.now())) {
+    return NextResponse.json({ error: 'Invalid code' }, { status: 404 })
+  }
+
   // a commission discount is spent on the commissions site, never here
   if (entry.rewardType === 'discount') {
     return NextResponse.json({ error: 'This code is a commission discount. Use it on commissions.reokiy.com.' }, { status: 422 })
@@ -47,7 +54,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Code already used' }, { status: 410 })
   }
 
-  const ok = await markUsed(entry.id)
+  const ok = await consumeCode(entry.id)
   if (!ok) {
     return NextResponse.json({ error: 'Code already used' }, { status: 410 })
   }

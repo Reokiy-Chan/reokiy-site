@@ -67,6 +67,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ otp: r.otp })
     }
 
+    // End every open session of that user (their own too). Same hierarchy as above; the token check re-reads sessionsValidAfter on every request.
+    if (body.action === 'signOut') {
+      await updateUser(id, { sessionsValidAfter: Date.now() })
+      await appendAudit({ action: 'user.update', actorId: session!.uid, actorName: session!.u, actorUsername: session!.u, target: target.username, detail: 'signed out everywhere' }).catch(() => {})
+      return NextResponse.json({ ok: true })
+    }
+
     if (body.action === 'sendMessage') {
       if (!body.text?.trim()) return NextResponse.json({ error: 'Message text required' }, { status: 400 })
       await updateUser(id, {

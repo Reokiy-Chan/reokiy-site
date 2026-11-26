@@ -39,11 +39,11 @@ export default function RafflesMod({ raffles, now }: { raffles: HomeData['raffle
         </div>
         <div className="slips">
           {raffles.active.length === 0 ? (
-            <div className="empty">no raffles running. <a href="/admin/classic/raffles">start one in the old room</a></div>
+            <div className="empty">no raffles running. <a href="/admin/raffles">start one</a></div>
           ) : raffles.active.map(r => {
             const l = left(r.endsAt, now)
             return (
-              <a className="slip" href="/admin/classic/raffles" key={r.id}>
+              <a className="slip" href="/admin/raffles" key={r.id}>
                 <div className="g">{r.title}</div>
                 <small className="dim">{r.entries} in{l ? ` · ${l}` : ''}</small>
               </a>

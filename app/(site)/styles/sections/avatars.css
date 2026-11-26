@@ -25,7 +25,8 @@
 #avatars .sheet dt{opacity:.6}#avatars .sheet dd{font-weight:600}
 #avatars .sheet .info p{font-size:14px;line-height:1.55;margin-top:16px;opacity:1}
 #avatars .fc .sheet .ph{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:13vh;gap:10px;position:relative;z-index:0}
-#avatars .sheet .ph i{border-radius:16px;background:center/cover}
+#avatars .sheet .ph i{border-radius:16px;overflow:hidden;background:oklch(0.21 0.03 15 / .12)}
+#avatars .sheet .ph i img{display:block;width:100%;height:100%;object-fit:cover}
 #avatars .sheet .ph i:nth-child(1){grid-column:span 2;grid-row:span 2}
 #avatars .sheet .x{position:absolute;top:-8vh;right:0;border:0;border-radius:999px;padding:9px 16px;font:600 13px var(--fb);cursor:pointer;color:var(--ink)}
 

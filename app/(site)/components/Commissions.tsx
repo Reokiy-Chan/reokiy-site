@@ -2,6 +2,9 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { BELL_CAPTIONS, COMM_IDLE_CAPTION, COMMISSION_TIERS, SIGN_CAPTIONS, TAG_CAPTIONS } from '../content/commissions'
 import { backend, type ShopStatus } from '../lib/backend'
+import { ORDER_STEPS } from '../../lib/commissions/steps'
+import { discountedPrice } from '../../lib/commissions/promos'
+import { useLivePrices } from '../../lib/commissions/useLivePrices'
 import { COMMISSIONS_URL } from '../lib/commissionsUrl'
 import { anim, reducedMotion, wait } from '../lib/motion'
 import { useArrival } from '../lib/useArrival'
@@ -279,7 +282,16 @@ export default function Commissions() {
     bellBusy.current = false
   }
 
-  const tier = sel == null ? null : COMMISSION_TIERS[sel]
+  const livePrices = useLivePrices()
+  // the owner's prices win over the copy; the text of each tier stays here
+  const tiers = COMMISSION_TIERS.map((t, i) => {
+    const lt = livePrices?.types.find((x) => x.key === KINDS[i])
+    const price = lt ? lt.baseCents / 100 : t.price
+    // a running promotion: the old price stays, struck through, next to the new one
+    const d = lt && livePrices ? discountedPrice(livePrices.promos, lt.key, lt.baseCents, Date.now() + (livePrices.offset ?? 0)) : null
+    return d ? { ...t, price: d.to / 100, was: d.was / 100 } : { ...t, price, was: undefined as number | undefined }
+  })
+  const tier = sel == null ? null : tiers[sel]
   const filled = Math.max(0, Math.min(status.slotsTotal, status.slotsTotal - status.slotsLeft))
   const dots = (n: number) => Array.from({ length: status.slotsTotal }, (_, k) => <i key={k} className={k < n ? 'f' : undefined} />)
 
@@ -321,7 +333,7 @@ export default function Commissions() {
       </div>
       <div className="rail" />
       <div className="tags" id="tags">
-        {COMMISSION_TIERS.map((t, i) => (
+        {tiers.map((t, i) => (
           <div
             key={t.name}
             className="ptag"
@@ -336,14 +348,14 @@ export default function Commissions() {
             <div className="bx">
               <h4 aria-level={3}>{t.name}</h4>
               <div className="pr">
-                €{t.price} <small>from</small>
+                {t.was !== undefined && <s style={{ opacity: 0.55, fontSize: '.7em', marginRight: 6 }}>€{t.was}</s>}€{t.price} <small>from</small>
               </div>
               <p>{t.blurb}</p>
             </div>
           </div>
         ))}
       </div>
-      <MascotSlot id="shm" slotRef={slotEl} w={310} h={320} shot="bust" fade="bottom" label={<>3D mascot<br />shopkeeper</>} caption={cap} bodyRef={cmBody} />
+      <MascotSlot id="shm" slotRef={slotEl} w={310} h={320} shot="bust" label={<>3D mascot<br />shopkeeper</>} caption={cap} bodyRef={cmBody} />
       <div className="counter" />
       <div className="bell" id="bell" ref={bell} title="ring me" role="button" tabIndex={0} aria-label="Ring the bell" onClick={ring} onKeyDown={onKey(ring)}>
         <svg viewBox="0 0 70 56" aria-hidden="true">
@@ -358,7 +370,7 @@ export default function Commissions() {
             <>
               RECEIPT #0042
               <hr />
-              <b>1 × {tier.name.toUpperCase()}</b> ...... €{tier.price}+<br />
+              <b>1 × {tier.name.toUpperCase()}</b> ...... {tier.was !== undefined && <s>€{tier.was}</s>} €{tier.price}+<br />
               {tier.includes.map((x) => (
                 <Fragment key={x}>· {x}<br /></Fragment>
               ))}
@@ -371,10 +383,9 @@ export default function Commissions() {
             <>
               RECEIPT #0042
               <hr />
-              1 · you ask (Discord DM)<br />
-              2 · I plan it, you approve<br />
-              3 · WIP updates, 1 revision<br />
-              4 · delivered ♡
+              {ORDER_STEPS.map((x, k) => (
+                <Fragment key={x.t}>{k + 1} · {x.t}<br /></Fragment>
+              ))}
               <hr />
               50% up front · 18+ only<br />
               no reselling · credit me

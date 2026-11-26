@@ -2,6 +2,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { backend } from '../lib/backend'
 import { markTrip } from '../mascot/trip'
+import { setTwinPose } from '../mascot/director'
+import { say } from '../mascot/bubble'
+import MascotSlot from './MascotSlot'
 import { confetti, reducedMotion, wait } from '../lib/motion'
 import { useMockupMode } from '../lib/useMockupMode'
 import Popup, { type PopupHandle } from './Popup'
@@ -80,6 +83,7 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
   const [reward, setReward] = useState<RedeemReward | null>(null)
   const [giftOpen, setGiftOpen] = useState(false)
   const [pending, setPending] = useState<string | null>(null)
+  const [cheer, setCheer] = useState(false) // her twin leans out over the dialog once a code is accepted
 
   useEffect(() => {
     alive.current = true
@@ -141,6 +145,7 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
     }
     markTrip({ redeemed: true })
     hooks.current?.onResult?.(true)
+    setCheer(true)
     setReward(r)
     setGiftOpen(false)
     pop.current?.step(r.giftAnimation ? 'gift' : 'reward')
@@ -152,6 +157,7 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
         run.current++
         hooks.current?.onAbort?.()
         hooks.current = h
+        setCheer(false)
         setOrigin(from)
         setCode(c ?? '')
         setErr(HINT)
@@ -164,6 +170,14 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
     }),
     [],
   )
+
+  // accepted: the twin pops over the dialog, waves and says so; she leaves when it closes or reopens
+  useEffect(() => {
+    if (!cheer || !open || reducedMotion()) return
+    setTwinPose('waveHero')
+    const t = setTimeout(() => say('you got something!! ♡', { ms: 2400 }), 350)
+    return () => { clearTimeout(t); setTwinPose('idle') }
+  }, [cheer, open])
 
   // A code handed to open() submits itself half a second after the popup is up.
   useEffect(() => {
@@ -217,6 +231,7 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
           run.current++
           hooks.current?.onAbort?.()
           setOpen(false)
+          setCheer(false)
         }}
         origin={origin}
         initialStep="code"
@@ -277,6 +292,7 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
             </a>
           )}
         </div>
+        <MascotSlot id="rdm" twin shot="bust" w={200} h={210} away={!(cheer && open)} className="rdm" label="" />
       </Popup>
     </RedeemCtx.Provider>
   )

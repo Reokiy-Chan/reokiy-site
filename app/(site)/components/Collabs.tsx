@@ -138,6 +138,18 @@ export default function Collabs() {
     })().catch(() => {})
   }, [p, reduced])
   useEffect(() => () => gag.current?.stop(), [])
+  // the falling friend lives on a fixed layer outside the section: when the section leaves the screen it must stop and vanish
+  useEffect(() => {
+    const el = root.current
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting || !gag.current) return
+      gag.current.stop()
+      gag.current = null
+    })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
 
   const caption = bonkCap && bonkCap.p === p ? bonkCap.text : COLLAB_CAPTIONS[phase]
 

@@ -7,6 +7,14 @@ import { geoFromHeaders, placeLabel } from '@/app/lib/geo'
 import { enterRaffle, listRaffles } from '@/app/lib/raffles'
 import { readSettings, attackRateLimit, getTrueClientIp  } from '@/app/lib/settings'
 
+const ENTER_MSG: Record<string, string> = {
+  not_found: 'Giveaway not found',
+  ended: 'This giveaway has already ended',
+  already_entered: 'You are already in this giveaway',
+  ip_limit: 'Only one entry per IP address is allowed',
+  forbidden: 'You cannot join this giveaway',
+}
+
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const [settings, { id }, body] = await Promise.all([readSettings(), params, req.json().catch(() => ({}))])
   if (!settings.rafflesEnabled) {
@@ -31,7 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   // Only a keyed hash of the IP is kept (for one-per-IP raffles)
   const result = await enterRaffle(id, name, pseudonymizeIp(getTrueClientIp(req.headers)) ?? '')
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 })
+  if (!result.ok) return NextResponse.json({ error: ENTER_MSG[result.error ?? ''] ?? 'Could not enter' }, { status: 400 })
   const geo = geoFromHeaders(req.headers)
   const place = noTok(placeLabel(geo))
   listRaffles().then(rs => {

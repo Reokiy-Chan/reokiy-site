@@ -13,16 +13,24 @@ export interface Backend {
   redeem(code: string): Promise<Response>   // existing POST /api/redeem
 }
 
-const notYet = (what: string): never => {
-  throw new Error(`backend.live: ${what} not implemented yet`)
-}
-
-/** Live implementation: only redeem has an API today; the rest arrives with the backend plan. */
+/** Live implementation: every call hits the real API. */
 const liveBackend: Backend = {
-  getActiveRaffle: async () => notYet('getActiveRaffle'),
+  getActiveRaffle: async () => {
+    const r = await fetch('/api/raffles/current', { cache: 'no-store' })
+    if (!r.ok) throw new Error('raffle')
+    return ((await r.json()) as { raffle: RaffleView | null }).raffle
+  },
   discordLoginUrl: (returnTo) => `/api/auth/discord/login?returnTo=${encodeURIComponent(returnTo)}`,
-  getRaffleSession: async () => notYet('getRaffleSession'),
-  enterRaffle: async () => notYet('enterRaffle'),
+  getRaffleSession: async () => {
+    const live = await liveBackend.getActiveRaffle().catch(() => null)
+    const r = await fetch(`/api/raffles/session${live ? `?id=${live.id}` : ''}`, { cache: 'no-store' })
+    if (!r.ok) throw new Error('session')
+    return (await r.json()) as RaffleSession
+  },
+  enterRaffle: async (id) => {
+    const r = await fetch('/api/raffles/enter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
+    return (await r.json().catch(() => ({ ok: false, error: 'ended' }))) as EnterResult
+  },
   getShopStatus: async () => {
     const r = await fetch('/api/c/status')
     if (!r.ok) throw new Error('shop status')
@@ -32,12 +40,5 @@ const liveBackend: Backend = {
     fetch('/api/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }),
 }
 
-/** Raffles stay on the mock until the real backend ships; redeem and the shop sign always hit the real API
- *  (mock only with an explicit NEXT_PUBLIC_BACKEND=mock). */
-const base: Backend = mockBackend
-export const backend: Backend =
-  process.env.NEXT_PUBLIC_BACKEND === 'live'
-    ? liveBackend
-    : process.env.NEXT_PUBLIC_BACKEND === 'mock'
-      ? mockBackend
-      : { ...base, redeem: liveBackend.redeem, getShopStatus: liveBackend.getShopStatus }
+/** Everything is live unless NEXT_PUBLIC_BACKEND=mock (the mockup values, for design work). */
+export const backend: Backend = process.env.NEXT_PUBLIC_BACKEND === 'mock' ? mockBackend : liveBackend

@@ -17,6 +17,7 @@ import RhythmBreakers from './components/RhythmBreakers'
 import TrackingBeacon from '../components/TrackingBeacon'
 import { useDiscord } from '../hooks/useDiscord'
 import { RedeemProvider } from './components/RedeemPopup'
+import PromoPopup from './components/PromoPopup'
 import './styles/base.css'
 
 type Phase = 'gate' | 'loader' | 'done'
@@ -72,6 +73,7 @@ export default function Portfolio({ gated, images, live }: { gated: boolean; ima
       <MascotLayer ready />
       <RhythmBreakers />
       {phase === 'loader' && <Loader onDone={unlock} heroTitle={heroTitle} heroPanel={heroPanel} />}
+      <PromoPopup ready={phase === 'done'} redeemHere go={{ href: '#commissions', label: 'see the prices →' }} />
       {gateOpen && <AgeGate onPass={() => setPhase('loader')} />}
     </RedeemProvider>
   )

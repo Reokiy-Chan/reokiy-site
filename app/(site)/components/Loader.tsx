@@ -91,7 +91,7 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
       show(100)
       later(() => { setPose('idle'); morph() }, 350)
     }
-    // 100 and she is ready: a beat to see her, then she gets booped on her own and tips back out of frame
+    // 100 and she is ready: a beat to see her, then she gets booped on her own and is launched UP out of frame (the hero drops her back in from straight above, so the flight reads as one arc)
     const autoBoop = () => {
       ending = true
       clearInterval(iv)
@@ -104,8 +104,8 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
         const fin = () => { if (!live) return; setPose('idle'); morph() }
         if (!g) return fin()
         g.animate(
-          [{ transform: 'none', opacity: 1 }, { transform: 'scale(.96)', opacity: 1, offset: 0.1 }, { transform: 'translateY(60vh) scaleY(.8)', opacity: 0 }],
-          { duration: 780, easing: 'ease-in', fill: 'forwards' },
+          [{ transform: 'none', opacity: 1 }, { transform: 'scale(.96)', opacity: 1, offset: 0.1 }, { transform: 'translateY(-85vh) scaleY(1.25)', opacity: 0 }],
+          { duration: 780, easing: 'cubic-bezier(.3,0,.7,1)', fill: 'forwards' },
         ).finished.then(fin, fin)
       }, 600)
     }

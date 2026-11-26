@@ -24,6 +24,7 @@ interface Props {
 
 const TXT_ERR: Record<string, string> = {
   ended: 'This raffle has already ended.',
+  forbidden: 'You cannot enter this raffle with this account.',
   fail: 'Could not enter right now. Try again in a moment.',
 }
 

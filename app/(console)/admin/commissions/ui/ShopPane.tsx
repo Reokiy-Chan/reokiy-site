@@ -3,6 +3,7 @@
 // Limits of the API: types can be edited but not added or removed, and their steps and fields are read-only here.
 import { useEffect, useState } from 'react'
 import { API, call, type ShopConfig, type Status, type TypeConfig } from './lib'
+import type { Field, Opt } from '@/app/lib/commissions/types'
 import { useDraft } from './useDraft'
 import { Euro, Num, Save } from './bits'
 
@@ -14,6 +15,7 @@ export default function ShopPane({ cfg, saved, toast }: { cfg: ShopConfig; saved
   const [rows, setRows, rowsDirty] = useDraft<SRow[]>(real.map(({ id, label, client, act, active, finished }) => ({ id, label, client, act, active, finished })))
   const [cap, setCap, capDirty] = useDraft({ max: cfg.capacity.max, perClient: cfg.capacity.perClient, autoClose: cfg.capacity.autoClose, estimate: cfg.capacity.estimate, jpyToEur: cfg.jpyToEur })
   const [types, setTypes, typesDirty] = useDraft<TypeConfig[]>(cfg.types)
+  const [rights, setRights, rightsDirty] = useDraft({ usage: cfg.usage, gallery: cfg.gallery })
   const [pay, setPay, payDirty] = useDraft(cfg.payMethods)
   const [from, setFrom] = useState<number | null>(null)
   const [openType, setOpenType] = useState<string | null>(null)
@@ -36,6 +38,7 @@ export default function ShopPane({ cfg, saved, toast }: { cfg: ShopConfig; saved
     setFrom(null)
   }
   const setType = (key: string, p: Partial<TypeConfig>) => setTypes((ts) => ts.map((t) => (t.key === key ? { ...t, ...p } : t)))
+  const setField = (key: string, id: string, f: (x: Field) => Field) => setTypes((ts) => ts.map((t) => (t.key === key ? { ...t, steps: t.steps.map((st) => ({ ...st, fields: st.fields.map((x) => (x.id === id ? f(x) : x)) })) } : t)))
   const est = cap.estimate
   const manual = est !== 'auto'
   const estDirty = JSON.stringify(cap.estimate) !== JSON.stringify(cfg.capacity.estimate)
@@ -98,13 +101,26 @@ export default function ShopPane({ cfg, saved, toast }: { cfg: ShopConfig; saved
                     <label><input type="checkbox" checked={t.rights.license} onChange={(e) => setType(t.key, { rights: { ...t.rights, license: e.target.checked } })} /> model license</label>
                   </div>
                   {t.extras.map((x) => <label key={x.id}>{x.label} €<Euro cents={x.priceCents} onChange={(c) => setType(t.key, { extras: t.extras.map((y) => (y.id === x.id ? { ...y, priceCents: c } : y)) })} /></label>)}
+                  {t.steps.flatMap((st) => st.fields).map((f) => (
+                    <div key={f.id} className="fprice">
+                      {f.number && <label>{f.label}: +€<Euro cents={f.number.eachCents} onChange={(c) => setField(t.key, f.id, (x) => ({ ...x, number: x.number && { ...x.number, eachCents: c } }))} /> per {f.number.step > 1 ? f.number.step + ' ' : ''}{f.number.unit.replace(/s$/, '')}</label>}
+                      {f.kind === 'checkbox' && <label>{f.label} €<Euro cents={f.priceCents ?? 0} onChange={(c) => setField(t.key, f.id, (x) => ({ ...x, priceCents: c }))} /></label>}
+                      {(f.kind === 'choice' || f.kind === 'multi') && f.options?.some((o) => o.priceCents !== undefined) && f.options.map((o) => <label key={o.id}>{o.label} €<Euro cents={o.priceCents ?? 0} onChange={(c) => setField(t.key, f.id, (x) => ({ ...x, options: x.options?.map((y) => (y.id === o.id ? { ...y, priceCents: c } : y)) }))} /></label>)}
+                    </div>
+                  ))}
                   <small className="hint">steps and fields are read-only for now: they change in the code, prices and wording here.</small>
                 </div>
               )}
             </div>
           )
         })}
-        <div className="acts"><Save dirty={typesDirty || estDirty} busy={busy} onClick={() => save({ types: types.map(({ key, name, time, pricing, baseCents, roundCents, rights, extras }) => ({ key, name, time, pricing, baseCents, roundCents, rights, extras: extras.map(({ id, priceCents }) => ({ id, priceCents })) })), capacity: { estimate: cap.estimate } }, 'types saved ♡')} /></div>
+        <div className="acts"><Save dirty={typesDirty || estDirty} busy={busy} onClick={() => save({ types: types.map(({ key, name, time, pricing, baseCents, roundCents, rights, extras, steps }) => ({ key, name, time, pricing, baseCents, roundCents, rights, extras: extras.map(({ id, priceCents }) => ({ id, priceCents })), fields: steps.flatMap((st) => st.fields).map((f) => ({ id: f.id, eachCents: f.number?.eachCents, priceCents: f.kind === 'checkbox' ? f.priceCents : undefined, options: f.options?.filter((o) => o.priceCents !== undefined).map((o) => ({ id: o.id, priceCents: o.priceCents })) })) })), capacity: { estimate: cap.estimate } }, 'types saved ♡')} /></div>
+
+        <span className="kick">rights prices</span>
+        {(['usage', 'gallery'] as const).map((k) => (
+          <div key={k} className="srow">{k === 'usage' ? 'usage' : 'gallery'}:{rights[k].map((o: Opt) => <label key={o.id}>{o.label} €<Euro cents={o.priceCents ?? 0} onChange={(c) => setRights({ ...rights, [k]: rights[k].map((y: Opt) => (y.id === o.id ? { ...y, priceCents: c } : y)) })} /></label>)}</div>
+        ))}
+        <div className="acts"><Save dirty={rightsDirty} busy={busy} onClick={() => save({ usage: rights.usage.map(({ id, priceCents }) => ({ id, priceCents: priceCents ?? 0 })), gallery: rights.gallery.map(({ id, priceCents }) => ({ id, priceCents: priceCents ?? 0 })) }, 'rights prices saved ♡')} /></div>
 
         <span className="kick">pay with</span>
         {pay.map((m, i) => (

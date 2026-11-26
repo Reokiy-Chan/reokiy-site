@@ -11,10 +11,11 @@ import OrderMods from './ui/OrderMods'
 import ShopPane from './ui/ShopPane'
 import WaitingPane from './ui/WaitingPane'
 import ContentPane from './ui/ContentPane'
+import PromosPane from './ui/PromosPane'
 import './commissions.css'
 
-type Ch = 'board' | 'order' | 'shop' | 'waiting' | 'content'
-const CHANNELS: Ch[] = ['board', 'order', 'shop', 'waiting', 'content']
+type Ch = 'board' | 'order' | 'shop' | 'waiting' | 'content' | 'promos'
+const CHANNELS: Ch[] = ['board', 'order', 'shop', 'waiting', 'content', 'promos']
 
 export default function CommissionsRoom() {
   const { say, toast } = useShell()
@@ -102,6 +103,7 @@ export default function CommissionsRoom() {
           {data && ch === 'shop' && (cfg ? <ShopPane cfg={cfg} saved={saved} toast={toast} /> : <p className="none wait">loading the shop…</p>)}
           {data && ch === 'waiting' && <WaitingPane cfg={cfg} orders={orders} say={say} toast={toast} />}
           {data && ch === 'content' && (cfg ? <ContentPane cfg={cfg} saved={saved} toast={toast} /> : <p className="none wait">loading…</p>)}
+          {data && ch === 'promos' && <PromosPane saved={saved} toast={toast} />}
         </div>
       </Wall>
       <Mods>

@@ -3,10 +3,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import AgeGate, { ageRemembered, setAgeCookie } from '../../../(site)/components/AgeGate'
 import type { GateInfo } from '../../../lib/commissions/queue'
 import type { Draft, ShopConfig } from '../../../lib/commissions/types'
+import { useLivePrices } from '../../../lib/commissions/useLivePrices'
 import { Shell, setPose, say } from './kit'
 import { TopBar, Hero, Models, Flow, Constellation, AskMe, type Avatar } from './cine'
 import { Products, OrderRoom, Footer, ProductsProvider, ConfigProvider, buildProducts, type ClientInfo } from './cine2'
 import OrderPopup from './OrderPopup'
+import PromoPopup from '../../../(site)/components/PromoPopup'
 import './studio.css'
 
 // Avatars made through commissions. Their 3D files arrive later; an empty 3d slot stands in.
@@ -16,7 +18,10 @@ const AVATARS: Avatar[] = [
 ]
 
 export type Mine = { id: string; number: number; unread: number }
-export default function Landing({ config, gated, client, draft, startOpen, estimates, gate, mine: mine0 }: { config: ShopConfig; gated: boolean; client: ClientInfo | null; draft: Draft; startOpen: boolean; estimates: Record<string, number>; gate: GateInfo; mine: Mine | null }) {
+export default function Landing({ config: served, gated, client, draft, startOpen, estimates, gate, mine: mine0 }: { config: ShopConfig; gated: boolean; client: ClientInfo | null; draft: Draft; startOpen: boolean; estimates: Record<string, number>; gate: GateInfo; mine: Mine | null }) {
+  const live = useLivePrices()
+  const config = useMemo(() => (live ? { ...served, types: live.types, usage: live.usage, gallery: live.gallery, promos: live.promos } : served), [served, live])
+  const offset = live?.offset ?? 0
   const [gateOpen, setGateOpen] = useState(gated)
   // like the main site: the page is locked while the 18+ gate is up; a remembered age skips it
   useLayoutEffect(() => {
@@ -31,7 +36,7 @@ export default function Landing({ config, gated, client, draft, startOpen, estim
   const choose = (k: number) => { setChosen(k); setPose(AVATARS[k].pose); say(AVATARS[k].line) }
   const [joined, setJoined] = useState(false)
   const onJoin = useCallback(() => setJoined(true), [])
-  const products = useMemo(() => buildProducts(config.types), [config.types])
+  const products = useMemo(() => buildProducts(config.types, config.promos, Date.now() + offset), [config.types, config.promos, offset])
   const av = AVATARS[chosen]
   // your order: a popup that pops out of the #number pill in the nav
   const [mine, setMine] = useState(mine0)
@@ -48,7 +53,7 @@ export default function Landing({ config, gated, client, draft, startOpen, estim
   }, [mine0, gateOpen])
   return (
     <ProductsProvider value={products}>
-      <ConfigProvider value={{ config, client, estimates }}>
+      <ConfigProvider value={{ config, client, estimates, offset }}>
       <div inert={gateOpen}>
         <Shell name="studio" bar={(flip, light) => <TopBar flip={flip} light={light} onOrder={openOrder} news={mine?.unread ?? 0} number={mine?.number} />}>
           <OrderPopup id={mine?.id ?? null} open={pop.open} from={pop.from} onClose={() => setPop((p) => ({ ...p, open: false }))} onRead={onRead} />
@@ -63,6 +68,7 @@ export default function Landing({ config, gated, client, draft, startOpen, estim
         </Shell>
       </div>
       {gateOpen && <AgeGate onPass={() => setGateOpen(false)} />}
+      <PromoPopup ready={!gateOpen} go={{ href: '#order', label: 'see the prices →' }} />
     </ConfigProvider>
     </ProductsProvider>
   )

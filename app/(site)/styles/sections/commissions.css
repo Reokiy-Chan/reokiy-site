@@ -22,7 +22,7 @@
 #commissions .ptag .bx{position:relative;padding:20px 18px 18px;border-radius:14px 14px 18px 18px;background:#fbf6f0;color:#2b0613;clip-path:polygon(18% 0,82% 0,100% 16%,100% 100%,0 100%,0 16%)}
 #commissions .ptag .bx:before{content:'';position:absolute;left:50%;top:9px;width:12px;height:12px;border-radius:50%;background:var(--amber);translate:-50% 0}
 #commissions .ptag h4{font:900 26px/1 var(--fd);letter-spacing:-.03em;margin-top:12px}
-#commissions .ptag .pr{font:900 46px/.9 var(--fd);letter-spacing:-.05em;color:var(--cherry);margin-top:8px}
+#commissions .ptag .pr{font:900 46px/.9 var(--fd);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--cherry);margin-top:8px}
 #commissions .ptag .pr small{font:600 12px var(--fb);color:#2b0613;opacity:.6;letter-spacing:0}
 #commissions .ptag p{font:500 13px/1.4 var(--fb);opacity:.7;margin-top:6px}
 #commissions .ptag.sw{animation:commissions-tagswing 1.2s var(--back)}
@@ -39,11 +39,11 @@
 @keyframes commissions-ding{30%{transform:scale(1.2,.8)}60%{transform:rotate(-12deg)}}
 #commissions .bell.gone{transition:transform .9s cubic-bezier(.3,1.5,.6,1);transform:translate(30vw,-80vh) rotate(720deg)}
 #commissions .bell.stuck{transition:none;transform:translate(30vw,-80vh) rotate(170deg)}
-#commissions #shm{left:calc(50vw + 74px);bottom:9vh;z-index:6;flex-direction:column-reverse}
+#commissions #shm{left:calc(50vw + 74px);bottom:7.5vh;z-index:6;flex-direction:column-reverse}
 #commissions #shm .act{max-width:200px}
 /* bust slot: wide enough at 1440, narrows so it never covers the bell or the receipt button at 1280 */
 #commissions #shm .body{width:min(310px,calc(45vw - 344px))}
-#commissions[data-on][data-v="1"] #shm:not([data-down]){bottom:auto;top:calc(44vh + 6px)}
+#commissions[data-on][data-v="1"] #shm:not([data-down]){bottom:auto;top:min(calc(42.5vh + 6px),calc(76.5vh - 250px))} /* the bust's cut edge always stays under the counter (no fade mask), also on tall screens */
 #commissions .reg{position:absolute;right:5vw;bottom:calc(22vh - 4px);z-index:8;width:min(300px,24vw)}
 #commissions .reg .box{height:110px;border-radius:18px 18px 6px 6px;background:var(--night);border:2px solid var(--rose);padding:14px;display:flex;justify-content:space-between;align-items:flex-end;color:var(--pink)}
 #commissions .reg .box b{font:900 38px/.8 var(--fd)}#commissions .reg .box small{display:block;font:600 11px var(--fb);opacity:.7;margin-top:4px}
@@ -57,7 +57,7 @@
 /* mobile: no mascot; the shop stacks in one column and the counter sits at the bottom */
 @media (max-width:767px){
 #commissions #shm{display:none}
-#commissions{min-height:0;height:auto;overflow:hidden;display:flex;flex-direction:column;padding-top:96px}
+#commissions{min-height:0;height:auto;overflow:hidden;display:flex;flex-direction:column;padding-top:120px;scroll-margin-top:0}
 #commissions .head{position:static;order:1;padding:0 16px}
 #commissions .head .sh2{font-size:14vw}
 #commissions .head p{font-size:16px}

@@ -4,13 +4,15 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import MascotSlot from '../../../(site)/components/MascotSlot'
 import { usePin, useSeen, Split, setPose, say, type Pose } from './kit'
 import { Pat } from './scenes'
+import { autoDiscount, discountedPrice } from '../../../lib/commissions/promos'
+import { ORDER_STEPS } from '../../../lib/commissions/steps'
 import { ModelSlot, type Avatar } from './cine'
 import { sniff, LinkCard, URL_RE as URLS, useBooth, useBoothCents, eur } from './links'
 import FieldInput from './FieldInput'
 import Gate from './Gate'
 import type { GateInfo } from '../../../lib/commissions/queue'
 import { canReach, priceLines, totalCents, ideaBoothIds, defaultValues, emptyDraft } from '../../../lib/commissions/price'
-import type { Draft, Field, Line, Opt, ShopConfig, TypeConfig } from '../../../lib/commissions/types'
+import type { Draft, Field, Line, Opt, Promo, ShopConfig, TypeConfig } from '../../../lib/commissions/types'
 
 import './cine2.css'
 
@@ -23,7 +25,7 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 /* PRODUCTS: one at a time, everything it includes                     */
 /* ------------------------------------------------------------------ */
 export type Product = {
-  key: string; name: string; price: number; from: boolean; how: string; time: string; pitch: string
+  key: string; name: string; price: number; was?: number; from: boolean; how: string; time: string; pitch: string
   includes: string[]; need: string[]; steps: [string, string][]; addons: [string, number][]; good: string[]; pics: number[]; pose: Pose; line: string
 }
 // static copy per type key; name, price, time and extras are overridden from the shop config
@@ -62,10 +64,11 @@ const ProductsCtx = createContext<Product[]>(COPY)
 export const ProductsProvider = ProductsCtx.Provider
 const useProducts = () => useContext(ProductsCtx)
 /** the config's types merged over the static copy, in config order */
-export function buildProducts(types: TypeConfig[]): Product[] {
+export function buildProducts(types: TypeConfig[], promos: Promo[] = [], now = Date.now()): Product[] {
   return types.map((t) => {
     const c = COPY.find((x) => x.key === t.key) ?? { ...GENERIC, key: t.key }
-    return { ...c, name: t.name, price: t.baseCents / 100, from: t.pricing === 'quote', how: t.pricing === 'quote' ? 'quote after review' : 'fixed price', time: t.time, addons: t.extras.map((e): [string, number] => [e.label, e.priceCents / 100]) }
+    const d = discountedPrice(promos, t.key, t.baseCents, now)
+    return { ...c, name: t.name, price: (d ? d.to : t.baseCents) / 100, was: d ? d.was / 100 : undefined, from: t.pricing === 'quote', how: t.pricing === 'quote' ? 'quote after review' : 'fixed price', time: t.time, addons: t.extras.map((e): [string, number] => [e.label, e.priceCents / 100]) }
   })
 }
 function ProductBlock({ p, k }: { p: Product; k: number }) {
@@ -86,14 +89,16 @@ function ProductBlock({ p, k }: { p: Product; k: number }) {
     const t = setInterval(() => setPic((v) => v + 1), 3200)
     return () => clearInterval(t)
   }, [seen])
-  const total = p.price + p.addons.reduce((s, a, i) => s + (on[i] ? a[1] : 0), 0)
+  const { config: shop, offset } = useCfg()
+  const gross = (p.was ?? p.price) + p.addons.reduce((s, a, i) => s + (on[i] ? a[1] : 0), 0)
+  const total = gross - (autoDiscount(shop.promos ?? [], p.key, Math.round(gross * 100), Date.now() + offset)?.cents ?? 0) / 100
   return (
     <article ref={ref} id={p.key} className={`ppanel ${k % 2 ? 'alt' : ''} ${seen ? 'in' : ''}`}>
       <div className="pmwrap">
       <MascotSlot id={`cs-prod-${p.key}`} w={230} h={320} shot="bust" className="pmm" />
       <div className="pmedia">
         {p.pics.map((n, i) => <i key={n} className={i === pic % p.pics.length ? 'on' : ''} style={{ backgroundImage: `url(${PICS[n]})` }} />)}
-        <span className="ptag"><b>{p.from ? 'from ' : ''}€{p.price}</b><small>{p.how} · {p.time}</small></span>
+        <span className="ptag"><b>{p.from ? 'from ' : ''}{p.was !== undefined && <s style={{ opacity: 0.55, marginRight: 8 }}>€{p.was}</s>}€{p.price}</b><small>{p.how} · {p.time}</small></span>
         <span className="pdots">{p.pics.map((n, i) => <i key={n} className={i === pic % p.pics.length ? 'on' : ''} />)}</span>
       </div>
       </div>
@@ -119,9 +124,9 @@ function ProductBlock({ p, k }: { p: Product; k: number }) {
           </div>
           <div className="ptotal">
             <span className="kick">{p.from ? 'starts at' : 'total'}</span>
-            <b key={total}>€{total}</b>
+            <b key={total}>{p.was !== undefined && <s style={{ opacity: 0.5, fontSize: '.6em', marginRight: 8 }}>€{gross}</s>}€{total}</b>
             <small>half now, half before delivery</small>
-            <a className="btnp" href={`?type=${p.key}`}>request a {p.name} →</a>
+            <a className="btnp" href={`?type=${p.key}`} onClick={(e) => { e.preventDefault(); window.dispatchEvent(new CustomEvent('ck:request', { detail: { type: p.key } })) }}>request {/^[aeiou]/i.test(p.name) ? 'an' : 'a'} {p.name} →</a>
           </div>
         </div>
       </div>
@@ -138,7 +143,7 @@ export function Products() {
         <nav className="pindex" aria-label="products">
           {PRODUCTS.map((p, k) => (
             <a key={p.key} href={`#${p.key}`} onClick={(e) => { e.preventDefault(); const t = document.getElementById(p.key); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
-              <small>{String(k + 1).padStart(2, '0')}</small>{p.name}<em>{p.from ? 'from ' : ''}€{p.price}</em>
+              <small>{String(k + 1).padStart(2, '0')}</small>{p.name}<em>{p.from ? 'from ' : ''}{p.was !== undefined && <s style={{ opacity: 0.55, marginRight: 4 }}>€{p.was}</s>}€{p.price}</em>
             </a>
           ))}
         </nav>
@@ -154,7 +159,7 @@ export function Products() {
 /* It renders the shop config's steps, so the owner's edits show up.   */
 /* ------------------------------------------------------------------ */
 export type ClientInfo = { id: string; name: string; avatar: string | null }
-export type Cfg = { config: ShopConfig; client: ClientInfo | null; estimates: Record<string, number> }
+export type Cfg = { config: ShopConfig; client: ClientInfo | null; estimates: Record<string, number>; offset: number }
 const CfgCtx = createContext<Cfg | null>(null)
 export const ConfigProvider = CfgCtx.Provider
 export const useCfg = () => useContext(CfgCtx) as Cfg
@@ -225,7 +230,7 @@ export function Configurator({ d, step, set, pressing, go, sent, send }: { d: Dr
 
 /** one step of the form: the configurator shows one at a time */
 export function StepBody({ d, k, set, pressing, review, send, codeMsg }: { d: Draft; k: number; set?: (f: (d: Draft) => Draft) => void; pressing?: boolean; review?: boolean; send?: SendState; codeMsg?: string }) {
-  const { config, client, estimates } = useCfg()
+  const { config, client, estimates, offset } = useCfg()
   const PRODUCTS = useProducts()
   const t = typeOf(config, d)
   const n = t?.steps.length ?? 1
@@ -381,10 +386,10 @@ function LineName({ label }: { label: string }) {
 
 /** the price, line by line, from the same function the server uses. extra: lines the order picks up later (a code) */
 export function OrderSum({ d, label = 'your order', extra = [], note, children, lines: fixed }: { d: Draft; label?: string; extra?: Line[]; note?: ReactNode; children?: ReactNode; lines?: Line[] }) {
-  const { config } = useCfg()
+  const { config, offset } = useCfg()
   const t = typeOf(config, d)
   const booth = useBoothCents(boothIdsOf(config, d))
-  const lines = fixed ?? [...priceLines(config, d, booth), ...extra] // fixed: an order's own lines, priced when it was sent
+  const lines = fixed ?? [...priceLines(config, d, booth, Date.now() + offset), ...extra] // fixed: an order's own lines, priced when it was sent
   const total = totalCents(lines)
   const fields = t?.steps.flatMap((s) => s.fields) ?? []
   const info = fields.flatMap((f) => {
@@ -433,7 +438,8 @@ const CBEATS: { pose: Pose; line: string; cap: string; at: { l: string; t: strin
   { pose: 'slamDrawer', line: 'send it!', cap: 'sign in with discord and send. no payment yet, she reviews it first.', at: { l: '58%', t: '22%' } },
   { pose: 'blush', line: 'see you in your dms ♡', cap: 'done. the bot dms you your spot in line, and your order page goes live.', at: { l: '70%', t: '-4%' } },
 ]
-const WALK = ['what are we making', 'your idea', 'the shoot', 'references', 'extras and a date', 'rights and send', 'sent ♡']
+// the walk shows the shared order steps; beats 0-5 are her filling the form in (step 1), the last beat is the order going out (step 2 begins)
+const WALK_AT = [0, 0, 0, 0, 0, 0, 1]
 const NEXT = '.dnav .btnp'
 const AIM: [number, string, string?][][] = [
   [[0, '.types button[data-k="0"]'], [0.8, NEXT]],
@@ -514,6 +520,18 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
   const [mine, setMine] = useState<Draft>(initialDraft)
   const [open, setOpen] = useState(startOpen)
   const [myStep, setMyStep] = useState(initialDraft.type ? 1 : 0)
+  // a product's "request a ..." button: pick that type and open the popup in place (a ?type= link would reload the page)
+  useEffect(() => {
+    const on = (e: Event) => {
+      const t = config.types.find((y) => y.key === (e as CustomEvent<{ type: string }>).detail?.type)
+      if (!t) return
+      setMine((v) => (v.type === t.key ? v : { ...v, type: t.key, values: defaultValues(t), extras: [] }))
+      setMyStep(1)
+      setOpen(true)
+    }
+    window.addEventListener('ck:request', on)
+    return () => window.removeEventListener('ck:request', on)
+  }, [config])
   useAutosave(mine, !!client, initialDraft)
   const [gateNow, setGateNow] = useState(gate)
   const [sent, setSent] = useState<Sent | null>(null)
@@ -544,10 +562,10 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
           <span className="kick">ordering</span>
           <h2 className="sh2">she&apos;ll show<br />you how</h2>
           <ol className="walk">
-            {WALK.map((w, k) => (
-              <li key={w} className={k < i ? 'done' : k === i ? 'now' : ''}>
-                <i>{k < i ? '✓' : k + 1}</i><b>{w}</b>
-                {k === i && <><p>{b.cap}</p><span className="bar"><em style={{ width: `${Math.round(lp * 100)}%` }} /></span></>}
+            {ORDER_STEPS.map((w, k) => (
+              <li key={w.t} className={k < WALK_AT[i] ? 'done' : k === WALK_AT[i] ? 'now' : ''}>
+                <i>{k < WALK_AT[i] ? '✓' : k + 1}</i><b>{w.t}</b>
+                {k === WALK_AT[i] && <><p>{b.cap}</p><span className="bar"><em style={{ width: `${Math.round(lp * 100)}%` }} /></span></>}
               </li>
             ))}
           </ol>

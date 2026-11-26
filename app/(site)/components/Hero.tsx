@@ -27,7 +27,6 @@ const STICKERS: [number, number, string][] = [
   [0.1, 0.18, 'M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z'],
   [0.86, 0.14, ''],
   [0.05, 0.6, 'M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z'],
-  [0.92, 0.55, 'M4 20c0-8 3-14 6-17-1 5 0 9 2 11 2-2 3-6 2-11 3 3 6 9 6 17z'],
 ]
 const STORY = ['falls', 'lands', 'sits', 'plays', 'climbs down', 'slips!', '↻']
 const STATUS_RING: Record<string, string> = { online: '#3ba55d', idle: '#faa61a', dnd: '#ed4245' }
@@ -147,7 +146,7 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
       if (!lts.length) measure()
       lts.forEach((L) => {
         const d = Math.abs((L.l + L.r) / 2 - cx)
-        if (d < 260) L.v += v * Math.max(0, 1 - d / 260)
+        if (d < 340) L.v += v * Math.max(0, 1 - d / 340)
       })
       if (!raf && visible) raf = requestAnimationFrame(loop)
     }
@@ -171,7 +170,7 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
       stks.forEach((s) => {
         if (!s.drag) {
           const bot0 = s.y + S
-          s.vy += 0.7; s.x += s.vx; s.y += s.vy; s.vx *= 0.995; s.rot += s.vx * 1.5
+          s.vy += 0.48; s.x += s.vx; s.y += s.vy; s.vx *= 0.995; s.vy *= 0.994; s.rot += s.vx * 1.5
           if (s.vy > 0) for (const L of lts) {
             const top = L.t + L.y
             if (bot0 <= top + 6 && s.y + S >= top && s.x + S * 0.72 > L.l && s.x + S * 0.28 < L.r) {
@@ -259,14 +258,20 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
       }
       cap(4, 'Tries to climb down… very carefully…')
       await anim(b, [{ transform: 'scale(1.05,.68)' }, { transform: 'none' }], { duration: 250 })
+      bounce.current(x + W / 2, 8) // she pushes off the glass
       await anim(m, [{ transform: at(x, top) }, { transform: at(ex, top) }], { duration: 1200, easing: 'ease-in-out' })
       await anim(b, [{ transform: 'none' }, { transform: 'rotate(16deg)' }, { transform: 'rotate(-8deg)' }, { transform: 'rotate(26deg)' }], { duration: 800 })
       cap(5, '…slips! Cartoon flip, face-plant.')
       await Promise.all([anim(m, [{ transform: at(ex, top) }, { transform: at(ex + 80, top - 90), offset: 0.3 }, { transform: at(lx, fy) }], { duration: 850, easing: 'cubic-bezier(.45,0,.9,.55)' }), anim(b, [{ transform: 'rotate(26deg)' }, { transform: 'rotate(250deg)' }], { duration: 850 })])
       dust(H, lx + W / 2, fy + Hh)
+      bounce.current(lx + W / 2, 14) // the floor lands her next to the title: the letters jolt
       await anim(b, [{ transform: 'rotate(270deg) scale(1.25,.75)' }, { transform: 'rotate(270deg)' }], { duration: 280 })
       await wait(1000)
-      await anim(b, [{ transform: 'rotate(270deg)' }, { transform: 'rotate(0) translateY(-50px) scale(.9,1.15)' }, { transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.34,1.56,.64,1)' })
+      // she jumps back up: the letters get knocked as she leaves the floor and again when she lands
+      bounce.current(lx + W / 2, -10)
+      const hop = anim(b, [{ transform: 'rotate(270deg)' }, { transform: 'rotate(0) translateY(-50px) scale(.9,1.15)' }, { transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.34,1.56,.64,1)' })
+      wait(420).then(() => run === heroRun.current && bounce.current(lx + W / 2, 12))
+      await hop
       cap(6, LAST_CAPTION)
     } catch {
       /* superseded by a newer run */
@@ -370,7 +375,6 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
           {STORY.map((s) => <span key={s}>{s}</span>)}
         </div>
       )}
-      <span className="hint2 glass">hover the letters · throw the stickers</span>
       <div className="hand" ref={hand}>
         <svg viewBox="0 0 64 64"><path d="M14 40c-3-6-6-12-3-14s6 3 9 8V14c0-3 5-3 5 0v14-17c0-3 5-3 5 0v17-15c0-3 5-3 5 0v15-11c0-3 5-3 5 0v22c0 10-6 17-15 17-6 0-10-3-11-7z" /></svg>
       </div>

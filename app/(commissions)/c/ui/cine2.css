@@ -11,7 +11,7 @@
 .ck .pmedia > i.on{opacity:1;scale:1}
 .ck .pmedia::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(12,0,16,.75))}
 .ck .ptag{position:absolute;left:24px;bottom:22px;z-index:1;color:#fde8ef;display:grid}
-.ck .ptag b{font:900 64px/1 var(--fd);letter-spacing:-.05em}
+.ck .ptag b{font:900 64px/1 var(--fd);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .ck .ptag small{font:500 13px var(--fb);opacity:.8;margin-top:6px}
 .ck .pdots{position:absolute;right:20px;bottom:26px;z-index:1;display:flex;gap:6px}
 .ck .pdots i{width:6px;height:6px;border-radius:50%;background:#fde8ef;opacity:.35;transition:opacity .4s,width .4s var(--expo)}

@@ -9,7 +9,7 @@ export interface PopupHandle {
 }
 
 interface Props {
-  id: 'pRaffle' | 'pRedeem'
+  id: 'pRaffle' | 'pRedeem' | 'pPromo'
   open: boolean
   onClose: () => void
   /** Element the popup scales out of (centre). null = dialog centre. */

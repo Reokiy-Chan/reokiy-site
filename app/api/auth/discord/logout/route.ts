@@ -7,3 +7,10 @@ export async function GET(req: NextRequest) {
   res.cookies.set(CLIENT_COOKIE, '', { ...clientCookieOptions(), maxAge: 0 })
   return res
 }
+
+/** In-place sign-out (the site fetches this, no navigation): just clears the cookie. */
+export async function POST() {
+  const res = new NextResponse(null, { status: 204 })
+  res.cookies.set(CLIENT_COOKIE, '', { ...clientCookieOptions(), maxAge: 0 })
+  return res
+}

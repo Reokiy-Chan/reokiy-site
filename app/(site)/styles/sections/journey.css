@@ -6,12 +6,13 @@
 #journey .jtop .sh2{font-size:clamp(56px,7vw,120px)}
 #journey .lg2{font:900 22px var(--fd);letter-spacing:.08em;color:var(--pink);text-align:right}
 #journey .lg2 small{display:block;font:500 12px var(--fb);letter-spacing:.04em;opacity:.6;color:var(--ink)}
-#journey .saves{display:flex;flex-direction:column;gap:8px;overflow:hidden;min-height:0}
-#journey .sav{position:relative;display:grid;grid-template-columns:76px 1fr auto;gap:14px;align-items:center;padding:8px 14px 8px 8px;border-radius:14px;border:1.5px solid rgba(240,160,184,.18);cursor:pointer;transition:transform .5s var(--back),background .3s,border-color .3s}
+#journey .saves{display:flex;flex-direction:column;gap:8px;overflow:hidden;min-height:0;padding:4px 22px 4px 26px} /* room for the active row's 16px slide and its blinking arrow, which overflow:hidden would clip */
+#journey .sav{position:relative;display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:14px;align-items:center;padding:8px 14px 8px 8px;border-radius:14px;border:1.5px solid rgba(240,160,184,.18);cursor:pointer;transition:transform .5s var(--back),background .3s,border-color .3s}
 #journey .sav .th{height:52px;border-radius:9px;background-size:cover;background-position:center;filter:grayscale(.7) brightness(.7);transition:filter .3s}
-#journey .sav b{display:block;font:900 19px/1 var(--fd);letter-spacing:-.02em}
+#journey .sav>span:nth-child(2){min-width:0}
+#journey .sav b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:900 19px/1 var(--fd);letter-spacing:-.02em}
 #journey .sav small{font:500 12px var(--fb);opacity:.6}
-#journey .sav .lv{font:900 13px var(--fd);padding:5px 9px;border-radius:8px;background:rgba(240,160,184,.14);color:var(--pink)}
+#journey .sav .lv{white-space:nowrap;font:900 13px var(--fd);padding:5px 9px;border-radius:8px;background:rgba(240,160,184,.14);color:var(--pink)}
 #journey .sav:hover{transform:translateX(6px)}
 #journey .sav.on{background:var(--pink);color:var(--night);border-color:var(--pink);transform:translateX(16px)}
 #journey .sav.on .th{filter:none}#journey .sav.on small{opacity:.75}#journey .sav.on .lv{background:var(--night)}

@@ -16,3 +16,6 @@
 #pRedeem .rtxt{padding:14px 16px;border-radius:14px;background:rgba(127,127,127,.1);border:2px dashed var(--pink);font:600 15px/1.5 'Courier New',monospace;white-space:pre-wrap;word-break:break-word}
 #pRedeem .confetti{position:absolute;z-index:20;width:8px;height:12px;border-radius:2px;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#pRedeem .confetti{display:none}}
+#pRedeem .rdm{right:-170px;bottom:6px;z-index:3} /* beside the dialog: her canvas is not cropped by the slot */
+#pRedeem .rdm[data-away]{display:none}
+@media (max-width:767px){#pRedeem .rdm{display:none}}

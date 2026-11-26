@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { getConfig, saveConfig } from '@/app/lib/commissions/config'
 import { CANCELLED } from '@/app/lib/commissions/defaults'
 import type { ShopConfig, Status, TypeConfig } from '@/app/lib/commissions/types'
+import { applyFieldPrices, applyOptionPrices } from '@/app/lib/commissions/prices'
 import { guard, audit, send, bad } from '../guard'
 
 export const dynamic = 'force-dynamic'
@@ -46,6 +47,7 @@ export async function PATCH(req: NextRequest) {
 
   if (b.types !== undefined) {
     if (!Array.isArray(b.types)) return bad('types is a list')
+    try {
     next.types = cfg.types.map((t): TypeConfig => {
       const p = b.types.find((x: any) => x?.key === t.key)
       if (!p) return t
@@ -57,9 +59,18 @@ export async function PATCH(req: NextRequest) {
       const round = int(p.roundCents, 0, 10_000_000); if (round !== null) n.roundCents = round
       if (p.rights && typeof p.rights === 'object') n.rights = { usage: typeof p.rights.usage === 'boolean' ? p.rights.usage : t.rights.usage, license: typeof p.rights.license === 'boolean' ? p.rights.license : t.rights.license }
       if (Array.isArray(p.extras)) n.extras = t.extras.map((e) => { const q = p.extras.find((x: any) => x?.id === e.id); const c = q ? int(q.priceCents, 0, 10_000_000) : null; return c === null ? e : { ...e, priceCents: c } })
+      if (p.fields !== undefined) { const r = applyFieldPrices(n, p.fields); if (!r.ok) throw new Error(r.error); n.steps = r.value }
       return n
     })
+    } catch (e) { return bad(e instanceof Error ? e.message : 'bad types') }
     changed.push('types')
+  }
+  for (const k of ['usage', 'gallery'] as const) {
+    if (b[k] === undefined) continue
+    const r = applyOptionPrices(next[k], b[k])
+    if (!r.ok) return bad(r.error)
+    next[k] = r.value
+    changed.push(k)
   }
 
   if (b.statuses !== undefined) {

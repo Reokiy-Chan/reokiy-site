@@ -70,7 +70,7 @@ export default function Shell({ children }: { children: ReactNode }) {
               <div className="ledrow" aria-hidden="true">
                 {Array.from({ length: 12 }, (_, i) => <span className="led" key={i} />)}
               </div>
-              <Keys toast={toast} />
+              <Keys />
               <div className="mods" ref={modsRef} />
             </div>
           </div>

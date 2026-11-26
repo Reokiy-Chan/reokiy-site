@@ -35,7 +35,32 @@ export type Status = {
   active: boolean
   finished: boolean
 }
+/** A special promotion. percent and fixed take money off a commission (automatically, or with a code); gift is a code for a free image; welcome is only the popup. */
+export type Promo = {
+  id: string
+  name: string
+  enabled: boolean
+  kind: 'percent' | 'fixed' | 'gift' | 'welcome'
+  /** percent: 1 to 100. fixed: cents. gift and welcome: 0 */
+  value: number
+  /** auto: applied to the price while it runs. code: needs the code. (gift is always a code, welcome has none) */
+  mode: 'auto' | 'code'
+  /** commission types it covers; empty is all of them */
+  types: string[]
+  start: number | null
+  end: number | null
+  /** the code for mode code and for gift; it lives in the codes system, which counts the uses */
+  code: string
+  codeId?: string
+  /** gift: the image the code gives */
+  image: string
+  /** uses of the code, null is unlimited */
+  maxUses: number | null
+  /** shown to visitors when it is running; {code} in the text becomes the code */
+  popup: { title: string; body: string } | null
+}
 export type ShopConfig = {
+  promos?: Promo[]
   types: TypeConfig[]
   statuses: Status[]
   usage: Opt[]

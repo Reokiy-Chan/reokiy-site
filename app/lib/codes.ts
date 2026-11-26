@@ -3,6 +3,8 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
 import { USE_KV, getRedis } from './redis'
 import { withLock } from './commissions/lock'
 import type { Line } from './commissions/types'
+import { getConfig } from './commissions/config'
+import { promoBlocks } from './commissions/promos'
 // ─── Types ─────────────────────────────────────────────────────────────────
 
 export type RewardType = 'link' | 'text' | 'image' | 'fansly' | 'discount'
@@ -145,6 +147,7 @@ export const consumeCode = (id: string): Promise<boolean> => withLock('code:' + 
 export async function previewDiscount(code: string, typeKey: string, subtotalCents: number): Promise<{ ok: true; id: string; line: Line } | { ok: false; error: 'unknown' | 'used' | 'wrong_type' }> {
   const c = await getCodeByString(code.trim())
   if (!c || c.rewardType !== 'discount' || !c.discount) return { ok: false, error: 'unknown' }
+  if (promoBlocks((await getConfig()).promos ?? [], c.code, Date.now())) return { ok: false, error: 'unknown' }
   const max = c.maxUses === undefined ? 1 : c.maxUses
   if (c.used || (max !== null && (c.useCount ?? 0) >= max)) return { ok: false, error: 'used' }
   if (c.discount.type && c.discount.type !== typeKey) return { ok: false, error: 'wrong_type' }
@@ -193,20 +196,30 @@ export async function markUsed(id: string): Promise<boolean> {
 
 type EditableCodeFields = Partial<Omit<RedeemCode, 'id' | 'used' | 'useCount' | 'usedAt' | 'createdAt'>>
 
+/** when the limit changes, `used` follows the count again (raising it reopens an exhausted code) */
+export function syncUsed(c: RedeemCode, patch: EditableCodeFields): RedeemCode {
+  if (!('maxUses' in patch)) return c
+  const max = c.maxUses === undefined ? 1 : c.maxUses
+  const used = max !== null && (c.useCount ?? 0) >= max
+  const out = { ...c, used }
+  if (!used) delete out.usedAt
+  return out
+}
+
 export async function updateCode(id: string, patch: EditableCodeFields): Promise<RedeemCode | null> {
   if (USE_KV) {
     const kv = await getRedis()
     const raw = await kv.hget(KV_KEY, id)
     if (!raw) return null
     const code = typeof raw === 'string' ? JSON.parse(raw) as RedeemCode : raw as RedeemCode
-    const updated = { ...code, ...patch }
+    const updated = syncUsed({ ...code, ...patch }, patch)
     await kv.hset(KV_KEY, { [id]: JSON.stringify(updated) })
     return updated
   }
   const codes = fsRead()
   const idx = codes.findIndex(c => c.id === id)
   if (idx === -1) return null
-  const updated = { ...codes[idx], ...patch }
+  const updated = syncUsed({ ...codes[idx], ...patch }, patch)
   codes[idx] = updated
   fsWrite(codes)
   return updated

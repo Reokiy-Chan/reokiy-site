@@ -34,15 +34,16 @@ interface Props {
 const R = 27
 const small = () => !matchMedia('(min-width:768px)').matches
 
-/** One physics tick (gravity .45, bounce off the dome wall, pairwise capsule collisions). */
+/** One physics tick (light gravity .28 and a little air drag, bouncy dome wall, bounce off the dome wall, pairwise capsule collisions). */
 function tick(caps: Cap[], W: number) {
   const C = W / 2
   const Rc = C - 4 - R
   caps.forEach((p) => {
-    p.vy += 0.45
+    p.vy += 0.28
     p.x += p.vx
     p.y += p.vy
-    p.vx *= 0.995
+    p.vx *= 0.99
+    p.vy *= 0.992
     const dx = p.x - C
     const dy = p.y - C
     const d = Math.hypot(dx, dy)
@@ -53,9 +54,9 @@ function tick(caps: Cap[], W: number) {
       p.y = C + ny * Rc
       const vn = p.vx * nx + p.vy * ny
       if (vn > 0) {
-        p.vx -= 1.55 * vn * nx
-        p.vy -= 1.55 * vn * ny
-        p.vx *= 0.96
+        p.vx -= 1.75 * vn * nx
+        p.vy -= 1.75 * vn * ny
+        p.vx *= 0.985
       }
     }
     p.a += p.vx * 0.04
@@ -77,7 +78,7 @@ function tick(caps: Cap[], W: number) {
         b.y += ny * o
         const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny
         if (rv < 0) {
-          const im = -rv * 0.8
+          const im = -rv * 0.95
           a.vx -= im * nx
           a.vy -= im * ny
           b.vx += im * nx
@@ -208,14 +209,14 @@ export default function CapsuleMachine({ host, entries, onEntries, onCaption, re
       const t0 = performance.now()
       const f = (now: number) => {
         if (!alive.current) return
-        q.vy += 0.6
+        q.vy += 0.38
         q.x += q.vx
         q.y += q.vy
         q.a += q.vx * 0.05
         if (q.y > floor) {
           q.y = floor
-          q.vy *= -0.55
-          q.vx *= 0.85
+          q.vy *= -0.68
+          q.vx *= 0.92
         }
         if (q.x < 0) {
           q.x = 0

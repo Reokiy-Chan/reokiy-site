@@ -1,4 +1,5 @@
 import { sniff, URL_RE } from './links'
+import { autoDiscount } from './promos'
 import type { Draft, Field, Line, ShopConfig, TypeConfig } from './types'
 
 const typeOf = (cfg: ShopConfig, d: Draft): TypeConfig | undefined => cfg.types.find((t) => t.key === d.type)
@@ -17,7 +18,7 @@ export function ideaBoothIds(idea: string): string[] {
 }
 
 /** every line of the price, recomputed from the config. only config ids are read from the draft */
-export function priceLines(cfg: ShopConfig, d: Draft, booth: Record<string, number | null>): Line[] {
+export function priceLines(cfg: ShopConfig, d: Draft, booth: Record<string, number | null>, now = Date.now()): Line[] {
   const t = typeOf(cfg, d)
   if (!t) return []
   const out: Line[] = []
@@ -45,6 +46,9 @@ export function priceLines(cfg: ShopConfig, d: Draft, booth: Record<string, numb
   if (u?.priceCents) out.push({ label: `${u.label} use`, cents: u.priceCents })
   const g = cfg.gallery.find((o) => o.id === d.rights.gallery)
   if (g?.priceCents) out.push({ label: 'keep it private', cents: g.priceCents })
+  // a running automatic promotion comes off the subtotal (the best one, they do not stack)
+  const promo = autoDiscount(cfg.promos ?? [], t.key, totalCents(out), now)
+  if (promo) out.push({ label: `promo · ${promo.promo.name}`, cents: -promo.cents })
   return out
 }
 
