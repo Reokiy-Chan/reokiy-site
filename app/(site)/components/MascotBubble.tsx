@@ -36,7 +36,7 @@ export default function MascotBubble() {
     const bub = el.current
     if (!bub || !open) return
     const place = () => {
-      const slot = document.querySelector<HTMLElement>('.has-3d')
+      const slot = (document.querySelector<HTMLElement>('.has-3d[data-twin]') ?? document.querySelector<HTMLElement>('.has-3d'))  // the twin speaks while she is out
       const dialog = document.querySelector('dialog[open]')
       if (!slot || dialog) {
         bub.style.visibility = 'hidden'

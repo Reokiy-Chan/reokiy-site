@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useRef } from 'react'
 import { reducedMotion, wait } from '../lib/motion'
-import { getPose, setPose } from '../mascot/director'
+import { getPose, setPose, setTwinPose } from '../mascot/director'
 import { currentSay, hush, say } from '../mascot/bubble'
 import MascotSlot from './MascotSlot'
 
@@ -33,30 +33,39 @@ export default function RhythmBreakers() {
 
     let tok = 0 // bumped by every abort: a knock in flight checks it after each await
     let knocking = false
-    let prev: ReturnType<typeof getPose> = 'idle' // the pose she had before knocking: give it back
+    let rise: Animation | null = null
+    // her twin knocks (data-twin slot): she herself stays in her section. The twin sinks back below the edge.
     const up = () => {
       knocking = false
-      kn.setAttribute('data-away', '')
-      if (getPose() === 'knockScreen') setPose(prev)
+      setTwinPose('idle')
       if (currentSay() === KNOCK_LINE) hush()
+      rise?.cancel()
+      if (kn.hasAttribute('data-away') || !kn.classList.contains('has-3d') || reducedMotion()) return kn.setAttribute('data-away', '')
+      const sink = kn.animate([{ transform: 'none' }, { transform: 'translateY(110%)' }], { duration: 320, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' })
+      sink.finished.then(() => {
+        if (knocking) return // a new knock already took the slot
+        kn.setAttribute('data-away', '')
+        sink.cancel()
+      }, () => {})
     }
     const knock = async () => {
       if (off() || !has3d()) return resetIdle()
       if (blocked() || travelling()) return retry() // waits for a popup or a flight to finish
       const my = ++tok
       const stop = () => dead || my !== tok
-      prev = getPose() // before the flight: leaving her slot may reset it
       knocking = true
+      kn.getAnimations().forEach((a) => a.cancel())
+      // the twin pops up from the bottom edge (the stage draws her as soon as the slot is open)
+      rise = kn.animate([{ transform: 'translateY(110%)' }, { transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.34,1.56,.64,1)' })
       kn.removeAttribute('data-away')
-      // she rises from the bottom edge: the stage's travel lands her here
       await new Promise<void>((res) => {
         const t = setTimeout(res, 2500)
         kn.addEventListener('mascot:landed', () => { clearTimeout(t); res() }, { once: true })
       })
       if (stop()) return
-      // never reached the slot (flight cancelled, no area): do not knock somewhere else
+      // the twin is not built yet (or no second WebGL context): skip this time, try again on the next idle
       if (!kn.classList.contains('has-3d')) { up(); resetIdle(); return }
-      setPose('knockScreen')
+      setTwinPose('knockScreen')
       say(KNOCK_LINE, { ms: 3200 })
       for (let i = 0; i < 2; i++) {
         if (stop() || blocked()) return stop() ? undefined : up()
@@ -182,7 +191,7 @@ export default function RhythmBreakers() {
   return (
     <div id="breakers">
       <MascotSlot id="nv" w={280} h={470} shot="full" overlay away slotRef={nvRef} label="3D mascot (hanging)" caption="Swings from the menu!" className="nv" />
-      <MascotSlot id="kn" w={540} h={540} shot="face" overlay away slotRef={knockRef} label="3D mascot (close-up)" className="kn" />
+      <MascotSlot id="kn" w={540} h={540} shot="face" overlay twin away slotRef={knockRef} label="3D mascot (close-up)" className="kn" />
     </div>
   )
 }

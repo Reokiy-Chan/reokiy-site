@@ -37,3 +37,24 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') {
   w.__setPose = setPose
   w.__pose = getPose
 }
+
+// The twin: a second her that pops into gag slots marked data-twin (the idle knock), so the one in the section stays put.
+let twinPose: Pose = 'idle'
+const twinSubs = new Set<(p: Pose) => void>()
+
+export function setTwinPose(p: Pose): void {
+  if (p === twinPose) return
+  twinPose = p
+  twinSubs.forEach((cb) => cb(twinPose))
+}
+
+export function getTwinPose(): Pose {
+  return twinPose
+}
+
+export function onTwinPose(cb: (p: Pose) => void): () => void {
+  twinSubs.add(cb)
+  return () => {
+    twinSubs.delete(cb)
+  }
+}
