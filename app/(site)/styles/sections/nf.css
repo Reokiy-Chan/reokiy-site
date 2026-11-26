@@ -1,0 +1,35 @@
+/* 404 · lost & found. Every selector under #nf, keyframes nf- */
+#nf{min-height:100vh;background:var(--milk);color:var(--ink);font-family:var(--fb);position:relative;overflow:hidden}
+#nf .nflogo{position:absolute;top:24px;left:28px;font:900 26px var(--fd);letter-spacing:-.04em;color:var(--ink);text-decoration:none;z-index:2}
+#nf .nfwrap{min-height:100vh;display:grid;grid-template-columns:1.25fr 1fr;align-items:center;gap:4vw;padding:110px 6vw 70px;position:relative}
+#nf .nfnum{display:flex;align-items:center;font:900 clamp(160px,22vw,360px)/.8 var(--fd);letter-spacing:-.08em;color:var(--pink);user-select:none}
+[data-theme=light] #nf .nfnum{color:var(--ink)}
+#nf .nfnum>span{display:inline-block;animation:nf-drop .9s var(--back) both}
+#nf .nfnum>span:last-child{animation-delay:.12s}
+#nf .hole{position:relative;width:100%;height:100%;border:0;padding:0;background:none;cursor:pointer;font-size:inherit;color:inherit}
+#nf .hole i{position:absolute;inset:.06em;border-radius:50%;background:radial-gradient(closest-side,var(--night) 55%,var(--wine) 80%,transparent 82%);box-shadow:inset 0 .04em 0 .02em var(--rose);transition:transform .5s var(--back)}
+#nf .hole:not(:disabled):hover i{transform:scale(1.07,.93)}
+#nf .hole:focus-visible{outline:3px dashed var(--pink);outline-offset:6px;border-radius:50%}
+#nf .hole.shake i{animation:nf-shake .25s 6}
+#nf .nfhome{position:absolute;left:50%;top:38%;translate:-50% 0;font-size:20px;letter-spacing:0;white-space:nowrap;text-decoration:none;box-shadow:0 7px 0 var(--wine);animation:nf-pop .7s var(--back) both}
+#nf .nfnum{position:relative;margin-top:22vh} /* room above for her on the 4 */
+#nf .holewrap{position:relative;display:inline-block;width:.62em;height:.78em;margin:0 .02em}
+#nf .nfm{left:.02em;bottom:calc(100% - .2em)} /* she stands on the first 4, magnifier toward the hole */
+#nf .nftext{position:relative;z-index:2}
+#nf h1{font:900 clamp(44px,5.2vw,80px)/.9 var(--fd);letter-spacing:-.05em;margin:10px 0 16px}
+#nf p{font:500 18px/1.5 var(--fb);max-width:440px;opacity:.85;margin:0}
+#nf .tags{list-style:none;display:flex;flex-wrap:wrap;gap:12px;padding:0;margin:24px 0 0}
+#nf .tags a{display:inline-block;font:800 18px var(--fd);color:var(--night);background:var(--pink);padding:12px 18px 12px 28px;border-radius:6px 14px 14px 6px;text-decoration:none;position:relative;box-shadow:0 5px 0 var(--wine);transition:transform .4s var(--back)}
+#nf .tags a:before{content:'';position:absolute;left:10px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--milk)}
+#nf .tags a:hover{transform:translateY(-4px) rotate(-3deg)}
+#nf .tags a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#nf .lost{display:inline-block;margin-top:26px;font:600 13px var(--fb);opacity:.6;border:1.5px dashed currentColor;border-radius:8px;padding:6px 10px;rotate:-1.5deg}
+#nf .lost b{font-weight:700;word-break:break-all}
+#nf .clod{position:fixed;z-index:95;width:14px;height:11px;border-radius:45% 55% 50% 40%;background:var(--rose);box-shadow:inset -2px -2px 0 var(--wine);pointer-events:none}
+@keyframes nf-drop{from{transform:translateY(-70vh) rotate(-12deg)}to{transform:none}}
+@keyframes nf-pop{from{transform:scale(0) translateY(60px)}to{transform:none}}
+@keyframes nf-shake{0%,100%{transform:none}25%{transform:translate(-5px,2px) rotate(-3deg)}75%{transform:translate(5px,-2px) rotate(3deg)}}
+@media (max-width:767px){
+  #nf .nfwrap{grid-template-columns:1fr;padding:90px 20px 50px;gap:28px}
+  #nf .nfnum{font-size:clamp(120px,40vw,200px);justify-content:center;margin-top:0}
+}
