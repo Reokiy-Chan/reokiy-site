@@ -1,0 +1,53 @@
+/* 404 directions, lab only. Scoped under .ck[data-dir="404"], ck- keyframes */
+.ck[data-dir="404"] .cknav a.on{background:var(--ink);color:var(--milk)}
+.ck[data-dir="404"] .f4 section{min-height:100vh;position:relative;overflow:hidden;padding:120px 6vw 60px}
+.ck[data-dir="404"] h1{font:900 clamp(40px,5vw,76px)/.92 var(--fd);letter-spacing:-.05em;margin:10px 0 14px;color:var(--ink)}
+.ck[data-dir="404"] p{font:500 18px/1.5 var(--fb);max-width:440px;opacity:.85}
+
+/* 1 · lost & found */
+.ck[data-dir="404"] .lf{display:grid;grid-template-columns:1.3fr 1fr;align-items:center;gap:4vw}
+.ck[data-dir="404"] .lfnum{display:flex;align-items:center;font:900 clamp(160px,22vw,360px)/.8 var(--fd);letter-spacing:-.08em;color:var(--pink)}
+[data-theme=light] .ck[data-dir="404"] .lfnum{color:var(--ink)}
+.ck[data-dir="404"] .lfnum span{display:inline-block}
+.ck[data-dir="404"] .hole{position:relative;width:.62em;height:.78em;margin:0 .02em;border:0;padding:0;background:none;cursor:pointer;font-size:inherit}
+.ck[data-dir="404"] .hole i{position:absolute;inset:.06em;border-radius:50%;background:radial-gradient(closest-side,var(--night) 55%,var(--wine) 80%,transparent 82%);box-shadow:inset 0 .04em 0 .02em var(--rose);transition:transform .5s var(--back)}
+.ck[data-dir="404"] .hole:hover i{transform:scale(1.06,.94)}
+.ck[data-dir="404"] .hole.dug i{animation:ck-shake .5s 3}
+.ck[data-dir="404"] .lfhome{position:absolute;left:50%;top:40%;translate:-50% 0;font-size:20px;letter-spacing:0;white-space:nowrap;animation:ck-pop .7s var(--back) both}
+.ck[data-dir="404"] .lfm{left:17%;top:8vh}
+.ck[data-dir="404"] .tags{list-style:none;display:flex;flex-wrap:wrap;gap:12px;padding:0;margin:22px 0 0}
+.ck[data-dir="404"] .tags a{display:inline-block;font:800 18px var(--fd);color:var(--night);background:var(--pink);padding:12px 18px 12px 26px;border-radius:6px 14px 14px 6px;text-decoration:none;position:relative;box-shadow:0 5px 0 var(--wine);transition:transform .4s var(--back)}
+.ck[data-dir="404"] .tags a:before{content:'';position:absolute;left:9px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--milk)}
+.ck[data-dir="404"] .tags a:hover{transform:translateY(-4px) rotate(-3deg)}
+
+/* 2 · block party */
+.ck[data-dir="404"] .bp{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px;text-align:center}
+.ck[data-dir="404"] .bp p{margin:0 auto}
+.ck[data-dir="404"] .bprow{display:flex;gap:2vw;align-items:flex-end;margin-top:22vh}
+.ck[data-dir="404"] .blk{position:relative;width:clamp(150px,17vw,260px);height:clamp(170px,19vw,290px);display:grid;place-items:center;font:900 clamp(140px,16vw,250px)/1 var(--fd);letter-spacing:-.06em;color:var(--night);background:var(--pink);border-radius:22px;box-shadow:0 14px 0 var(--wine),inset 0 -10px 0 oklch(0 0 0 / .12);cursor:pointer;user-select:none;transform-origin:50% 100%}
+.ck[data-dir="404"] .blk.b1{background:var(--cherry);color:var(--ink);height:clamp(140px,15vw,230px)}
+.ck[data-dir="404"] .blk.b2{rotate:4deg}
+.ck[data-dir="404"] .bpm{left:50%;bottom:calc(100% - 200px);translate:-50% 0} /* sitLogo: hips sit at the slot's middle, on the block's top */
+.ck[data-dir="404"] .bplinks{display:flex;gap:18px;justify-content:center;align-items:center;margin-top:18px;flex-wrap:wrap}
+
+/* 3 · torn page */
+.ck[data-dir="404"] .tp{padding:0;display:grid;grid-template-rows:1fr auto 1fr;background:var(--night)}
+.ck[data-dir="404"] .sheet{background:var(--milk);padding:110px 8vw 40px;position:relative;z-index:2;transition:transform .9s var(--expo)}
+.ck[data-dir="404"] .sheet.top{clip-path:polygon(0 0,100% 0,100% 88%,94% 100%,86% 90%,77% 99%,66% 89%,58% 97%,47% 88%,38% 99%,27% 90%,18% 98%,9% 89%,0 97%)}
+.ck[data-dir="404"] .sheet.bottom{padding:40px 8vw 80px;clip-path:polygon(0 6%,8% 0,19% 9%,29% 1%,38% 10%,49% 2%,57% 11%,67% 3%,77% 10%,86% 1%,95% 9%,100% 3%,100% 100%,0 100%)}
+.ck[data-dir="404"] .tear{position:relative;height:60px;transition:height .9s var(--expo);cursor:pointer}
+.ck[data-dir="404"] .tp.o1 .tear{height:300px}
+.ck[data-dir="404"] .tp.o2 .tear{height:56vh}
+.ck[data-dir="404"] .tp.o1 .sheet.top{transform:rotate(-1.2deg)}
+.ck[data-dir="404"] .tp.o2 .sheet.top{transform:translateY(-8px) rotate(-3deg)}
+.ck[data-dir="404"] .tp.o2 .sheet.bottom{transform:translateY(6px) rotate(2deg)}
+.ck[data-dir="404"] .tpm{left:50%;top:-70px;translate:-50% 0;z-index:1}
+.ck[data-dir="404"] .scraps{list-style:none;display:flex;gap:14px;flex-wrap:wrap;padding:0;margin:18px 0 0}
+.ck[data-dir="404"] .scraps a{display:inline-block;font:800 17px var(--fd);color:var(--ink);background:var(--straw);padding:12px 18px;text-decoration:none;clip-path:polygon(2% 8%,98% 0,100% 90%,4% 100%);transition:transform .4s var(--back)}
+.ck[data-dir="404"] .scraps a:hover{transform:translateY(-4px) scale(1.05)}
+.ck[data-dir="404"] .plane{position:fixed;z-index:95;left:50%;top:50%;font:900 22px var(--fd);color:var(--night);background:var(--pink);padding:12px 18px;border-radius:12px;text-decoration:none;animation:ck-fly 1.6s var(--expo) both;box-shadow:0 6px 0 var(--wine)}
+
+@keyframes ck-pop{from{transform:scale(0) translateY(60px)}to{transform:none}}
+@keyframes ck-shake{0%,100%{transform:none}25%{transform:translate(-4px,2px) rotate(-3deg)}75%{transform:translate(4px,-2px) rotate(3deg)}}
+@keyframes ck-fly{from{transform:translate(-50%,10vh) scale(.4) rotate(-30deg);opacity:0}60%{transform:translate(18vw,-20vh) rotate(12deg);opacity:1}to{transform:translate(28vw,-30vh) rotate(0)}}
+@media (max-width:767px){.ck[data-dir="404"] .lf{grid-template-columns:1fr}.ck[data-dir="404"] .bprow{margin-top:8vh}}
