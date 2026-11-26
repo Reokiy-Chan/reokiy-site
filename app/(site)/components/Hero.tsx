@@ -42,6 +42,8 @@ const jelly = (s: Element) => {
 export default function Hero({ images, live, discord, revealed, titleRef, panelRef, ref }: Props) {
   const home = useRef<HTMLElement>(null)
   const kb = useRef<HTMLDivElement>(null)
+  /** Pushes the trampoline letters near x (px in #home) down by v. Set by the sticker physics. */
+  const bounce = useRef<(x: number, v: number) => void>(() => {})
   const mockup = useMockupMode()
   const hmBody = useRef<HTMLDivElement>(null)
   const hmCap = useRef<HTMLDivElement>(null)
@@ -125,14 +127,61 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
     // reduced motion: stickers stay where they are (no gravity, no bounce), but can still be dragged
     if (rm) return () => cleanups.forEach((f) => f())
 
+    // trampoline letters: each letter of the title is a spring. A sticker landing on one sinks it and gets flung back
+    // up harder; the mascot landing on or kicking them pushes them too (bounce.current). translate/scale props, so
+    // the hover wobble (transform) still plays on top.
+    type Lt = { el: HTMLElement; l: number; r: number; t: number; y: number; v: number }
+    let lts: Lt[] = []
+    let measured = 0
+    const measure = () => {
+      const hr = H.getBoundingClientRect()
+      lts = [...(titleRef.current?.querySelectorAll<HTMLElement>('.jl') ?? [])].map((el, i) => {
+        const r = el.getBoundingClientRect()
+        const o = lts[i]
+        const y = o?.y ?? 0
+        return { el, l: r.left - hr.left, r: r.right - hr.left, t: r.top - hr.top - y + r.height * 0.18, y, v: o?.v ?? 0 } // top of the glyph, not of its line box
+      })
+      measured = performance.now()
+    }
+    bounce.current = (cx: number, v: number) => {
+      if (!lts.length) measure()
+      lts.forEach((L) => {
+        const d = Math.abs((L.l + L.r) / 2 - cx)
+        if (d < 260) L.v += v * Math.max(0, 1 - d / 260)
+      })
+      if (!raf && visible) raf = requestAnimationFrame(loop)
+    }
+    const springs = () => {
+      for (const L of lts) {
+        L.v += -0.22 * L.y - 0.13 * L.v // stiff, a little underdamped: two or three visible wobbles
+        L.y += L.v
+        if (Math.abs(L.y) < 0.05 && Math.abs(L.v) < 0.05) { L.y = L.v = 0 }
+        L.el.style.translate = L.y ? `0 ${L.y.toFixed(1)}px` : ''
+        L.el.style.scale = L.y ? `${(1 + L.y * 0.006).toFixed(3)} ${(1 - L.y * 0.008).toFixed(3)}` : ''
+      }
+    }
+
     let raf = 0, visible = true
     const loop = () => {
       raf = 0
       if (!visible) return
       const W = H.clientWidth, Hh = H.clientHeight
+      if (performance.now() - measured > 500) measure() // layout moves (resize, reveal): cheap enough twice a second
+      springs()
       stks.forEach((s) => {
         if (!s.drag) {
+          const bot0 = s.y + S
           s.vy += 0.7; s.x += s.vx; s.y += s.vy; s.vx *= 0.995; s.rot += s.vx * 1.5
+          if (s.vy > 0) for (const L of lts) {
+            const top = L.t + L.y
+            if (bot0 <= top + 6 && s.y + S >= top && s.x + S * 0.72 > L.l && s.x + S * 0.28 < L.r) {
+              s.y = top - S
+              L.v += Math.min(s.vy, 26) * 0.55 // the letter sinks under her weight
+              s.vy = -Math.min(Math.max(s.vy * 1.08, 13), 30) // and flings her back up, a bit harder
+              s.sq = 0.55
+              break
+            }
+          }
           if (s.y > Hh - S) { s.y = Hh - S; if (Math.abs(s.vy) > 3) s.sq = 0.55; s.vy *= -0.6; s.vx *= 0.88 }
           if (s.y < 0) { s.y = 0; s.vy *= -0.6 }
           if (s.x < 0) { s.x = 0; if (Math.abs(s.vx) > 3) s.sx = 0.55; s.vx *= -0.7 }
@@ -149,8 +198,8 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
     })
     io.observe(H)
     raf = requestAnimationFrame(loop)
-    return () => { io.disconnect(); if (raf) cancelAnimationFrame(raf); cleanups.forEach((f) => f()) }
-  }, [])
+    return () => { io.disconnect(); if (raf) cancelAnimationFrame(raf); cleanups.forEach((f) => f()); bounce.current = () => {} }
+  }, [titleRef])
 
   // mascot choreography: falls from the sky, lands, sits, plays, climbs down, slips
   const start = useCallback(async () => {
@@ -187,6 +236,7 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
         if (run !== heroRun.current) throw 0
       } else await Promise.all([anim(m, [{ transform: at(x, -500) }, { transform: at(x, top) }], { duration: 700, easing: 'cubic-bezier(.55,0,1,.45)' }), anim(b, [{ transform: 'scale(.75,1.45)' }, { transform: 'scale(.75,1.45)' }], { duration: 700 })])
       cap(1, 'SPLAT onto the glass.'); dust(H, x + W / 2, top + Hh)
+      bounce.current(x + W / 2, 16) // the title takes the hit like a trampoline
       await anim(b, [{ transform: 'scale(1.5,.5)' }, { transform: 'scale(.85,1.18)' }, { transform: 'scale(1.06,.95)' }, { transform: 'none' }], { duration: 650, easing: 'ease-out' })
       cap(2, 'Sits on the edge, swinging her legs.')
       await anim(b, [{ transform: 'none' }, { transform: 'scale(1.05,.68)' }], { duration: 320, easing: 'cubic-bezier(.34,1.56,.64,1)' })
@@ -204,6 +254,8 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
       for (let i = 0; i < 4; i++) {
         await anim(b, [{ transform: 'scale(1.05,.68) rotate(0)' }, { transform: 'scale(1.05,.68) rotate(-14deg)' }, { transform: 'scale(1.05,.68) rotate(10deg)' }, { transform: 'scale(1.05,.68)' }], { duration: 420 })
         jelly(L[2 + (i % 4)])
+        const kr = L[2 + (i % 4)]?.getBoundingClientRect()
+        if (kr) bounce.current(kr.left + kr.width / 2 - H.getBoundingClientRect().left, 9)
       }
       cap(4, 'Tries to climb down… very carefully…')
       await anim(b, [{ transform: 'scale(1.05,.68)' }, { transform: 'none' }], { duration: 250 })
