@@ -47,6 +47,7 @@ export default function Music() {
   }
   const ctl = useRef<Ctl>({ angle: 0, speed: 0, target: 0, on: false, cur: 0, run: 0, alive: true, timer: 0, actx: null })
   const tracksRef = useRef<Track[]>(FALLBACK_TRACKS)
+  const ld = useRef<{ run: number; undo: (() => void) | null }>({ run: 0, undo: null })
 
   const [split, setSplit] = useState(false)
   const [tracks, setTracks] = useState<Track[]>(FALLBACK_TRACKS)
@@ -95,7 +96,7 @@ export default function Music() {
           markTrip({ musicPlayed: true })
         }
         k.target = 1
-      }, 900)
+      }, 650)
     } else {
       a.pause()
       k.target = 0
@@ -111,67 +112,94 @@ export default function Music() {
     const track = tracksRef.current[i]
     const a = aud.current
     const { vinyl, vlabel, tarm } = refs
-    if (!track || !a || !vinyl.current || !vlabel.current || !tarm.current || s.classList.contains('busy')) return
+    if (!track || !a || !vinyl.current || !vlabel.current || !tarm.current || !k.alive || s.classList.contains('busy')) return
     const v = vinyl.current
-    const all = sleeves()
+    const pl = refs.tt.current?.querySelector<HTMLElement>('.platter') ?? null
     const calm = reducedMotion()
-    all.forEach((x) => x.classList.add('busy'))
-    const alive = () => {
-      if (!k.alive) throw 0
+    const rz = s.dataset.r
+    const d = s.querySelector<HTMLElement>('.disc')!
+    // a click mid-flight cancels the previous pick cleanly, then this one starts from wherever things are
+    ld.current.undo?.()
+    const my = ++ld.current.run
+    const stale = () => {
+      if (!k.alive || my !== ld.current.run) throw 0
     }
+    let f: HTMLElement | null = null
+    const undo = () => {
+      f?.remove()
+      f = null
+      d.getAnimations().forEach((x) => x.cancel())
+      d.style.visibility = ''
+      s.classList.remove('busy')
+    }
+    ld.current.undo = undo
+    s.classList.add('busy')
     try {
       play(false)
+      k.speed = 0
       tarm.current.style.rotate = '-8deg'
-      if (v.classList.contains('on')) {
-        if (!calm) await anim(v, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-40px) scale(1.05)', opacity: 0 }], { duration: 400 })
-        alive()
-        v.classList.remove('on')
+      if (calm) {
+        vlabel.current.style.backgroundImage = `url(${track.cover})`
+        v.classList.add('on')
         v.getAnimations().forEach((x) => x.cancel())
-      }
-      const rz = s.dataset.r
-      const d = s.querySelector<HTMLElement>('.disc')!
-      if (!calm) {
-        // 1. the sleeve slides all the way out of the crate
-        await anim(s, [{ transform: `rotate(${rz}deg)` }, { transform: 'translateX(240px) rotate(0deg)' }], { duration: 500, easing: 'cubic-bezier(.16,1,.3,1)' })
-        alive()
-        // 2. the record slides out of the sleeve
-        await anim(d, [{ transform: 'none' }, { transform: 'translateX(92%) rotate(120deg)' }], { duration: 600, easing: 'cubic-bezier(.16,1,.3,1)' })
-        alive()
-        // 3. lifts off and flies to the platter
+        v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220 })
+      } else {
+        // the old record lifts away while the new one comes out
+        if (v.classList.contains('on') && !v.dataset.out) {
+          v.dataset.out = '1'
+          anim(v, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-36px) scale(1.04)', opacity: 0 }], { duration: 260, easing: 'cubic-bezier(.16,1,.3,1)' }).catch(() => {})
+        }
+        // 1. the sleeve eases out and the record slides from it, with speed left over
+        const dw = d.offsetWidth
+        const cur = getComputedStyle(d).transform
+        const sc0 = getComputedStyle(s).transform
+        anim(s, [{ transform: sc0 === 'none' ? `rotate(${rz}deg)` : sc0 }, { transform: 'translateX(110px) rotate(3deg)' }], { duration: 240, easing: 'cubic-bezier(.16,1,.3,1)' }).catch(() => {})
+        await anim(d, [{ transform: cur }, { transform: `translateX(${dw * 0.92}px) rotate(80deg)` }], { duration: 230, easing: 'cubic-bezier(.4,.2,.9,.9)' })
+        stale()
+        // 2. the same disc takes off from where it is and lands exactly on the platter
         const dr = d.getBoundingClientRect()
         const vr = v.getBoundingClientRect()
-        const f = d.cloneNode(true) as HTMLElement
-        f.classList.add('flyer')
-        f.style.cssText = `left:${dr.left}px;top:${dr.top}px;width:${dr.width}px;height:${dr.height}px;inset:auto;border-radius:50%;box-shadow:0 30px 40px rgba(0,0,0,.45)`
-        root.current!.appendChild(f)
-        d.style.visibility = 'hidden'
+        const s0 = dr.width / vr.width
         const dx = vr.left + vr.width / 2 - (dr.left + dr.width / 2)
         const dy = vr.top + vr.height / 2 - (dr.top + dr.height / 2)
-        const sc = vr.width / dr.width
-        try {
-          await anim(
-            f,
-            [
-              { transform: 'rotate(120deg)' },
-              { transform: `translate(${dx * 0.45}px,${dy * 0.45 - 180}px) rotate(320deg) scale(${((1 + sc) / 2) * 1.15})`, offset: 0.5 },
-              { transform: `translate(${dx}px,${dy - 30}px) rotate(470deg) scale(${sc * 1.04})`, offset: 0.85 },
-              { transform: `translate(${dx}px,${dy}px) rotate(480deg) scale(${sc})` },
-            ],
-            { duration: 1100, easing: 'cubic-bezier(.65,0,.35,1)' },
-          )
-        } finally {
-          f.remove()
-        }
-        alive()
-      }
-      vlabel.current.style.backgroundImage = `url(${track.cover})`
-      v.classList.add('on')
-      if (!calm) v.animate([{ transform: 'scale(1.04)' }, { transform: 'scale(.98)' }, { transform: 'none' }], { duration: 350, easing: 'ease-out' })
-      // 4. sleeve goes back into the crate
-      if (!calm) {
+        const delta = 200 + ((((k.angle - 80 - 200) % 360) + 360) % 360)
+        const rEnd = 80 + delta
+        const lift = Math.min(110, Math.hypot(dx, dy) * 0.22)
+        f = d.cloneNode(true) as HTMLElement
+        f.classList.add('flyer')
+        f.style.cssText = `left:${dr.left + dr.width / 2 - vr.width / 2}px;top:${dr.top + dr.height / 2 - vr.height / 2}px;width:${vr.width}px;height:${vr.height}px;inset:auto;border-radius:50%`
+        root.current!.appendChild(f)
+        d.style.visibility = 'hidden'
+        const fl = f
+        const T = (x: number, y: number, sc: number, r: number) => `translate(${x}px,${y}px) rotate(${r}deg) scale(${sc})`
+        const shadow = (y: number, b: number, o: number) => `0 ${y}px ${b}px rgba(0,0,0,${o})`
+        fl.querySelector('i')?.animate([{ boxShadow: '0 0 0 0 var(--pink)' }, { boxShadow: '0 0 0 6px var(--pink)' }], { duration: 620, easing: 'ease-in', fill: 'forwards' })
+        await anim(
+          fl,
+          [
+            { transform: T(0, 0, s0, 80), boxShadow: shadow(8, 14, 0.3) },
+            { transform: T(dx * 0.5, dy * 0.5 - lift, (s0 + 1) / 2 + 0.1, 80 + delta * 0.55), boxShadow: shadow(34, 44, 0.4), offset: 0.5 },
+            { transform: T(dx, dy, 1.04, rEnd - 8), boxShadow: shadow(14, 22, 0.35), offset: 0.88 },
+            { transform: T(dx, dy, 1, rEnd), boxShadow: shadow(0, 0, 0) },
+          ],
+          { duration: 620, easing: 'cubic-bezier(.3,.7,.2,1)' },
+        )
+        stale()
+        // hand-off in one frame: the flyer is already the record, so nothing visibly swaps
+        vlabel.current.style.backgroundImage = `url(${track.cover})`
+        v.getAnimations().forEach((x) => x.cancel())
+        delete v.dataset.out
+        v.classList.add('on')
+        fl.remove()
+        f = null
+        // the machine takes the weight: platter dips, record settles
+        pl?.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(6px) scale(.992)', offset: 0.35 }, { transform: 'translateY(0)' }], { duration: 480, easing: 'cubic-bezier(.34,1.56,.64,1)' })
+        v.animate([{ transform: 'scale(1.025)' }, { transform: 'scale(.985)', offset: 0.45 }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' })
+        // 3. sleeve (and the empty slot) go back into the crate
         d.getAnimations().forEach((x) => x.cancel())
         d.style.visibility = ''
-        anim(s, [{ transform: 'translateX(240px) rotate(0deg)' }, { transform: `rotate(${rz}deg)` }], { duration: 600, easing: 'cubic-bezier(.16,1,.3,1)' }).then(
+        d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 })
+        anim(s, [{ transform: 'translateX(110px) rotate(3deg)' }, { transform: `rotate(${rz}deg)` }], { duration: 600, easing: 'cubic-bezier(.16,1,.3,1)' }).then(
           () => s.getAnimations().forEach((x) => x.cancel()),
           () => {},
         )
@@ -183,20 +211,20 @@ export default function Music() {
         a.src = track.src
         a.playbackRate = 1
         a.preservesPitch = false
+        play(true) // the tonearm drops right as the record lands
       } else {
         a.removeAttribute('src')
         setState('paused')
       }
-      await wait(300)
-      alive()
-      if (track.src) play(true)
     } catch {
-      /* unmounted mid-sequence */
+      /* superseded or unmounted mid-sequence */
     } finally {
-      d0(all)
+      if (my === ld.current.run) {
+        f?.remove()
+        s.classList.remove('busy')
+      }
     }
   }
-  const d0 = (all: HTMLElement[]) => all.forEach((x) => x.classList.remove('busy'))
 
   async function climb() {
     const k = ctl.current
