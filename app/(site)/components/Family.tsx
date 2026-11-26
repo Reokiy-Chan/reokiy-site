@@ -37,7 +37,7 @@ export default function Family() {
           <div
             key={m.name}
             className={sel === i ? 'fc sel' : 'fc'}
-            style={{ '--c': `var(--${m.color})` } as CSSProperties}
+            style={{ '--c': `var(--${m.color === 'rose' ? 'rose' : 'fam-' + m.color})` } as CSSProperties}
             onClick={() => pick(i)}
             onKeyDown={(e) => key(e, i)}
             role={open ? undefined : 'button'}

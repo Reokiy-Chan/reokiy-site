@@ -35,6 +35,10 @@
 #avatars .chibi .fx{position:absolute;left:50%;top:-18px;translate:-50% 0;font:900 18px var(--fd);color:var(--ink);opacity:0;pointer-events:none;white-space:nowrap}
 #avatars .cbtag{position:absolute;left:0;bottom:-34px;font:600 12px var(--fb);opacity:.75}
 #avatars .cbtag b{font-weight:700;color:var(--pink)}
+[data-theme=light] #avatars .cbtag{opacity:.9}
+[data-theme=light] #avatars .cbtag b{color:var(--ink)}
+[data-theme=light] #avatars .fc .no{opacity:.8}
+[data-theme=light] #avatars .fc .big{color:oklch(1 0 0 / .4)}
 /* sitter: sits on the top edge of the info box */
 #avatars .chibi.p-sit{right:28px;bottom:calc(100% - 22px)}
 #avatars .chibi.p-sit .cb{animation:avatars-sitbob 2.2s ease-in-out infinite}

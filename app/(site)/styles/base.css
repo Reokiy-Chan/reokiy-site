@@ -11,6 +11,11 @@
   --dusk:#1c0616;            /* petal: pink at half strength */
   --amber:#4a0f22;           /* blush between petal and pink */
   --rose:#5c1028;            /* deeper rose for contrast blocks */
+  /* family strips, one per member, taken from her art */
+  --fam-shiro:#2c2a36;       /* moonlit slate: silver hair, black outfit, violet eyes */
+  --fam-scarlet:#7c0e20;     /* crimson: bright red hair and eyes */
+  --fam-ruby:#4c0b16;        /* garnet: darker blood-red hair, black horns */
+  --fam-sakura:#6a2a42;      /* cherry blossom: soft pink hair over black */
   --wine:#6b0010;            /* site --burgundy */
   --night:#0c0010;           /* site --bg2 */
   --ink:#fde8ef;             /* text: burgundy pushed toward black */
@@ -36,6 +41,7 @@ section{position:relative;min-height:100vh}
 /* ================= v10: LIGHT THEME (v8 palette) ================= */
 :root[data-theme=light]{
   --milk:#fef0f4;--straw:#f0a0b8;--lilac:#ead2e6;--dusk:#f8cdd9;--amber:#f5b8c8;--rose:#e48aa0;--ink:#2b0613;
+  --fam-shiro:#d6d3e0;--fam-scarlet:#f0707a;--fam-ruby:#d4808e;--fam-sakura:#fac4d6;
   --glass:rgba(254,240,244,.5);--glass-line:rgba(255,255,255,.6);--ptitle:var(--cherry);
 }
 [data-theme=light] h2{color:var(--ink)}
