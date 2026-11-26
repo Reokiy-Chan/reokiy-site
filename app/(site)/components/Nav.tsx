@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react'
 import { glideTo } from '../lib/motion'
 import ThemeToggle from './ThemeToggle'
+import ProfileMenu from './ProfileMenu'
 import '../styles/sections/nav.css'
 
 const LINKS = ['home', 'avatars', 'journey', 'collabs', 'stats', 'commissions', 'raffles', 'music', 'links']
@@ -10,7 +11,7 @@ export default function Nav() {
   const ref = useRef<HTMLElement>(null)
 
   useEffect(() => {
-    const links = [...ref.current!.querySelectorAll<HTMLAnchorElement>('a')]
+    const links = [...ref.current!.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')]
     const secs = links.map((a) => [a, document.querySelector<HTMLElement>(a.getAttribute('href')!)] as const)
     let raf = 0
     const upd = () => {
@@ -50,6 +51,7 @@ export default function Nav() {
         </a>
       ))}
       <ThemeToggle />
+      <ProfileMenu />
     </nav>
   )
 }
