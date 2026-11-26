@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { headers } from 'next/headers'
 import AdminSidebar from './classic/components/AdminSidebar'
 import { readSettings } from '@/app/lib/settings'
 
@@ -10,14 +9,8 @@ export const metadata: Metadata = {
 
 // Auth protection is fully handled by middleware.tsx — no redirect here.
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const h = await headers()
-  const pathname = h.get('x-pathname') ?? ''
-  const isLogin = pathname.startsWith('/admin/login')
   const settings = await readSettings()
   const alertMode = settings?.maintenanceMode ? 'maintenance' : settings?.attackMode ? 'attack' : null
-
-  // Login page gets no chrome
-  if (isLogin) return <>{children}</>
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', position: 'relative', zIndex: 1, background: '#050007' }}>
