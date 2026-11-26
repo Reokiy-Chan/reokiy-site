@@ -1,13 +1,15 @@
 import { MASCOT_OUTFIT, mascotBase } from './config'
 import { onSlotsChange, slots } from './registry'
 import { getLoad, setLoad } from './progress'
-import { getPose, onPose, setPose, type Pose } from './director'
+import { getPose, getTwinPose, onPose, onTwinPose, setPose, type Pose } from './director'
 import { direction, startBox, travel } from './travel'
 
 const FOV = 20
 const FIT = 1.04 // a little air around head-to-feet
 const FADE_MS = 100
-const BLEED = 0.35 // fraction of the slot size the hosted canvas adds on each side, so the old scissor crop shows
+// fraction of the slot size the canvas adds on each side: room for arms, hair and big poses, so the box edge never
+// crops her mid-move. Keep the fade masks in base.css in sync.
+const BLEED = 0.6
 
 type Box = { l: number; t: number; r: number; b: number }
 const area = (b: Box) => Math.max(0, b.r - b.l) * Math.max(0, b.b - b.t)
@@ -250,7 +252,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     // A gag slot (data-overlay) in view wins over every section slot.
     if (!inIntro)
       for (const el of slots().values()) {
-        if (!el.hasAttribute('data-overlay') || el.hasAttribute('data-away')) continue
+        if (!el.hasAttribute('data-overlay') || el.hasAttribute('data-away') || el.hasAttribute('data-twin')) continue
         const a = area(visible(el).vis)
         if (a > bestA) {
           best = el
@@ -259,6 +261,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
       }
     if (best) return best
     for (const el of slots().values()) {
+      if (el.hasAttribute('data-twin')) continue // her twin's slot: drawn by drawTwin, never by her
       if (inIntro !== el.hasAttribute('data-intro')) continue
       if (el.hasAttribute('data-away')) continue
       if (inIntro && getLoad().reduced) continue
@@ -274,9 +277,26 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
   let shown: HTMLElement | null = null
   let pointer: { x: number; y: number } | null = null
   let last = performance.now()
-  // Travel: while she flies between slots she is on the fixed layer, in her own screen box.
-  let trav: { target: HTMLElement; ctrl: AbortController; mine: Pose | null } | null = null
-  let tb: DOMRect | null = null // her current box while travelling
+  // Travel: she flies inside the target slot (so she is already on the layer she lands on, and rides the page when it
+  // scrolls), in coordinates local to that slot. Intro targets keep the fixed layer, where local = screen.
+  let trav: { target: HTMLElement; ctrl: AbortController; mine: Pose | null; space: HTMLElement | null } | null = null
+  let tl: DOMRect | null = null // her current box while travelling, local to trav.space
+  // screen <-> slot-local: the slot's on-screen origin, and its scale when a transformed ancestor resizes it
+  const frameOf = (sp: HTMLElement | null) => {
+    if (!sp) return { x: 0, y: 0, s: 1 }
+    const r = sp.getBoundingClientRect()
+    return { x: r.left, y: r.top, s: sp.offsetWidth > 0 ? r.width / sp.offsetWidth || 1 : 1 }
+  }
+  const toLocal = (b: DOMRect, sp: HTMLElement | null) => {
+    const f = frameOf(sp)
+    return new DOMRect((b.left - f.x) / f.s, (b.top - f.y) / f.s, b.width / f.s, b.height / f.s)
+  }
+  const toScreen = (b: DOMRect, sp: HTMLElement | null) => {
+    const f = frameOf(sp)
+    return new DOMRect(f.x + b.left * f.s, f.y + b.top * f.s, b.width * f.s, b.height * f.s)
+  }
+  /** Her travel box on screen right now (the slot may have scrolled since the last frame). */
+  const tbScreen = () => (trav && tl ? toScreen(tl, trav.space) : null)
   let tshot: { from?: string; to?: string; t: number } = { t: 0 }
   let seen: { box: DOMRect; shot?: string } | null = null // where she last was drawn in a slot
   let gone: { box: DOMRect; shot?: string } | null = null // where she left from, while no slot shows her
@@ -295,7 +315,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     trav.target.classList.remove('has-3d')
     delete canvas.dataset.trav
     trav = null
-    tb = null
+    tl = null
   }
   const blocked = () => document.hidden
 
@@ -303,13 +323,15 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
   const beginTravel = (target: HTMLElement, from: DOMRect | null, fromShot: string | undefined, near: DOMRect | null) => {
     setShown(null)
     const ctrl = new AbortController()
-    trav = { target, ctrl, mine: null }
+    const space = target.hasAttribute('data-intro') ? null : target
+    trav = { target, ctrl, mine: null, space }
+    host(space) // same stacking context she lands in: no layer swap on arrival
     canvas.dataset.trav = ''
     target.classList.add('has-3d')
     canvas.style.opacity = '1'
-    const toRect = () => bodyOf(target).getBoundingClientRect()
-    const start = startBox(from, toRect(), near)
-    tb = start
+    const toRect = () => toLocal(bodyOf(target).getBoundingClientRect(), space)
+    const start = toLocal(startBox(from, bodyOf(target).getBoundingClientRect(), near), space)
+    tl = start
     tshot = { from: fromShot, to: target.dataset.shot, t: 0 }
     // A role pose a section already set on arrival keeps playing through the flight; otherwise pick one from the move.
     const { dx, dy } = direction(start, toRect())
@@ -324,7 +346,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
       near,
       signal: ctrl.signal,
       onFrame: (box, t) => {
-        tb = box
+        tl = box
         tshot.t = t
         // the expo ease is visually there by now: the travel pose is done, the section's own pose can take over
         if (t >= 0.98 && mine && getPose() === mine) setPose('idle')
@@ -333,7 +355,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
       if (ctrl.signal.aborted || disposed) return
       trav = null
       delete canvas.dataset.trav
-      tb = null
+      tl = null
       setShown(target)
       if (mine && getPose() === mine) setPose('idle')
       if (!target.hasAttribute('data-intro')) delete canvas.dataset.arrive
@@ -342,6 +364,119 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     })
   }
 
+  // The twin: a clone of her (shared geometry, materials and textures) on a second canvas and renderer, for gag slots
+  // marked data-twin. Built in idle time after she is ready, so a gag never waits on a shader compile.
+  type Twin = { r: import('three').WebGLRenderer; c: HTMLCanvasElement; root: import('three').Object3D; life: ReturnType<typeof createLife>; ready: boolean; at: HTMLElement | null; key: string; last: number }
+  let twin: Twin | null = null
+  const twinSlot = () => {
+    for (const el of slots().values()) if (el.hasAttribute('data-twin') && !el.hasAttribute('data-away')) return el
+    return null
+  }
+  const buildTwin = async () => {
+    if (twin || disposed) return
+    const { clone } = await import('three/examples/jsm/utils/SkeletonUtils.js')
+    if (disposed) return
+    const c = document.createElement('canvas')
+    c.id = 'mascot3d-twin'
+    c.setAttribute('aria-hidden', 'true')
+    let r: import('three').WebGLRenderer
+    try {
+      r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, failIfMajorPerformanceCaveat: true })
+    } catch {
+      return // no second context: the gag just skips
+    }
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    r.setClearColor(0x000000, 0)
+    r.shadowMap.enabled = true
+    r.shadowMap.type = THREE.BasicShadowMap
+    const troot = clone(root)
+    troot.visible = false
+    scene.add(troot)
+    const t: Twin = { r, c, root: troot, life: createLife(troot, { reduced }), ready: false, at: null, key: '', last: 0 }
+    twin = t
+    t.life.setPose(getTwinPose())
+    cleanups.push(onTwinPose((p) => { t.life.setPose(p); wake() }))
+    cleanups.push(() => {
+      t.c.remove()
+      scene.remove(troot)
+      r.dispose()
+      r.forceContextLoss()
+    })
+    // compile collects materials synchronously: show only the twin for that call, then hand her back at once
+    root.visible = false
+    troot.visible = true
+    const p = r.compileAsync(scene, camera)
+    root.visible = true
+    troot.visible = false
+    await p
+    if (disposed) return
+    for (const tex of uploaded) r.initTexture(tex)
+    t.ready = true
+    wake()
+  }
+  /** Draws the twin into her gag slot; true while she is out (so the frame loop keeps running). */
+  const drawTwin = (): boolean => {
+    const t = twin
+    const el = twinSlot()
+    if (!t || !t.ready || !el || blocked()) {
+      if (t?.at) {
+        t.at.classList.remove('has-3d')
+        t.c.remove()
+        t.at = null
+      }
+      return false
+    }
+    const body = bodyOf(el)
+    const fw = body.offsetWidth
+    const fh = body.offsetHeight
+    if (fw <= 0 || fh <= 0) return true
+    let arrived = false
+    if (t.at !== el) {
+      t.at?.classList.remove('has-3d')
+      el.appendChild(t.c)
+      el.classList.add('has-3d')
+      t.at = el
+      t.key = ''
+      t.last = performance.now()
+      arrived = true
+    }
+    const k = 1 + 2 * BLEED
+    const cw = Math.round(fw * k)
+    const ch = Math.round(fh * k)
+    const key = `${cw}|${ch}`
+    if (key !== t.key) {
+      t.key = key
+      t.r.setSize(cw, ch, false)
+      t.c.style.left = `${body.offsetLeft - fw * BLEED}px`
+      t.c.style.top = `${body.offsetTop - fh * BLEED}px`
+      t.c.style.width = `${cw}px`
+      t.c.style.height = `${ch}px`
+    }
+    const now = performance.now()
+    t.life.update((now - t.last) / 1000, pointer)
+    t.last = now
+    frameShot(el.dataset.shot, k)
+    camera.aspect = cw / ch
+    camera.updateProjectionMatrix()
+    root.visible = false
+    t.root.visible = true
+    t.r.render(scene, camera)
+    root.visible = true
+    t.root.visible = false
+    if (arrived) el.dispatchEvent(new Event('mascot:landed'))
+    return true
+  }
+  const twinMo = new MutationObserver(wake) // a gag slot opening (data-away removed) must wake a parked stage
+  const observeTwins = () => {
+    twinMo.disconnect()
+    slots().forEach((el) => el.hasAttribute('data-twin') && twinMo.observe(el, { attributes: true, attributeFilter: ['data-away'] }))
+  }
+  observeTwins()
+  cleanups.push(() => twinMo.disconnect())
+  const ric = window.requestIdleCallback as typeof window.requestIdleCallback | undefined
+  const idleBuild = ric ? ric(() => void buildTwin(), { timeout: 8000 }) : window.setTimeout(() => void buildTwin(), 3000)
+  cleanups.push(() => (ric ? window.cancelIdleCallback(idleBuild) : clearTimeout(idleBuild)))
+
   const frame = () => {
     raf = 0
     if (disposed) return
@@ -349,6 +484,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
       cancelTravel()
       canvas.style.opacity = '0'
       setShown(null)
+      drawTwin()
       gone = seen = null
       return // woken by visibilitychange / body class / IO
     }
@@ -361,7 +497,8 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
       if (!best) {
         // She is leaving. Keep the canvas opaque and remember where, so the next slot is reached by travel, not a fade.
         // Intro slots too: she stays up, opaque and empty, until the next slot (the loader's, then the hero's) calls her down.
-        gone = reduced ? null : trav && tb ? { box: tb, shot: tshot.to } : seen
+        const tb = tbScreen()
+        gone = reduced ? null : tb ? { box: tb, shot: tshot.to } : seen
         cancelTravel()
         setShown(null)
         if (reduced) canvas.style.opacity = '0'
@@ -386,7 +523,8 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
         if (dead) sr = seen ? seen.box : null
         // fresh out of the intro she drops in from straight above the hero slot, not up from the loader or below the screen
         const drop = canvas.dataset.arrive !== undefined && !best.hasAttribute('data-intro')
-        const from = drop ? null : trav && tb ? tb : sr
+        const tb = tbScreen()
+        const from = drop ? null : tb ?? sr
         const fromShot = trav ? tshot.to : dead ? seen?.shot ?? gone?.shot : shown ? shown.dataset.shot : gone?.shot
         const near = drop ? new DOMRect(bodyOf(best).getBoundingClientRect().left + bodyOf(best).getBoundingClientRect().width / 2, -1, 0, 0) : gone ? gone.box : null
         // mid-flight the framing is a blend; restart from whichever end is nearer
@@ -398,12 +536,16 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     }
     renderer.setScissorTest(false)
     renderer.clear()
-    if (!shown && !trav) return // nothing to draw: the canvas stays cleared until a slot or a wake-up
-    if (trav && tb) {
-      // Travelling: her own box on the fixed layer, camera blended between the two shots.
+    if (!shown && !trav) {
+      if (drawTwin()) raf = requestAnimationFrame(frame)
+      return // nothing else to draw: the canvas stays cleared until a slot or a wake-up
+    }
+    if (trav && tl) {
+      // Travelling: her own box (slot-local, or screen on the fixed layer), camera blended between the two shots.
       const now = performance.now()
       life.update((now - last) / 1000, pointer)
       last = now
+      const tb = tl
       if (tb.width > 0 && tb.height > 0) {
         const k = 1 + 2 * BLEED
         const cw = Math.round(tb.width * k)
@@ -412,7 +554,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
         frameShot(tshot.from, k, tshot.to, tshot.t)
         camera.aspect = cw / ch
         camera.updateProjectionMatrix()
-        if (area(inter(toBox(tb), { l: 0, t: 0, r: vw, b: vh })) > 0) {
+        if (area(inter(toBox(toScreen(tb, trav.space)), { l: 0, t: 0, r: vw, b: vh })) > 0) {
           renderer.setViewport(0, 0, cw, ch)
           renderer.render(scene, camera)
         }
@@ -457,6 +599,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
         }
       }
     }
+    drawTwin()
     raf = requestAnimationFrame(frame)
   }
   wake = () => {
@@ -483,6 +626,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     clipCache.clear()
     io.disconnect()
     observe()
+    observeTwins()
     wake()
   })
   const mo = new MutationObserver(wake)
