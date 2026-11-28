@@ -21,6 +21,7 @@ export async function GET(req: NextRequest) {
     user: toSafeUser(user),
     isRoot: !!user.isRoot,
     permissions: user.isRoot ? [...PERMISSIONS] : user.permissions,
+    minPasswordLength: MIN_PASSWORD_LENGTH,
   })
 }
 

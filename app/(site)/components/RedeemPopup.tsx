@@ -1,5 +1,6 @@
 'use client'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { backend } from '../lib/backend'
 import { markTrip } from '../mascot/trip'
 import { setTwinPose } from '../mascot/director'
@@ -7,6 +8,8 @@ import { say } from '../mascot/bubble'
 import MascotSlot from './MascotSlot'
 import { confetti, reducedMotion, wait } from '../lib/motion'
 import { useMockupMode } from '../lib/useMockupMode'
+import { isGameId, type GameId } from '@/app/lib/games'
+import type { Prize } from '../redeem/prize'
 import Popup, { type PopupHandle } from './Popup'
 import '../styles/sections/pRedeem.css'
 
@@ -19,6 +22,8 @@ export interface RedeemReward {
   giftBoxColor?: string
   giftRibbonColor?: string
   scratchCard?: boolean
+  /** Which minigame stages the reveal. 'classic' = the gift box / plain reward below (codes made before the games existed). */
+  game: GameId | 'classic'
 }
 
 /** Lets a section react to a redeem attempt (the raffles mascot checks the code with a magnifier). */
@@ -60,6 +65,7 @@ function parseReward(d: unknown): RedeemReward | null {
     ...(typeof o.giftBoxColor === 'string' ? { giftBoxColor: o.giftBoxColor } : {}),
     ...(typeof o.giftRibbonColor === 'string' ? { giftRibbonColor: o.giftRibbonColor } : {}),
     scratchCard: o.scratchCard === true,
+    game: isGameId((o as { game?: unknown }).game) ? ((o as { game: GameId }).game) : 'classic',
   }
 }
 
@@ -74,6 +80,8 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
   const run = useRef(0)
   const hooks = useRef<RedeemHooks | undefined>(undefined)
   const alive = useRef(true)
+  const busyRef = useRef(false)
+  const lazy = useRef<{ shell: { start(o: unknown): Promise<void>; stop(): void } } | null>(null)
   const mockup = useMockupMode()
   const [open, setOpen] = useState(false)
   const [origin, setOrigin] = useState<HTMLElement | null>(null)
@@ -83,12 +91,20 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
   const [reward, setReward] = useState<RedeemReward | null>(null)
   const [giftOpen, setGiftOpen] = useState(false)
   const [pending, setPending] = useState<string | null>(null)
+  const [prize, setPrize] = useState<Prize | null>(null) // set while a minigame stages the reveal
+  const [side, setSide] = useState(false) // the 3D twin stands beside the popup while a game plays (>= 1100px)
   const [cheer, setCheer] = useState(false) // her twin leans out over the dialog once a code is accepted
+
+  /** Stops a running show: session, loop, listeners, audio. Safe to call any time. */
+  const stopShow = useCallback(() => {
+    lazy.current?.shell.stop()
+  }, [])
 
   useEffect(() => {
     alive.current = true
     return () => {
       alive.current = false
+      lazy.current?.shell.stop()
     }
   }, [])
 
@@ -102,12 +118,14 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
 
   const submit = useCallback(async (raw: string) => {
     const v = raw.trim()
+    if (busyRef.current) return
     if (v.length < 4) {
       shake()
       setErr(mockup ? 'Hmm, that code looks too short. (mockup: any 4+ characters work)' : 'Hmm, that code looks too short.')
       return
     }
     const id = ++run.current
+    busyRef.current = true
     setBusy(true)
     setErr(HINT)
     hooks.current?.onCheck?.()
@@ -124,20 +142,26 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
       if (alive.current && id === run.current) setErr(STATUS_MSG[res.status] ?? body?.error ?? 'Something went wrong.')
     }
     if (!alive.current || id !== run.current) return
-    setBusy(false)
+    const free = () => {
+      busyRef.current = false
+      setBusy(false)
+    }
     if (!res) {
+      free()
       setErr('Connection error. Please try again.')
       shake()
       hooks.current?.onResult?.(false)
       return
     }
     if (!res.ok) {
+      free()
       shake()
       hooks.current?.onResult?.(false)
       return
     }
     const r = parseReward(data)
     if (!r) {
+      free()
       setErr('Something went wrong.')
       shake()
       hooks.current?.onResult?.(false)
@@ -145,16 +169,41 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
     }
     markTrip({ redeemed: true })
     hooks.current?.onResult?.(true)
-    setCheer(true)
     setReward(r)
     setGiftOpen(false)
-    pop.current?.step(r.giftAnimation ? 'gift' : 'reward')
+    const classic = () => {
+      free()
+      setCheer(true)
+      pop.current?.step(r.giftAnimation ? 'gift' : 'reward')
+    }
+    if (r.game === 'classic') return classic()
+    // a minigame stages the reveal: the reward is already consumed, it only decides the show. Loaded now, never with the page.
+    const rTitle = r.rewardTitle ?? (r.rewardType === 'image' ? 'Exclusive photo ♡' : 'A little something ♡')
+    const dlg = codeBox.current?.closest('dialog')
+    let mod: Awaited<ReturnType<typeof import('../redeem').loadRedeem>> | null = null
+    try {
+      mod = await (await import('../redeem')).loadRedeem(r.game)
+    } catch {
+      mod = null
+    }
+    if (!alive.current || id !== run.current) return
+    if (!mod || !dlg) return classic()
+    const href = safeHref(r.rewardContent)
+    const pz = mod.makePrize({ type: r.rewardType, code: v, title: rTitle, image: r.rewardType === 'image' ? href : null })
+    lazy.current = mod
+    flushSync(() => setPrize(pz)) // the reveal card's markup must exist before the show starts measuring
+    free()
+    void mod.shell.start({ dlg, prize: pz, game: r.game, setStep: (n: string) => pop.current?.step(n), onSide: (on: boolean) => { if (alive.current) setSide(on) } })
   }, [mockup])
 
   const api = useMemo<RedeemApi>(
     () => ({
       open(from, c, h) {
         run.current++
+        lazy.current?.shell.stop()
+        busyRef.current = false
+        setPrize(null)
+        setSide(false)
         hooks.current?.onAbort?.()
         hooks.current = h
         setCheer(false)
@@ -178,6 +227,11 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
     const t = setTimeout(() => say('you got something!! ♡', { ms: 2400 }), 350)
     return () => { clearTimeout(t); setTwinPose('idle') }
   }, [cheer, open])
+
+  // the show is over with the dialog: drop its markup
+  useEffect(() => {
+    if (!open) setPrize(null)
+  }, [open])
 
   // A code handed to open() submits itself half a second after the popup is up.
   useEffect(() => {
@@ -214,6 +268,7 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
   const title = reward?.rewardTitle ?? (reward?.rewardType === 'image' ? 'Exclusive photo ♡' : 'A little something ♡')
   const href = reward ? safeHref(reward.rewardContent) : null
   const asText = reward && (reward.rewardType === 'text' || reward.rewardType === 'fansly' || reward.scratchCard || !href)
+  const isLink = !!reward && !asText && reward.rewardType !== 'image' && !!href
   const giftStyle = {
     '--gbox': isColor(reward?.giftBoxColor),
     '--glid': isColor(reward?.giftBoxColor) ? `color-mix(in srgb, ${reward?.giftBoxColor} 80%, #000)` : undefined,
@@ -227,8 +282,10 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
         id="pRedeem"
         ref={pop}
         open={open}
+        onClosing={stopShow}
         onClose={() => {
           run.current++
+          busyRef.current = false
           hooks.current?.onAbort?.()
           setOpen(false)
           setCheer(false)
@@ -292,7 +349,62 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
             </a>
           )}
         </div>
-        <MascotSlot id="rdm" twin shot="bust" w={200} h={210} away={!(cheer && open)} className="rdm" label="" />
+        <div className="pst" data-s="check">
+          <span className="kick">one sec</span>
+          <h3>checking…</h3>
+          <div className="chk" id="chkCode" />
+          <small className="fine">she's reading it very carefully.</small>
+        </div>
+        <div className="pst" data-s="play">
+          <div className="phead">
+            <span className="kick" id="gKick" />
+            <h3 id="gTitle" />
+          </div>
+          <div className="gwrap" id="gWrap">
+            <div className="ghost" id="gHost" />
+          </div>
+          <p className="hint" id="gHint" />
+        </div>
+        <div className="pst" data-s="reveal">
+          <div className="rc" id="rc">
+            <div className="rc-img">
+              {prize && <img id="rcImg" alt={prize.title} src={prize.img} onError={(e) => e.currentTarget.parentElement?.classList.add('miss')} />}
+              <span className="rc-ph" id="rcPh">{prize?.id[0]}</span>
+            </div>
+            <span className="kick">redeemed ♡</span>
+            <b className="rc-name" id="rcName">{title}</b>
+            <small className="fine" id="rcMeta">code {prize?.code}</small>
+            {reward && asText && <div className="rtxt">{reward.rewardContent}</div>}
+            <div className="row2">
+              {isLink && href && (
+                <a className="btnp" href={href} target="_blank" rel="noopener noreferrer">
+                  open reward ↗
+                </a>
+              )}
+              {reward?.rewardType === 'image' && href && (
+                <a className="gbtn" href={href} target="_blank" rel="noopener noreferrer">
+                  view full ↗
+                </a>
+              )}
+              <button className={isLink ? 'gbtn' : 'btnp'} type="button" data-close>
+                yay ♡
+              </button>
+            </div>
+          </div>
+        </div>
+        {prize && (
+          <>
+            <button className="pmute" id="pMute" type="button" aria-pressed="false" aria-label="mute sound" title="sound">
+              ♪
+            </button>
+            <div className="fxl" aria-hidden="true" />
+            <div className="rgm" data-mode={side ? 'side' : 'peek'} aria-hidden="true">
+              <div className="say" hidden />
+              {mockup && <div className="act" />}
+            </div>
+          </>
+        )}
+        <MascotSlot id="rdm" twin shot={prize && !side ? 'face' : 'bust'} w={prize && !side ? 96 : 200} h={prize && !side ? 84 : 210} away={!(open && (cheer || !!prize))} className="rdm" label="" />
       </Popup>
     </RedeemCtx.Provider>
   )

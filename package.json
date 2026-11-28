@@ -8,7 +8,7 @@
     "postbuild": "next-sitemap",
     "start": "next start",
     "visual": "node tools/visual-check.mjs",
-    "test": "node --experimental-strip-types --test \"app/(site)/lib/age.test.ts\"",
+    "test": "node --experimental-strip-types --test \"app/(site)/lib/age.test.ts\" \"app/lib/games.test.ts\"",
     "scope": "node tools/css-scope.mjs",
     "dev:safe": "node scripts/dev-filemode.mjs",
     "prod:safe": "node scripts/prod-filemode.mjs"

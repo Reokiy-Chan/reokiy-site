@@ -47,7 +47,7 @@ type Side = 'Left' | 'Right'
 type Put = (name: string, ...rots: [THREE.Vector3, number][]) => void
 type Builder = (t: number, put: Put, s: (side: Side) => number) => void
 const SIDES: Side[] = ['Left', 'Right']
-const ROLE_POSES = new Set<string>(['runSkid', 'dropSquash', 'rideIn', 'outOfBreath', 'walkOff', 'sleepTurntable', 'yawnArrive', 'takeTag', 'readTag', 'ladderDown', 'countCash', 'slamDrawer', 'staple', 'dozeCounter', 'crank', 'catchCapsule', 'openCapsule', 'magnifier', 'digDome', 'kickCrank', 'rollAway', 'reachRow', 'plugCord', 'paperPlane', 'footFlick', 'cheekyCover', 'blush', 'holdCup', 'backAlready', 'sitWave', 'knockScreen', 'hangNav', 'dropFall'])
+const ROLE_POSES = new Set<string>(['runSkid', 'dropSquash', 'rideIn', 'outOfBreath', 'walkOff', 'sleepTurntable', 'yawnArrive', 'takeTag', 'readTag', 'ladderDown', 'countCash', 'slamDrawer', 'staple', 'dozeCounter', 'crank', 'catchCapsule', 'openCapsule', 'magnifier', 'digDome', 'kickCrank', 'rollAway', 'reachRow', 'plugCord', 'paperPlane', 'footFlick', 'cheekyCover', 'blush', 'holdCup', 'backAlready', 'sitWave', 'knockScreen', 'hangNav', 'dropFall', 'fishHold', 'fishWind', 'fishCast', 'fishReel', 'throwWind', 'throwIt'])
 const POSE_BONES = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'LeftUpperArm', 'RightUpperArm', 'LeftLowerArm', 'RightLowerArm', 'LeftUpperLeg', 'RightUpperLeg', 'LeftLowerLeg', 'RightLowerLeg', 'LeftHand', 'RightHand']
 
 export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Life {
@@ -423,6 +423,81 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
         put(`${side}UpperArm`, [X, -78 * DEG], [Z, s(side) * -32 * DEG])
         put(`${side}LowerArm`, [X, -100 * DEG])
       }
+    },
+    // ---- countdown room (seen only as her shadow): fishing and throwing, big readable silhouettes
+    fishHold(t, put, s) {
+      const bob = Math.sin(t * 2.4)
+      put('Spine', [X, -3 * DEG])
+      put('Head', [X, 10 * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [X, (-52 + 2 * bob) * DEG], [Z, s(side) * -14 * DEG])
+        put(`${side}LowerArm`, [X, -40 * DEG])
+      }
+    },
+    fishWind(_t, put, s) {
+      // rod back over the shoulder, weight on the back foot
+      const u = ss(since() / 0.45)
+      const back: Side = rightArm === 'Right' ? 'Right' : 'Left'
+      put('Spine', [X, -12 * u * DEG], [Y, s(rightArm) * -18 * u * DEG])
+      put('Head', [X, -6 * u * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [X, (-52 - 100 * u) * DEG], [Z, s(side) * -14 * DEG])
+        put(`${side}LowerArm`, [X, (-40 - 30 * u) * DEG])
+      }
+      put(`${back}UpperLeg`, [X, 10 * u * DEG])
+    },
+    fishCast(_t, put, s) {
+      // the whip: everything snaps forward, front foot steps in
+      const u = ss(since() / 0.22)
+      const front: Side = rightArm === 'Right' ? 'Left' : 'Right'
+      put('Spine', [X, (-12 + 24 * u) * DEG], [Y, s(rightArm) * -18 * (1 - u) * DEG])
+      put('Head', [X, (-6 + 14 * u) * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [X, (-152 + 112 * u) * DEG], [Z, s(side) * -14 * DEG])
+        put(`${side}LowerArm`, [X, (-70 + 50 * u) * DEG])
+      }
+      put(`${front}UpperLeg`, [X, -18 * u * DEG])
+      put(`${front}LowerLeg`, [X, 12 * u * DEG])
+    },
+    fishReel(t, put, s) {
+      // leans back against the pull, braced legs, the reel hand cranks
+      const tug = Math.max(0, Math.sin(t * 5.5))
+      const front: Side = rightArm === 'Right' ? 'Left' : 'Right'
+      put('Hips', [X, -6 * DEG])
+      put('Spine', [X, (-14 - 6 * tug) * DEG])
+      put('Chest', [X, -4 * DEG])
+      put('Head', [X, 12 * DEG])
+      for (const side of SIDES) {
+        put(`${side}UpperArm`, [X, (-48 + 14 * tug) * DEG], [Z, s(side) * -10 * DEG])
+        put(`${side}LowerArm`, [X, (-70 + 25 * tug) * DEG])
+      }
+      put(`${front}LowerArm`, [X, (-70 + 28 * Math.sin(t * 9)) * DEG])
+      put(`${front}UpperLeg`, [X, -24 * DEG])
+      put(`${front}LowerLeg`, [X, 14 * DEG])
+      put(`${rightArm}UpperLeg`, [X, 12 * DEG])
+    },
+    throwWind(_t, put, s) {
+      // arm cocked high behind the head, front knee up, twisted away
+      const u = ss(since() / 0.4)
+      const front: Side = rightArm === 'Right' ? 'Left' : 'Right'
+      put(`${rightArm}UpperArm`, [X, -165 * u * DEG], [Z, s(rightArm) * 22 * u * DEG])
+      put(`${rightArm}LowerArm`, [X, -70 * u * DEG])
+      put(`${front}UpperArm`, [X, -60 * u * DEG], [Z, s(front) * 20 * u * DEG])
+      put('Spine', [X, -10 * u * DEG], [Y, s(rightArm) * -25 * u * DEG])
+      put(`${front}UpperLeg`, [X, -38 * u * DEG])
+      put(`${front}LowerLeg`, [X, 50 * u * DEG])
+    },
+    throwIt(_t, put, s) {
+      // release: the arm whips through, she follows through forward
+      const u = ss(since() / 0.18)
+      const front: Side = rightArm === 'Right' ? 'Left' : 'Right'
+      put(`${rightArm}UpperArm`, [X, (-165 + 125 * u) * DEG], [Z, s(rightArm) * (22 - 32 * u) * DEG])
+      put(`${rightArm}LowerArm`, [X, (-70 + 60 * u) * DEG])
+      put(`${front}UpperArm`, [X, (-60 + 40 * u) * DEG], [Z, s(front) * 20 * DEG])
+      put('Spine', [X, (-10 + 26 * u) * DEG], [Y, s(rightArm) * (-25 + 40 * u) * DEG])
+      put('Head', [X, 10 * u * DEG])
+      put(`${front}UpperLeg`, [X, (-38 + 16 * u) * DEG])
+      put(`${front}LowerLeg`, [X, (50 - 40 * u) * DEG])
     },
     crank(t, put, s) {
       const a = t * Math.PI // 2 s per turn

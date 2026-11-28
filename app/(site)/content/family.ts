@@ -1,3 +1,4 @@
+import { ART } from './art'
 import { characterAssets, type CharacterImage } from './characters'
 
 export type Personality = 'sit' | 'lie' | 'fall' | 'peek' | 'run' | 'hang'
@@ -16,7 +17,7 @@ export interface FamilyMember {
   habit: string
 }
 
-const PHOTOS: CharacterImage[] = ['bg5', 'bg6', 'bg3', 'bg4'].map((n) => ({ src: `/images/journey/${n}.jpg`, w: 1600, h: 900 }))
+const PHOTOS: CharacterImage[] = ART.slice(8, 12)
 const STORY = 'Her story goes here. A few lines of lore, who she is and how she joined the family.'
 const base = { height: '158 cm', age: '??', likes: 'night walks', story: STORY, photos: PHOTOS }
 

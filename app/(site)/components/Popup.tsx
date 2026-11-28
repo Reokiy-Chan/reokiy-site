@@ -17,13 +17,15 @@ interface Props {
   /** Step shown on open (default: the first `.pst`). */
   initialStep?: string
   wide?: boolean
+  /** Called the moment a close starts (before the leave animation), so a running show can stop at once. */
+  onClosing?: () => void
   /** Caption of the peeking mini mascot placeholder. */
   mascotLabel?: ReactNode
   ref?: Ref<PopupHandle>
   children: ReactNode
 }
 
-export default function Popup({ id, open, onClose, origin, initialStep, wide, mascotLabel, ref, children }: Props) {
+export default function Popup({ id, open, onClose, onClosing, origin, initialStep, wide, mascotLabel, ref, children }: Props) {
   const dlg = useRef<HTMLDialogElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const closing = useRef(false)
@@ -44,6 +46,7 @@ export default function Popup({ id, open, onClose, origin, initialStep, wide, ma
     const d = dlg.current
     if (!d || !d.open || closing.current) return
     closing.current = true
+    onClosing?.()
     try {
       const kf = reducedMotion()
         ? [{ opacity: 1 }, { opacity: 0 }]
@@ -57,7 +60,7 @@ export default function Popup({ id, open, onClose, origin, initialStep, wide, ma
       closing.current = false
     }
     onClose()
-  }, [onClose])
+  }, [onClose, onClosing])
 
   useEffect(() => {
     const d = dlg.current
@@ -102,6 +105,7 @@ export default function Popup({ id, open, onClose, origin, initialStep, wide, ma
       ref={dlg}
       id={id}
       className={wide ? 'pop wide' : 'pop'}
+      data-step={stepName}
       onClick={onClick}
       onCancel={(e) => {
         e.preventDefault()

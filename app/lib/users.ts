@@ -102,7 +102,7 @@ export function toSafeUser(u: AdminUser): SafeUser {
 
 const KV_KEY = 'reokiy:users'
 const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
-const USERS_FILE = path.join(DATA_DIR, 'users.json')
+const USERS_FILE = path.join(/* turbopackIgnore: true */ DATA_DIR, 'users.json')
 const ROOT_ID = 'root'
 
 function safeParse<T>(v: unknown): T | null {

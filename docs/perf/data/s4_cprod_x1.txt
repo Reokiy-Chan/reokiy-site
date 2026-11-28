@@ -1,0 +1,63 @@
+{"H":22460,"canv":["mascot3d:1440x900"],"sections":[["SECTION#top",0,900],["DIV#cs-hero",165,600],["SECTION#models",900,2368],["SECTION#how",3268,6480],["DIV#cs-flow",3594,520],["SECTION#order",9748,3569],["ARTICLE#photo",10238,823],["DIV#cs-prod-photo",10376,355],["ARTICLE#edit",11223,812],["DIV#cs-prod-edit",11361,355],["ARTIC
+LOAD {"longtasks":11,"lt50":11,"ltWorst":4317,"ltTotal":6631,"frames":255,"f32":19,"f100":5,"f250":2,"fWorst":4429,"loaf":12,"loafWorst":4426}
+slow-down 29538ms {"longtasks":0,"lt50":0,"ltWorst":0,"ltTotal":0,"frames":2249,"f32":25,"f100":7,"f250":3,"fWorst":339,"loaf":14,"loafWorst":337}
+   DIV#cs-hero            {"n":48,"f32":2,"f100":0,"worst":78}
+   SECTION#top            {"n":17,"f32":0,"f100":0,"worst":11}
+   SECTION#models         {"n":220,"f32":4,"f100":3,"worst":272}
+   SECTION#how            {"n":487,"f32":9,"f100":1,"worst":339}
+   DIV#cs-flow            {"n":42,"f32":0,"f100":0,"worst":17}
+   SECTION#order          {"n":133,"f32":1,"f100":1,"worst":228}
+   ARTICLE#photo          {"n":54,"f32":0,"f100":0,"worst":17}
+   DIV#cs-prod-photo      {"n":43,"f32":0,"f100":0,"worst":17}
+   ARTICLE#edit           {"n":54,"f32":0,"f100":0,"worst":17}
+   DIV#cs-prod-edit       {"n":40,"f32":0,"f100":0,"worst":17}
+   ARTICLE#video          {"n":41,"f32":2,"f100":1,"worst":200}
+   DIV#cs-prod-video      {"n":35,"f32":0,"f100":0,"worst":28}
+   SECTION#order-page     {"n":694,"f32":7,"f100":1,"worst":144}
+   SECTION#reviews        {"n":112,"f32":0,"f100":0,"worst":17}
+   -                      {"n":229,"f32":0,"f100":0,"worst":17}
+fast-up 4529ms {"longtasks":0,"lt50":0,"ltWorst":0,"ltTotal":0,"frames":350,"f32":0,"f100":0,"f250":0,"fWorst":22,"loaf":0,"loafWorst":0}
+   -                      {"n":39,"f32":0,"f100":0,"worst":17}
+   SECTION#reviews        {"n":13,"f32":0,"f100":0,"worst":22}
+   SECTION#order-page     {"n":104,"f32":0,"f100":0,"worst":22}
+   SECTION#order          {"n":20,"f32":0,"f100":0,"worst":17}
+   ARTICLE#video          {"n":9,"f32":0,"f100":0,"worst":17}
+   DIV#cs-prod-video      {"n":6,"f32":0,"f100":0,"worst":17}
+   ARTICLE#edit           {"n":7,"f32":0,"f100":0,"worst":17}
+   DIV#cs-prod-edit       {"n":5,"f32":0,"f100":0,"worst":17}
+   ARTICLE#photo          {"n":9,"f32":0,"f100":0,"worst":17}
+   DIV#cs-prod-photo      {"n":6,"f32":0,"f100":0,"worst":17}
+   SECTION#how            {"n":80,"f32":0,"f100":0,"worst":22}
+   DIV#cs-flow            {"n":7,"f32":0,"f100":0,"worst":17}
+   SECTION#models         {"n":34,"f32":0,"f100":0,"worst":22}
+   SECTION#top            {"n":1,"f32":0,"f100":0,"worst":17}
+   DIV#cs-hero            {"n":10,"f32":0,"f100":0,"worst":17}
+LT>100: 734+218 1216+1244 3889+236 4314+146 5500+109 5610+4317
+LOAF top:
+  5500 4426 bd 4376 [{"d":4312.89999999851,"inv":"FrameRequestCallback","it":"user-callback","fn":"tT","url":"static/chunks/048mptuid145r.js","cl":8549,"fd":0.4},{"d":109.80000000447035,"inv":"TimerHandler:setTimeout","it":"user-callback","fn":"","url":"","cl":-1,"fd":0}]
+  1089 1388 bd 1240 [{"d":1244.2999999970198,"inv":"MessagePort.onmessage","it":"event-listener","fn":"z","url":"static/chunks/39_j1bdzreq0m.js","cl":225801,"fd":12.8},{"d":9,"inv":"MessagePort.onmessage","it":"event-listener","fn":"z","url":"static/chunks/39_j1bdzreq0m.js","cl":225801,"fd":0}]
+  17804 337 bd 0 []
+  11317 287 bd 0 [{"d":12.700000002980232,"inv":"FrameRequestCallback","it":"user-callback","fn":"","url":"","cl":-1,"fd":12.4},{"d":5.199999995529652,"inv":"FrameRequestCallback","it":"user-callback","fn":"tT","url":"static/chunks/048mptuid145r.js","cl":8549,"fd":0.6}]
+  694 271 bd 174 []
+  12001 261 bd 0 []
+PROF self
+  12230 (program) @:-1:-1
+  7668 tick @:10:15
+  3392 P @chunks/3a-l2l7-9kv15.js:207:933
+  2968 (idle) @:-1:-1
+  1201 getContext @:-1:-1
+  1156 getBoundingClientRect @:-1:-1
+  1096 multiplyMatrices @chunks/3a-l2l7-9kv15.js:0:52122
+  632 upload @chunks/3a-l2l7-9kv15.js:185:15404
+  RES {"n":"/mascot/serene/airi.glb","enc":1780435,"dec":4341320,"t":"fetch","s":3588,"d":273}
+  RES {"n":"/images/logo.png","enc":1449365,"dec":1449365,"t":"other","s":1111,"d":21}
+  RES {"n":"/_next/static/chunks/3a-l2l7-9kv15.js","enc":170423,"dec":679773,"t":"script","s":3435,"d":28}
+  RES {"n":"/_next/static/chunks/39_j1bdzreq0m.js","enc":71752,"dec":229288,"t":"script","s":682,"d":77}
+  RES {"n":"/mascot/serene/mats.json","enc":9054,"dec":222517,"t":"fetch","s":3588,"d":16}
+  RES {"n":"/_next/static/chunks/2sgcw6dn58pyx.js","enc":44137,"dec":159589,"t":"script","s":682,"d":58}
+  RES {"n":"/mascot/serene/tex/Body_compressed_b36c6d.webp","enc":133752,"dec":133752,"t":"fetch","s":4043,"d":11}
+  RES {"n":"/mascot/serene/tex/test4_43b50d.webp","enc":101864,"dec":101864,"t":"fetch","s":4045,"d":12}
+  RES {"n":"/mascot/serene/tex/Body_b6e0dd.webp","enc":101144,"dec":101144,"t":"fetch","s":4044,"d":9}
+  RES {"n":"/mascot/serene/tex/Body_all_2_compressed_bf6ad9.webp","enc":90094,"dec":90094,"t":"fetch","s":4051,"d":17}
+  RES {"n":"/_next/static/chunks/2szgsi0pmnl0h.js","enc":28175,"dec":87808,"t":"script","s":682,"d":58}
+  RES {"n":"/_next/static/chunks/3pflbtf0jc-ax.css","enc":16627,"dec":81476,"t":"link","s":680,"d":45}

@@ -18,7 +18,7 @@ const READ_EVENTS = 500
 const RETENTION_S = 7 * 86400
 const MAX_AGE = 7 * 24 * 3600_000
 const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
-const FILE = path.join(DATA_DIR, 'events.json')
+const FILE = path.join(/* turbopackIgnore: true */ DATA_DIR, 'events.json')
 
 function fsRead(): ConsoleEvent[] {
   try {

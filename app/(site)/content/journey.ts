@@ -1,3 +1,5 @@
+import { art } from './art'
+
 export interface SaveSlot {
   title: string
   date: string
@@ -11,7 +13,7 @@ export interface SaveSlot {
   respawn: string
 }
 
-const img = (n: number) => `/images/journey/bg${n}.jpg`
+const img = (n: number) => art(n - 1)
 
 export const SAVES: SaveSlot[] = [
   { title: 'First night', date: '2021 · VRChat', level: 1, image: img(1), stats: [['12h', 'playtime'], ['0', 'followers'], ['1', 'avatars']], achievements: ['Found the mute button', 'Fell off the map'], respawn: 'Respawns in a default avatar. Looks around, lost.' },

@@ -18,3 +18,21 @@
 - [x] cuando le doy click a sign in, se recarga la pagina
 - [x] en public tienes carpetas de personajes, puedes usarlas por toda la web y asignalas especificamente por carpetas para la pagina de cada pesonaje en /
 - [~] ahora la mascota esta muy baja, que muestre un poquito mas de cuerpo en la sección de la tienda del mostrador (CSS hecho: sube 1.5vh; falta verificar visualmente)
+
+- [x] al iniciar sesión, la pagina vuelve a recargarse
+- [x] las nuevas imagenes no se usan en carrouseles, imagenes de ejemplo, etc. Propágalas por toda la web y por la de comisiones
+- [x] agrega una pantalla o barra de carga al panel de login
+- [x] quiero que cuando escribamos la contrasñea, la mascota mire para otro lado
+- [~] en la sección de rewards del panel de admin, me gustaría poder personalizar la giftbox o la scratchcard. Y que en lugar de elegirlos asi se elijan en un popup con un grid con ellos porque en el futuro vamos a meter muchos mas, cada uno de estoe elementos tendrá en la esuqinita superior una ruedita como de ajustes que si le das te permite personalizarlos (parcial: popup+ajustes hechos; el popup del sitio solo lee 2 colores)
+- [x] si por ejemplo seleccionamos descuento n el panel de admin, quiero que si un campo no es necesario, se oculte
+- [~] cuando entras en el panel de admin de commisions, aparece esto "can't reach the server, retrying" (causa: cuentas admin sin permiso commissions; ahora muestra el motivo real. Falta dar el permiso en crew & alerts)
+- [x] como en la captura que te adjunte, se ve el panl de estadisticas de admin un poco mal
+- [x] falta implementar la mascota en el panel de admin     
+- [x] elimina el panel de contrl legacy completamente (hecho; quedan fuera live schedule, push, env-check)
+- [x] agrega un popup en el panel de admin para configurar la cuenta de administrador
+- [x] la pagina web tiende a congelarse mucho, sobre todo al principio durante el cartel de +18. Esto tambien ocurre en el sitio de comissions, supongo que sera por la carga del modelo 3d
+- [x] la pagina sigue teniendo que recargarse para poder ver un pedido, esto no debería ser ncesario
+- [x] en la imagen se puede ver como la aprte inferior de commisions no se adapta bien a diferentes tamaños de pantalla
+- [x] elimina lo de que nos dees una review en la parte de review de comsiiones
+- [x] cuando le das a skip let me do it en la parte en la que te enseña el paso a paso de como hacer una comisión ya apareces con un tipo de comisión preseleccionado
+- [x] quiero agregar ya la autentificación con discord real, para ir haciendo pruebas

@@ -7,7 +7,7 @@ const PREFIX = 'reokiy:commissions:'
 const DATA_DIR = process.env.COMMISSIONS_DATA_DIR
   ?? (process.env.VERCEL ? '/tmp/commissions' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data', 'commissions'))
 
-const file = (key: string) => path.join(DATA_DIR, `${key.replace(/[^\w.-]/g, '_')}.json`)
+const file = (key: string) => path.join(/* turbopackIgnore: true */ DATA_DIR, `${key.replace(/[^\w.-]/g, '_')}.json`)
 function fsRead(key: string): unknown {
   try { return existsSync(file(key)) ? JSON.parse(readFileSync(file(key), 'utf-8')) : null } catch { return null }
 }

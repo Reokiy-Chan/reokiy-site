@@ -104,12 +104,14 @@ export default function PromosPane({ saved, toast }: { saved: (text: string) => 
                   <small className="hint">none ticked covers every type</small>
                 </div>
               )}
-              <div className="rights">
-                <label><input type="checkbox" checked={!!edit.popup} onChange={(e) => set({ popup: e.target.checked ? { title: '', body: '' } : null })} /> show a popup to visitors{edit.kind === 'welcome' ? ' (required)' : ''}</label>
-              </div>
+              {edit.kind !== 'welcome' && (
+                <div className="rights">
+                  <label><input type="checkbox" checked={!!edit.popup} onChange={(e) => set({ popup: e.target.checked ? { title: '', body: '' } : null })} /> show a popup to visitors</label>
+                </div>
+              )}
               {edit.popup && <label>popup title<input value={edit.popup.title} maxLength={80} onChange={(e) => set({ popup: { ...edit.popup!, title: e.target.value } })} /></label>}
               {edit.popup && <label>popup text ({'{code}'} is replaced by the code)<textarea rows={3} value={edit.popup.body} maxLength={400} onChange={(e) => set({ popup: { ...edit.popup!, body: e.target.value } })} /></label>}
-              <small className="hint">a code is only shown to visitors when the popup is on. Without a popup, you give the code out yourself.</small>
+              {coded && <small className="hint">a code is only shown to visitors when the popup is on. Without a popup, you give the code out yourself.</small>}
             </div>
             <div className="acts">
               <button className="add" onClick={() => setEdit(null)}>cancel</button>

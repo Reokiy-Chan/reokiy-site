@@ -36,8 +36,8 @@ export const metadata: Metadata = {
     images: ['/images/logo.png'],
   },
   icons: {
-    icon: '/images/logo.png',
-    apple: '/images/logo.png',
+    icon: '/images/icon-64.png',
+    apple: '/images/icon-192.png',
   },
   robots: {
     index: true,
@@ -56,7 +56,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         {/* Single font load via globals.css @import — no duplicate preload */}
-        <link rel="icon" href="/images/logo.png" type="image/png" />
+        <link rel="icon" href="/images/icon-64.png" type="image/png" />
       </head>
       <body>
         <ThemeProvider images={backgroundImages}>

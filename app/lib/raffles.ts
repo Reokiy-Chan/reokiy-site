@@ -56,8 +56,8 @@ const USE_KV = !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDI
 const KV_KEY = 'reokiy:raffles'
 
 const DATA_DIR     = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
-const RAFFLES_FILE = path.join(DATA_DIR, 'raffles.json')
-const BLACKLIST_FILE = path.join(DATA_DIR, 'giveaway_blacklist.json')
+const RAFFLES_FILE = path.join(/* turbopackIgnore: true */ DATA_DIR, 'raffles.json')
+const BLACKLIST_FILE = path.join(/* turbopackIgnore: true */ DATA_DIR, 'giveaway_blacklist.json')
 
 export interface BlacklistEntry {
   username: string

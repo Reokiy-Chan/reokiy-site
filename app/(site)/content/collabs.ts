@@ -1,3 +1,5 @@
+import { art } from './art'
+
 export interface Collaborator {
   name: string
   handle: string
@@ -18,12 +20,13 @@ const KINDS = ['photo shoot', 'video', 'stream', 'world']
 const SOCIALS = [['X', 'Twitch'], ['X', 'YouTube'], ['Fansly'], ['X', 'Discord'], ['X'], ['YouTube', 'X'], ['Twitch'], ['X', 'Fansly']]
 const IMGS = [5, 6, 3, 4, 1, 2, 7]
 
+
 /** Placeholders until the real collaborators are filled in. */
 export const COLLABORATORS: Collaborator[] = SPOTS.map((_, i) => ({
   name: `Friend ${i + 1}`,
   handle: `@friend${i + 1}`,
   kind: KINDS[i % KINDS.length],
-  avatar: `/images/journey/s_bg${IMGS[i % IMGS.length]}.jpg`,
+  avatar: art(IMGS[i % IMGS.length] + i * 3),
   links: SOCIALS[i % SOCIALS.length].map((label) => ({ label, href: '#' })),
 }))
 

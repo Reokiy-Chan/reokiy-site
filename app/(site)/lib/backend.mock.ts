@@ -50,7 +50,7 @@ export const mockBackend: Backend = {
       ? new Response(
           JSON.stringify({
             rewardType: 'image',
-            rewardContent: '/images/journey/s_bg3.jpg',
+            rewardContent: '/images/family/scarlet/03.webp',
             rewardTitle: 'Exclusive photo ♡',
             giftAnimation: true,
             scratchCard: false,

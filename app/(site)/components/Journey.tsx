@@ -9,7 +9,7 @@ import '../styles/sections/journey.css'
 
 const N = SAVES.length
 const eio = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
-const thumb = (src: string) => src.replace(/([^/]+)$/, 's_$1')
+const thumb = (src: string) => src // character art is already web-sized (no s_ sibling)
 const label = (i: number) => (SAVES[i].corrupted ? `S̸A̷V̶E̵ 0${i + 1}` : i === N - 1 ? 'AUTOSAVE' : `SAVE 0${i + 1}`)
 
 export default function Journey() {

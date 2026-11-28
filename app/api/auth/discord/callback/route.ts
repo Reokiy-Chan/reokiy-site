@@ -1,29 +1,42 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { safeReturnTo } from '@/app/lib/commissions/session'
-import { DISCORD_STATE_COOKIE, redirectUri, setClientCookie } from '@/app/lib/commissions/discord'
+import { DISCORD_STATE_COOKIE, discordConfigured, redirectUri, unpackState, setClientCookie, withAuthError, type AuthErr } from '@/app/lib/commissions/discord'
 
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get('code')
   const state = req.nextUrl.searchParams.get('state')
   let saved: { state: string; returnTo: string } | null = null
   try { saved = JSON.parse(req.cookies.get(DISCORD_STATE_COOKIE)?.value ?? '') } catch {}
-  if (!code || !saved || saved.state !== state) return NextResponse.redirect(new URL('/', req.url))
+  // cookie missing (other host / blocked): fall back to the signed state that travelled through Discord
+  if (!saved) { const u = unpackState(state); if (u) saved = { state: state!, returnTo: u.returnTo } }
+  const back = (err: AuthErr) => {
+    const to = withAuthError(safeReturnTo(saved?.returnTo), err)
+    const res = NextResponse.redirect(to.startsWith('/') ? new URL(to, req.url) : new URL(to))
+    res.cookies.delete(DISCORD_STATE_COOKIE)
+    return res
+  }
+  if (!discordConfigured()) return back('config')
+  if (req.nextUrl.searchParams.get('error')) return back('denied') // they pressed cancel on Discord
+  if (!code || !saved || saved.state !== state) return back('state')
 
   const tokenRes = await fetch('https://discord.com/api/oauth2/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       client_id: process.env.DISCORD_CLIENT_ID!,
-      client_secret: process.env.DISCORD_CLIENT_SECRET ?? '',
+      client_secret: process.env.DISCORD_CLIENT_SECRET!,
       grant_type: 'authorization_code',
       code,
       redirect_uri: redirectUri(req.nextUrl.origin),
     }),
-  })
-  if (!tokenRes.ok) return NextResponse.redirect(new URL('/', req.url))
+  }).catch(() => null)
+  if (!tokenRes?.ok) {
+    console.error('[discord] token exchange failed', tokenRes?.status, await tokenRes?.text().catch(() => ''), '(is this redirect URL registered exactly? ' + redirectUri(req.nextUrl.origin) + ')')
+    return back('failed')
+  }
   const { access_token } = (await tokenRes.json()) as { access_token: string }
-  const meRes = await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${access_token}` } })
-  if (!meRes.ok) return NextResponse.redirect(new URL('/', req.url))
+  const meRes = await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${access_token}` } }).catch(() => null)
+  if (!meRes?.ok) return back('failed')
   const me = (await meRes.json()) as { id: string; username: string; global_name?: string | null; avatar: string | null }
 
   const guild = process.env.DISCORD_GUILD_ID

@@ -9,24 +9,46 @@ import MascotSlot from './MascotSlot'
 import { setTwinPose } from '../mascot/director'
 import { say } from '../mascot/bubble'
 import { COMMISSIONS_URL } from '../lib/commissionsUrl'
+import { markReturning } from '../lib/returning'
 import '../styles/sections/profile.css'
 
 type Order = { id: string; number: number; what: string; status: string; step: number; of: number; done: boolean; news: number }
 type Me = { name: string; pfp: string | null; orders: Order[] }
 const FALLBACK = 'https://cdn.discordapp.com/embed/avatars/0.png'
+const AUTH_MSG: Record<string, string> = {
+  config: 'sign in is not set up here yet: DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET are missing (see .env.example).',
+  denied: 'sign in cancelled. no worries, try again whenever.',
+  state: 'that sign in expired or came from another tab. please try again.',
+  failed: 'discord did not let us in. if this keeps happening, the redirect URL is probably not registered in the developer portal.',
+}
 const num = (n: number) => `#${String(n).padStart(4, '0')}`
 
 export default function ProfileMenu() {
   const [me, setMe] = useState<Me | null | undefined>(undefined) // undefined: still asking
   const [open, setOpen] = useState(false)
   const [here, setHere] = useState('')
+  const [notice, setNotice] = useState('')
   const router = useRouter()
   const btn = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     setHere(location.href)
-    fetch('/api/me', { cache: 'no-store' }).then((r) => r.json()).then((d) => setMe(d.me ?? null)).catch(() => setMe(null))
+    const u = new URL(location.href)
+    const ae = u.searchParams.get('autherr')
+    if (ae) { // back from a failed sign in: say why, and clean the url without reloading
+      setNotice(AUTH_MSG[ae] ?? AUTH_MSG.failed)
+      u.searchParams.delete('autherr')
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash)
+    }
+    const load = (first?: boolean) => fetch('/api/me', { cache: 'no-store' }).then((r) => r.json()).then((d) => setMe(d.me ?? null)).catch(() => first && setMe(null))
+    void load(true)
+    // orders change while the page is open (you just sent one, she moved it): refresh quietly, never reload
+    const again = () => { if (document.visibilityState === 'visible') void load() }
+    const t = setInterval(again, 45_000)
+    document.addEventListener('visibilitychange', again)
+    window.addEventListener('ck:sent', again)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', again); window.removeEventListener('ck:sent', again) }
   }, [])
 
   useEffect(() => {
@@ -53,16 +75,22 @@ export default function ProfileMenu() {
   }
   // sign in leaves for discord (intrinsic); capture where you are right now so you come back to the same spot
   const signIn = (e: MouseEvent<HTMLAnchorElement>) => {
+    markReturning()
     e.currentTarget.href = `/api/auth/discord/login?returnTo=${encodeURIComponent(location.pathname + location.search + location.hash)}`
   }
 
-  if (me === undefined) return <span className="pfme wait" aria-hidden="true" />
-  if (!me) return <a className="pfme in" onClick={signIn} href={`/api/auth/discord/login?returnTo=${encodeURIComponent(here)}`}>sign in</a>
+  const toast = notice && createPortal(
+    <div className="pfnote" role="alert"><span>{notice}</span><button onClick={() => setNotice('')} aria-label="dismiss">✕</button></div>,
+    document.body,
+  )
+  if (me === undefined) return <><span className="pfme wait" aria-hidden="true" />{toast}</>
+  if (!me) return <><a className="pfme in" onClick={signIn} href={`/api/auth/discord/login?returnTo=${encodeURIComponent(here)}`}>sign in</a>{toast}</>
 
   const news = me.orders.reduce((n, o) => n + o.news, 0)
   const live = me.orders.find((o) => !o.done)
   return (
     <>
+      {toast}
       <button ref={btn} className={open ? 'pfme on' : 'pfme'} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="pfb" aria-label="your profile">
         <img src={me.pfp ?? FALLBACK} alt="" />
         {news > 0 && <i className="dot" />}

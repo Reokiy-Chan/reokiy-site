@@ -1,5 +1,5 @@
 'use client'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import AgeGate, { ageRemembered, setAgeCookie } from './components/AgeGate'
 import Collabs from './components/Collabs'
 import Commissions from './components/Commissions'
@@ -8,13 +8,15 @@ import Stats from './components/Stats'
 import Journey from './components/Journey'
 import Links from './components/Links'
 import Music from './components/Music'
+import Raffles from './components/Raffles'
 import Hero, { type HeroLive } from './components/Hero'
 import Loader from './components/Loader'
+import Countdown from './components/Countdown'
 import MascotLayer from './components/MascotLayer'
 import Nav from './components/Nav'
-import Raffles from './components/Raffles'
 import RhythmBreakers from './components/RhythmBreakers'
 import TrackingBeacon from '../components/TrackingBeacon'
+import { consumeReturning } from './lib/returning'
 import { useDiscord } from '../hooks/useDiscord'
 import { RedeemProvider } from './components/RedeemPopup'
 import PromoPopup from './components/PromoPopup'
@@ -23,7 +25,15 @@ import './styles/base.css'
 type Phase = 'gate' | 'loader' | 'done'
 const DESKTOP = '(min-width:768px) and (hover:hover) and (pointer:fine)'
 
-export default function Portfolio({ gated, images, live }: { gated: boolean; images: string[]; live: HeroLive }) {
+type Props = { gated: boolean; images: string[]; live: HeroLive; countdown?: { end: number; now: number } | null }
+
+/** Before launch (NEXT_PUBLIC_COUNTDOWN_END in the future) only the countdown room is mounted; "come in ♡" mounts the site. */
+export default function Portfolio({ countdown, ...p }: Props) {
+  if (countdown) return <Countdown end={countdown.end} now={countdown.now} onEnter={() => { location.replace(location.pathname) }} />
+  return <Site {...p} />
+}
+
+function Site({ gated, images, live }: Omit<Props, 'countdown'>) {
   const [phase, setPhase] = useState<Phase>(gated ? 'gate' : 'loader')
   const [gateOpen, setGateOpen] = useState(gated)
   const heroTitle = useRef<HTMLHeadingElement>(null)
@@ -33,7 +43,12 @@ export default function Portfolio({ gated, images, live }: { gated: boolean; ima
   // The page starts locked (loader state). The client also honours a remembered age and ?gate.
   useLayoutEffect(() => {
     document.body.classList.add('locked')
-    if (location.search.includes('gate')) {
+    if (consumeReturning()) {
+      // back from Discord: the intro already played, go straight to the page instead of replaying it
+      document.body.classList.remove('locked')
+      setPhase('done')
+      setGateOpen(false)
+    } else if (location.search.includes('gate')) {
       setPhase('gate')
       setGateOpen(true)
     } else if (gated && ageRemembered()) {
@@ -43,6 +58,16 @@ export default function Portfolio({ gated, images, live }: { gated: boolean; ima
     }
     return () => document.body.classList.remove('locked')
   }, [gated])
+
+  // Infinite CSS animations of sections that are off screen are paused (see base.css, section[data-off]).
+  useEffect(() => {
+    const io = new IntersectionObserver(
+      (es) => es.forEach((e) => (e.isIntersecting ? e.target.removeAttribute('data-off') : e.target.setAttribute('data-off', ''))),
+      { rootMargin: '300px 0px' },
+    )
+    document.querySelectorAll('main > section').forEach((el) => io.observe(el))
+    return () => io.disconnect()
+  }, [])
 
   const unlock = () => {
     document.body.classList.remove('locked')

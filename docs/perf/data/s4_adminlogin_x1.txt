@@ -1,0 +1,35 @@
+{"H":0,"canv":["mascot3d:880x1298"],"sections":[["MAIN#lg",0,900],["DIV#lgm",201,590],["CANVAS#mascot3d",-153,1298]]}
+LOAD {"longtasks":7,"lt50":7,"ltWorst":4376,"ltTotal":5741,"frames":129,"f32":13,"f100":6,"f250":5,"fWorst":4484,"loaf":12,"loafWorst":4491}
+slow-down 74ms {"longtasks":0,"lt50":0,"ltWorst":0,"ltTotal":0,"frames":3,"f32":1,"f100":0,"f250":0,"fWorst":83,"loaf":0,"loafWorst":0}
+   CANVAS#mascot3d        {"n":3,"f32":1,"f100":0,"worst":83}
+fast-up 31ms {"longtasks":0,"lt50":0,"ltWorst":0,"ltTotal":0,"frames":4,"f32":0,"f100":0,"f250":0,"fWorst":11,"loaf":0,"loafWorst":0}
+   CANVAS#mascot3d        {"n":4,"f32":0,"f100":0,"worst":11}
+LT>100: 259+349 1841+231 2100+137 2442+457 3272+111 3384+4376
+LOAF top:
+  3269 4491 bd 4437 [{"d":4374.39999999851,"inv":"FrameRequestCallback","it":"user-callback","fn":"tT","url":"static/chunks/048mptuid145r.js","cl":8549,"fd":0.5},{"d":111.60000000149012,"inv":"TimerHandler:setTimeout","it":"user-callback","fn":"","url":"","cl":-1,"fd":0}]
+  622 534 bd 31 []
+  77 533 bd 301 [{"d":349.70000000298023,"inv":"MessagePort.onmessage","it":"event-listener","fn":"z","url":"static/chunks/39_j1bdzreq0m.js","cl":225801,"fd":0},{"d":43.29999999701977,"inv":"http://localhost:3480/_next/static/chunks/39_j1bdzreq0m.js","it":"classic-script","fn":"","url":"static/chunk
+  2439 462 bd 408 [{"d":457.8999999985099,"inv":"TimerHandler:setTimeout","it":"user-callback","fn":"n","url":"static/chunks/3a-l2l7-9kv15.js","cl":662497,"fd":0}]
+  1841 256 bd 182 [{"d":231.10000000149012,"inv":"Response.arrayBuffer.then","it":"resolve-promise","fn":"","url":"static/chunks/3a-l2l7-9kv15.js","cl":537730,"fd":0}]
+  2097 142 bd 88 []
+PROF self
+  3651 P @chunks/3a-l2l7-9kv15.js:207:933
+  1483 (idle) @:-1:-1
+  726 texSubImage3D @chunks/3a-l2l7-9kv15.js:207:36721
+  492 (program) @:-1:-1
+  454 n @chunks/3a-l2l7-9kv15.js:231:255784
+  310 getContext @:-1:-1
+  285 S @chunks/3a-l2l7-9kv15.js:0:2668
+  267 texSubImage2D @chunks/3a-l2l7-9kv15.js:207:36609
+  RES {"n":"/mascot/serene/airi.glb","enc":1780435,"dec":4341320,"t":"fetch","s":1438,"d":388}
+  RES {"n":"/images/logo.png","enc":1449365,"dec":1449365,"t":"other","s":254,"d":19}
+  RES {"n":"/_next/static/chunks/3a-l2l7-9kv15.js","enc":170423,"dec":679773,"t":"script","s":1323,"d":26}
+  RES {"n":"/_next/static/chunks/39_j1bdzreq0m.js","enc":71752,"dec":229288,"t":"script","s":70,"d":52}
+  RES {"n":"/mascot/serene/mats.json","enc":9054,"dec":222517,"t":"fetch","s":1438,"d":230}
+  RES {"n":"/_next/static/chunks/2sgcw6dn58pyx.js","enc":44137,"dec":159589,"t":"script","s":70,"d":49}
+  RES {"n":"/mascot/serene/tex/Body_compressed_b36c6d.webp","enc":133752,"dec":133752,"t":"fetch","s":2004,"d":13}
+  RES {"n":"/mascot/serene/tex/test4_43b50d.webp","enc":101864,"dec":101864,"t":"fetch","s":2005,"d":19}
+  RES {"n":"/mascot/serene/tex/Body_b6e0dd.webp","enc":101144,"dec":101144,"t":"fetch","s":2004,"d":12}
+  RES {"n":"/mascot/serene/tex/Body_all_2_compressed_bf6ad9.webp","enc":90094,"dec":90094,"t":"fetch","s":2009,"d":23}
+  RES {"n":"/mascot/serene/tex/Dragon_compressed_53858d.webp","enc":62304,"dec":62304,"t":"fetch","s":1990,"d":8}
+  RES {"n":"/mascot/serene/tex/normal__compressed_936be1.webp","enc":51158,"dec":51158,"t":"fetch","s":2020,"d":33}

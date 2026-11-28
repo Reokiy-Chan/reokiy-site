@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@/app/lib/auth'
 import { deleteCode, updateCode, getCode } from '@/app/lib/codes'
 import { appendAudit } from '@/app/lib/audit'
+import { parseCodeGame } from '@/app/lib/games'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSession(req)
@@ -13,11 +14,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const EDITABLE = ['code','label','adminNote','rewardType','rewardContent','rewardTitle',
     'giftAnimation','giftStyle','giftBoxColor','giftRibbonColor','giftPattern','giftPatternColor','giftPatternImage',
     'scratchCard','scratchStyle','scratchCardColor','scratchCardLabel','scratchTextColor','scratchAccentColor',
-    'scratchCardWidth','scratchCardHeight','scratchRevealThreshold','scratchDifficulty','maxUses','discount'] as const
+    'scratchCardWidth','scratchCardHeight','scratchRevealThreshold','scratchDifficulty','maxUses','discount','game'] as const
   const patch: Record<string, unknown> = {}
   for (const key of EDITABLE) {
     if (key in body) patch[key] = body[key]
   }
+  if ('game' in patch && !parseCodeGame(patch.game)) return NextResponse.json({ error: 'Unknown game' }, { status: 400 })
   if ('discount' in patch) {
     const d = patch.discount as { cents?: unknown; percent?: unknown; type?: unknown } | null
     const cents = Math.round(Number(d?.cents)), percent = Math.round(Number(d?.percent))

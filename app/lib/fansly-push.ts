@@ -11,7 +11,7 @@ export interface PushSub {
 
 const KV_KEY = 'reokiy:fansly-push'
 const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
-const FILE = path.join(DATA_DIR, 'fansly-push.json')
+const FILE = path.join(/* turbopackIgnore: true */ DATA_DIR, 'fansly-push.json')
 
 export const MAX_SUBS = 5000
 

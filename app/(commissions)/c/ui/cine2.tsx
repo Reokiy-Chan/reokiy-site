@@ -14,10 +14,11 @@ import type { GateInfo } from '../../../lib/commissions/queue'
 import { canReach, priceLines, totalCents, ideaBoothIds, defaultValues, emptyDraft } from '../../../lib/commissions/price'
 import type { Draft, Field, Line, Opt, Promo, ShopConfig, TypeConfig } from '../../../lib/commissions/types'
 
+import { artList } from '../../../(site)/content/art'
 import './cine2.css'
 
 
-const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.jpg`)
+const PICS = artList(7)
 const ALLP = PICS
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 
@@ -543,11 +544,15 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
     setBusy(false)
     if (!r.ok) setErr(r.error ?? 'something went wrong')
     else if (r.waitlisted) setGateNow({ ...gate, state: 'waiting', place: r.place, waiting: gate.waiting + 1 })
-    else setSent({ number: r.number, spot: `#${r.ahead + 1} in line · eta about ${r.estimate} days` })
+    else {
+      setSent({ number: r.number, spot: `#${r.ahead + 1} in line · eta about ${r.estimate} days` })
+      // the order exists now: the nav pill and the profile menu show it right away, not when this popup closes
+      window.dispatchEvent(new CustomEvent('ck:sent', { detail: { id: String(r.id ?? r.number), number: r.number } }))
+    }
   }
   const close = () => {
     setOpen(false)
-    if (sent) { window.dispatchEvent(new CustomEvent('ck:sent', { detail: { id: String(sent.number), number: sent.number } })); setGateNow({ ...gate, state: 'limit', order: sent.number }); setSent(null); setMine(emptyDraft()); setMyStep(0) }
+    if (sent) { setGateNow({ ...gate, state: 'limit', order: sent.number }); setSent(null); setMine(emptyDraft()); setMyStep(0) }
   }
   const last = stepNames(config, mine).length - 1
   // full: quotes take no slot until accepted, so they still go through; closed, banned and limit block everything
@@ -569,7 +574,7 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
               </li>
             ))}
           </ol>
-          <button className="ghost" onClick={() => setOpen(true)}>skip, let me do it →</button>
+          <button className="ghost" onClick={() => { setMine(emptyDraft()); setMyStep(0); setOpen(true) }}>skip, let me do it →</button>
         </div>
         <div className="cbox" ref={box}>
           <MascotSlot id="cs-order" w={200} h={200} shot="bust" className="om" />

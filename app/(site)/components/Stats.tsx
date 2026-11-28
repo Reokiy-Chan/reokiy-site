@@ -5,6 +5,7 @@ import { reducedMotion, wait } from '../lib/motion'
 import { useScrollProgress } from '../lib/useScrollProgress'
 import MascotSlot from './MascotSlot'
 import Odometer from './Odometer'
+import { art } from '../content/art'
 import '../styles/sections/stats.css'
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
@@ -129,9 +130,18 @@ export default function Stats() {
     let fl: HTMLElement | null = null
     const step = k
     const cap = (text: string) => live && setSay({ text, k: step })
+    // no scrolling until she has thrown the number away (safety release after 12 s)
+    const block = (e: Event) => e.preventDefault()
+    const keys = (e: KeyboardEvent) => { if ([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'End', 'Home'].includes(e.key)) e.preventDefault() }
+    addEventListener('wheel', block, { passive: false })
+    addEventListener('touchmove', block, { passive: false })
+    addEventListener('keydown', keys)
+    const unlock = () => { removeEventListener('wheel', block); removeEventListener('touchmove', block); removeEventListener('keydown', keys); clearTimeout(safety) }
+    const safety = setTimeout(unlock, 12000)
     run.current = {
       stop: () => {
         live = false
+        unlock()
         fl?.remove()
         mascot.getAnimations().forEach((a) => a.cancel())
       },
@@ -185,6 +195,7 @@ export default function Stats() {
       fl.remove()
       cap('Dusts off her hands. Smug. Pretends it never existed.')
       thrown.current = true
+      unlock()
       run.current = null
     })().catch(() => {
       run.current?.stop()
@@ -224,7 +235,7 @@ export default function Stats() {
           {ROWS.map((row, r) => (
             <div className={r % 2 ? 'mrow rev' : 'mrow'} key={r} style={{ '--s': `${row.s}s` } as CSSProperties}>
               {[0, 1].flatMap((rep) =>
-                row.tiles.map((t, i) => <i key={`${rep}-${i}`} style={{ backgroundImage: `url(/images/journey/s_bg${t.n}.jpg)`, backgroundPosition: t.pos }} />),
+                row.tiles.map((t, i) => <i key={`${rep}-${i}`} style={{ backgroundImage: `url(${art(t.n)})`, backgroundPosition: t.pos }} />),
               )}
             </div>
           ))}

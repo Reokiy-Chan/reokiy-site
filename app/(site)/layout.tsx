@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Gabarito, Onest } from 'next/font/google'
 
 const gabarito = Gabarito({ subsets: ['latin'], weight: ['500', '700', '900'], variable: '--font-gabarito', display: 'swap' })
-const onest = Onest({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-onest', display: 'swap' })
+const onest = Onest({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-onest', display: 'swap' })
 
 export const metadata: Metadata = {
   title: 'reokiy • links',
@@ -27,8 +27,8 @@ export const metadata: Metadata = {
     images: ['/images/logo.png'],
   },
   icons: {
-    icon: '/images/logo.png',
-    apple: '/images/logo.png',
+    icon: '/images/icon-64.png',
+    apple: '/images/icon-192.png',
   },
   robots: {
     index: true,

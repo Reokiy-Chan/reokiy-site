@@ -8,7 +8,7 @@ const onest = Onest({ subsets: ['latin'], weight: ['400', '500', '600'], variabl
 export const metadata: Metadata = {
   title: 'reokiy • commissions',
   description: 'custom avatar edits, photo sets and videos by reokiy.',
-  icons: { icon: '/images/logo.png', apple: '/images/logo.png' },
+  icons: { icon: '/images/icon-64.png', apple: '/images/icon-192.png' },
 }
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, maximumScale: 5 }

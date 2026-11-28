@@ -7,6 +7,8 @@ import MascotLayer from '../../../(site)/components/MascotLayer'
 import MascotSlot from '../../../(site)/components/MascotSlot'
 import { setPose } from '../../../(site)/mascot/director'
 import { say } from '../../../(site)/mascot/bubble'
+import { getLoad, onLoad, type MascotLoad } from '../../../(site)/mascot/progress'
+import LoginLoader from './LoginLoader'
 import { safeAdminNext } from '@/app/lib/adminNext'
 import '../../../(site)/styles/base.css'
 import './login.css'
@@ -31,6 +33,8 @@ export default function AdminLogin() {
   const [err, setErr] = useState('')
   const [n, setN] = useState(0) // bumps on every failure, restarts the shake
   const [who, setWho] = useState('')
+  const [pw, setPw] = useState(false) // a password field has the focus
+  const [load, setLoad] = useState<MascotLoad>(() => getLoad())
   const pass = useRef<HTMLDivElement>(null)
   const fresh = useRef<HTMLInputElement>(null)
   // shake the pass without remounting it, so the focused field keeps focus
@@ -42,6 +46,16 @@ export default function AdminLogin() {
     const t = setTimeout(() => say('no badge, no studio', { ms: 2600 }), 900)
     return () => clearTimeout(t)
   }, [])
+
+  useEffect(() => onLoad(setLoad), [])
+
+  // while a password is being typed she looks away (hands up, head turned); she is back when the field is empty or loses focus
+  const hiding = pw && (p.length > 0 || p2.length > 0)
+  useEffect(() => {
+    if (st !== 'typing' && st !== 'idle') return
+    if (hiding) { setPose('blush'); say('i’m not looking!', { ms: 1800 }) }
+    else if (st === 'typing') setPose(u || p || p2 ? 'readTag' : 'idle')
+  }, [hiding, st, u, p, p2])
 
   const go = (s: St) => { setSt(s); ACT[s]?.() }
   const fail = (msg: string) => { setErr(msg); shake(); go('wrong') }
@@ -109,10 +123,18 @@ export default function AdminLogin() {
     }
   }
 
+  // the bar: fills while the 3D studio loads, sweeps while a sign-in is checked, completes when she stamps the pass
+  const warming = load.state === 'pending' || load.state === 'loading'
+  const mode = st === 'ok' ? 'done' : st === 'busy' || st === 'key' ? 'sweep' : warming ? 'warm' : 'off'
+  const loadText = st === 'ok' ? 'opening the studio…' : st === 'busy' ? 'checking your pass…' : st === 'key' ? 'waiting for your key…' : warming ? 'warming up the studio…' : ''
+
   const first = !!who
   useEffect(() => { if (first) fresh.current?.focus() }, [first])
   return (
     <main id="lg" className={`s-${st}`}>
+      <LoginLoader />
+      <div className="lgload" data-mode={mode} role="progressbar" aria-label={loadText || undefined} aria-hidden={mode === 'off'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={mode === 'warm' ? Math.round(load.pct) : mode === 'done' ? 100 : undefined}><i style={mode === 'warm' ? { width: `${Math.max(6, load.pct)}%` } : undefined} /></div>
+      {loadText && <span className="lgloadtxt" aria-live="polite">{loadText}</span>}
       <a className="lglogo" href="/">reokiy</a>
       <div className="onair" aria-hidden="true"><i />on air</div>
       <div className="stage">
@@ -125,14 +147,14 @@ export default function AdminLogin() {
             </div>
             {first ? (
               <form className="lgform" onSubmit={setup}>
-                <label><span>new password</span><input type="password" value={p} onChange={(e) => typed(setP)(e.target.value)} autoComplete="new-password" ref={fresh} /></label>
-                <label><span>once more</span><input type="password" value={p2} onChange={(e) => typed(setP2)(e.target.value)} autoComplete="new-password" /></label>
+                <label><span>new password</span><input type="password" value={p} onChange={(e) => typed(setP)(e.target.value)} onFocus={() => setPw(true)} onBlur={() => setPw(false)} autoComplete="new-password" ref={fresh} /></label>
+                <label><span>once more</span><input type="password" value={p2} onChange={(e) => typed(setP2)(e.target.value)} onFocus={() => setPw(true)} onBlur={() => setPw(false)} autoComplete="new-password" /></label>
                 <button className="btnp" type="submit" disabled={st === 'busy'}>{st === 'busy' ? 'printing…' : 'print my pass'}</button>
               </form>
             ) : (
               <form className="lgform" onSubmit={login}>
                 <label><span>username</span><input value={u} onChange={(e) => typed(setU)(e.target.value)} placeholder="root" autoComplete="username" /></label>
-                <label><span>password</span><input type="password" value={p} onChange={(e) => typed(setP)(e.target.value)} autoComplete="current-password" /></label>
+                <label><span>password</span><input type="password" value={p} onChange={(e) => typed(setP)(e.target.value)} onFocus={() => setPw(true)} onBlur={() => setPw(false)} autoComplete="current-password" /></label>
                 <button className="btnp" type="submit" disabled={st === 'busy' || st === 'key' || !p}>{st === 'busy' ? 'checking…' : 'let me in'}</button>
                 <button className="lgkey" type="button" onClick={key} disabled={st === 'key' || st === 'busy'}>
                   {st === 'key' ? 'waiting for your key…' : 'use my security key'}

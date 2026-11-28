@@ -1,4 +1,5 @@
 'use client'
+import { markReturning } from '../lib/returning'
 import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_RAFFLE, DISCORD_INVITE } from '../content/raffles'
 import { backend, type RaffleSession } from '../lib/backend'
@@ -82,6 +83,7 @@ export default function RafflePopup({ open, onClose, origin, raffleId, prize, en
     if (!s.user) {
       // Not logged in yet: off to Discord, which returns to the raffle section.
       try {
+        markReturning()
         location.href = backend.discordLoginUrl(`${location.pathname}#raffles`)
       } catch {
         setError(TXT_ERR.fail)

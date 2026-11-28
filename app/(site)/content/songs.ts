@@ -1,3 +1,4 @@
+import { artList } from './art'
 export interface Track {
   title: string
   cover: string
@@ -10,7 +11,7 @@ export const ARTIST = 'Mikel · Zelda & Chill (lofi)'
 export const CRATE_MAX = 5
 
 /** Covers in crate order (mockup: bg5 bg6 bg3 bg4 bg1). */
-const COVERS = ['bg5', 'bg6', 'bg3', 'bg4', 'bg1', 'bg2', 'bg7'].map((n) => `/images/journey/${n}.jpg`)
+const COVERS = artList(7, 7)
 
 /** Mockup titles in crate order; used for the sleeves when /api/songs gives nothing, and to order real files. */
 const ORDER = ['Fairy Fountain', 'Lost Woods', 'Gerudo Valley', 'Song of Storms', 'Late Night']

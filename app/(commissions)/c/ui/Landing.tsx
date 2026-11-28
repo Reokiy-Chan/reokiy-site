@@ -51,6 +51,24 @@ export default function Landing({ config: served, gated, client, draft, startOpe
     if (!gateOpen && !auto.current && mine0 && new URLSearchParams(location.search).has('o')) { auto.current = true; setTimeout(open, 1200) }
     return () => { window.removeEventListener('ck:order', open); window.removeEventListener('ck:sent', sent) }
   }, [mine0, gateOpen])
+  // keep "your order" fresh without a reload: after sending, when you come back to the tab, and every 30 s while it is open
+  const signedIn = !!client
+  useEffect(() => {
+    if (!signedIn) return
+    let stop = false
+    const sync = () => {
+      if (document.visibilityState !== 'visible') return
+      fetch('/api/me', { cache: 'no-store' }).then((r) => r.json()).then((d: { me?: { orders: { id: string; number: number; news: number }[] } | null }) => {
+        const o = d.me?.orders?.[0]
+        if (stop || !o) return
+        setMine((m) => (m && m.id === o.id && m.number === o.number && m.unread === o.news ? m : { id: o.id, number: o.number, unread: m?.id === o.id && pop.open ? 0 : o.news }))
+      }).catch(() => {})
+    }
+    const t = setInterval(sync, 30_000)
+    document.addEventListener('visibilitychange', sync)
+    window.addEventListener('ck:sent', sync)
+    return () => { stop = true; clearInterval(t); document.removeEventListener('visibilitychange', sync); window.removeEventListener('ck:sent', sync) }
+  }, [signedIn, pop.open])
   return (
     <ProductsProvider value={products}>
       <ConfigProvider value={{ config, client, estimates, offset }}>

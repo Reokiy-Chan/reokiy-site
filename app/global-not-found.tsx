@@ -18,7 +18,7 @@ export default function GlobalNotFound() {
     <html lang="en" className={`${gabarito.variable} ${onest.variable}`} suppressHydrationWarning>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
-        <link rel="icon" href="/images/logo.png" type="image/png" />
+        <link rel="icon" href="/images/icon-64.png" type="image/png" />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>

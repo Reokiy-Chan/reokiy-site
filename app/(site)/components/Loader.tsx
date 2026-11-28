@@ -30,6 +30,7 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
   const sheet = useRef<HTMLDivElement>(null)
   const count = useRef<HTMLSpanElement>(null)
   const bar = useRef<HTMLElement>(null)
+  const hint = useRef<HTMLSpanElement>(null)
   const done = useRef(onDone)
   done.current = onDone
   const [intro, setIntro] = useState(false)
@@ -115,8 +116,9 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
       if (real) {
         n = Math.min(100, Math.max(n, n + Math.ceil((l.pct - n) * 0.06)))
         show(n)
+        if (l.state !== 'ready' && Date.now() - t0 >= 9500 && hint.current) hint.current.textContent = 'still waking her up…'
         if (l.state === 'ready' && Date.now() - t0 >= 1200 && n >= 100) introOn.current ? autoBoop() : end()
-        else if (l.state !== 'ready' && Date.now() - t0 >= 9500) end()
+        else if (l.state !== 'ready' && Date.now() - t0 >= 45000) end() // she is worth the wait: only give up (and go on without her) after 45 s; a failed load flips to 'off' on its own
       } else {
         n = Math.min(100, n + Math.ceil(Math.random() * 6))
         show(n)
@@ -179,7 +181,7 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
       <div className="word" id="lword" ref={word}>
         {[...'reokiy'].map((c, i) => <span key={i}>{c}</span>)}
       </div>
-      <span className="hint" aria-live="polite">{booped ? 'bonk ♡' : 'loading her world…'}</span>
+      <span className="hint" aria-live="polite" ref={hint}>{booped ? 'bonk ♡' : 'loading her world…'}</span>
       {intro && <MascotSlot id="lgm" intro shot={LAY.shot} w={LAY.w} h={LAY.h} label="" style={{ left: LAY.left, top: LAY.top }} />}
       <span className="count" id="lcount" ref={count}>00</span>
       <div className="bar"><i id="lbar" ref={bar} /></div>

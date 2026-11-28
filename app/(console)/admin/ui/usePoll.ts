@@ -2,13 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+const NOW = /"now":(\d+),?/
+
 /** Fetch on mount and every `ms` while the tab is visible; pauses when hidden, refetches on visible. */
-export function usePoll<T>(url: string, ms: number): { data: T | null; error: boolean; refresh(): void } {
+export function usePoll<T>(url: string, ms: number): { data: T | null; error: boolean; status: number | null; refresh(): void } {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState(false)
+  /** the HTTP status of the last failed answer (401 signed out, 403 not allowed), or null for a network failure / success */
+  const [status, setStatus] = useState<number | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const alive = useRef(true)
   const inflight = useRef<AbortController | null>(null)
+  const last = useRef<string | null>(null)
+  const lastNow = useRef(0)
   const loop = useRef<() => void>(() => {})
 
   const load = useCallback(async () => {
@@ -17,12 +23,19 @@ export function usePoll<T>(url: string, ms: number): { data: T | null; error: bo
     inflight.current = ac
     try {
       const res = await fetch(url, { cache: 'no-store', signal: ac.signal })
-      if (!res.ok) throw new Error(String(res.status))
-      const d = (await res.json()) as T
-      if (alive.current && inflight.current === ac) { setData(d); setError(false) }
+      if (!res.ok) { if (alive.current) { setStatus(res.status); setError(true) } return }
+      const txt = await res.text()
+      if (alive.current && inflight.current === ac) {
+        // an unchanged answer keeps the same object: no re-render of the room (and of every module under it) every poll
+        // (a server clock field alone counts as a change only once it has moved 30 s: countdowns still tick)
+        const key = txt.replace(NOW, '')
+        const now = Number(NOW.exec(txt)?.[1] ?? 0)
+        if (key !== last.current || now - lastNow.current >= 30_000) { last.current = key; lastNow.current = now; setData(JSON.parse(txt) as T) }
+        setError(false); setStatus(null)
+      }
     } catch (e) {
       if ((e as Error)?.name === 'AbortError') return
-      if (alive.current) setError(true)
+      if (alive.current) { setError(true); setStatus(null) }
     }
   }, [url])
 
@@ -48,5 +61,5 @@ export function usePoll<T>(url: string, ms: number): { data: T | null; error: bo
   }, [load, ms])
 
   const refresh = useCallback(() => { loop.current() }, [])
-  return { data, error, refresh }
+  return { data, error, status, refresh }
 }

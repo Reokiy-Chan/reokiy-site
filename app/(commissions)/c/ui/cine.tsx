@@ -5,11 +5,12 @@ import { useEffect, useRef, useState } from 'react'
 import MascotSlot from '../../../(site)/components/MascotSlot'
 import { usePin, useSeen, Split, setPose, say, STEPS, type Pose } from './kit'
 import { glideTo } from '../../../(site)/lib/motion'
+import { artList } from '../../../(site)/content/art'
 import ProfileMenu from '../../../(site)/components/ProfileMenu'
 import './cine.css'
 
-const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.jpg`)
-const HERO_PICS = ['VRChat_2026-07-05_18-53-35.553_3840x2160.webp', 'VRChat_2026-08-16_02-41-01.227_3840x2160.webp', 'VRChat_2026-08-22_19-07-36.882_3840x2160.webp', 'VRChat_2026-08-28_02-22-02.600_3840x2160.webp', 'VRChat_2026-09-01_20-29-02.868_3840x2160.webp'].map((f) => `/images/bg/${f}`)
+const PICS = artList(7)
+const HERO_PICS = artList(5, 7)
 const ALL = [...PICS, ...HERO_PICS]
 const ROW = (row: number) => ALL.map((_, k) => ALL[(k * 3 + row * 2) % ALL.length])
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
@@ -372,7 +373,6 @@ export function Constellation() {
         <span>{String(cur + 1).padStart(2, '0')} / {String(N).padStart(2, '0')}</span>
         <button onClick={() => go(cur + 1)} aria-label="next review">→</button>
       </div>
-      <a className="leave" href="#login">got your code? leave yours →</a>
       <span className="drag" aria-hidden="true">drag to spin</span>
       <MascotSlot id="cs-rev" w={240} h={420} shot="full" className="rvm" />
     </section>

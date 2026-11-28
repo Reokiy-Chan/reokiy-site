@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { HomeData } from '../lib/types'
+import AccountModal from './AccountModal'
 
 interface Props {
   status: HomeData['status']
@@ -19,6 +20,7 @@ export default function TopBar({ status, say, toast }: Props) {
   const [busy, setBusy] = useState(false)
   const [me, setMe] = useState<Me>({})
   const [menu, setMenu] = useState(false)
+  const [account, setAccount] = useState(false)
   const airRef = useRef<HTMLButtonElement>(null)
   const noRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -100,12 +102,12 @@ export default function TopBar({ status, say, toast }: Props) {
         </button>
         {menu && (
           <div className="menu" role="menu">
-            <a role="menuitem" href="/admin/classic/account">account</a>
-            <a role="menuitem" href="/admin/classic">old room</a>
+            <button type="button" role="menuitem" onClick={() => { setMenu(false); setAccount(true) }}>account</button>
             <button type="button" role="menuitem" onClick={logout}>log out</button>
           </div>
         )}
       </div>
+      {account && <AccountModal onClose={() => setAccount(false)} onSaved={(p) => setMe((m) => ({ ...m, ...p }))} say={say} />}
     </div>
   )
 }

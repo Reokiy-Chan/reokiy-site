@@ -1,0 +1,4 @@
+{"H":0,"canv":["mascot3d:880x1298"],"sections":[["MAIN#lg",0,900],["DIV#lgm",201,590],["CANVAS#mascot3d",-153,1298]]}
+LOAD {"longtasks":13,"lt50":13,"ltWorst":5844,"ltTotal":9656,"frames":180,"f32":19,"f100":10,"f250":4,"fWorst":6312,"loaf":16,"loafWorst":6311}
+slow-down 210ms {"longtasks":1,"lt50":1,"ltWorst":65,"ltTotal":65,"frames":4,"f32":4,"f100":0,"f250":0,"fWorst":67,"loaf":2,"loafWorst":54}
+LT>100: 122+152 420+341 900+298 1259+442 1942+190 2226+107 2824+1566 5840+469 6310+5844

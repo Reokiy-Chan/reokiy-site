@@ -27,7 +27,7 @@ export function getRpConfig(): { rpID: string; origin: string } {
 
 const CHALLENGE_TTL = 120
 const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
-const CHALLENGE_FILE = path.join(DATA_DIR, 'webauthn_challenges.json')
+const CHALLENGE_FILE = path.join(/* turbopackIgnore: true */ DATA_DIR, 'webauthn_challenges.json')
 
 type ChallengeStore = Record<string, { challenge: string; meta?: string; exp: number }>
 

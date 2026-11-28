@@ -10,6 +10,7 @@ import PushButton from './PushButton'
 import { StepBody, OrderSum, stepNames, useCfg } from './cine2'
 import type { Ev, Order } from '../../../lib/commissions/queue'
 import type { Draft } from '../../../lib/commissions/types'
+import { art } from '../../../(site)/content/art'
 import './orderpop.css'
 
 const LOGO = '/images/logo-1024.webp'
@@ -182,7 +183,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
         {fx === 'stamp' && <span className="bigstamp">paid ♡</span>}
         {fx === 'plane' && <span className="plane" />}
         {fx === 'code' && <span className="flycode">{v.delivery?.code ?? num}</span>}
-        <div className={`curtain ${previewOpen ? 'open' : ''}`} style={{ backgroundImage: `url(/images/journey/bg6.jpg)` }}><i /><i /></div>
+        <div className={`curtain ${previewOpen ? 'open' : ''}`} style={{ backgroundImage: `url(${art(5)})` }}><i /><i /></div>
         <MascotSlot id="cs-pop" w={190} h={268} shot="full" className="popm" style={{ left: `${34 + pos * 34}%` }} />
         <ol className="horizon">
           {statuses.map((s, k) => <li key={s.id} className={k < idx ? 'done' : k === idx ? 'now' : ''} style={{ left: `${8 + (k / Math.max(1, statuses.length - 1)) * 76}%` }}><i /><span>{s.label}</span></li>)}

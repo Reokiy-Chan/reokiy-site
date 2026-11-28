@@ -1,0 +1,53 @@
+height 19788 [["home",0,900],["avatars",900,1800],["journey",1800,8100],["collabs",8100,11880],["stats",11880,16920],["commissions",16920,17820],["raffles",17820,18720],["music",18720,19620],["links",19620,20688],["footer",0,0]]
+== slow-down 46495ms {"longtasks":2,"lt50":2,"ltWorst":85,"ltTotal":152,"frames":1841,"f32":837,"f100":9,"f250":2,"fWorst":283,"loaf":21,"loafWorst":285}
+   home         {"n":72,"f32":18,"f100":3,"worst":283}
+   avatars      {"n":87,"f32":17,"f100":0,"worst":50}
+   journey      {"n":671,"f32":88,"f100":0,"worst":83}
+   collabs      {"n":270,"f32":265,"f100":0,"worst":50}
+   stats        {"n":414,"f32":414,"f100":2,"worst":167}
+   commissions  {"n":94,"f32":9,"f100":3,"worst":267}
+   raffles      {"n":101,"f32":4,"f100":0,"worst":34}
+   music        {"n":102,"f32":1,"f100":1,"worst":183}
+   links        {"n":30,"f32":21,"f100":0,"worst":50}
+   LT 57125 85ms y=13860 stats host=sm twin=
+== fast-up 7854ms {"longtasks":0,"lt50":0,"ltWorst":0,"ltTotal":0,"frames":336,"f32":134,"f100":0,"f250":0,"fWorst":50,"loaf":0,"loafWorst":0}
+   links        {"n":9,"f32":0,"f100":0,"worst":17}
+   music        {"n":15,"f32":10,"f100":0,"worst":33}
+   raffles      {"n":12,"f32":4,"f100":0,"worst":33}
+   commissions  {"n":20,"f32":0,"f100":0,"worst":17}
+   stats        {"n":97,"f32":11,"f100":0,"worst":33}
+   collabs      {"n":68,"f32":24,"f100":0,"worst":50}
+   journey      {"n":83,"f32":76,"f100":0,"worst":34}
+   avatars      {"n":16,"f32":6,"f100":0,"worst":34}
+   home         {"n":16,"f32":3,"f100":0,"worst":33}
+== fast-down 7695ms {"longtasks":0,"lt50":0,"ltWorst":0,"ltTotal":0,"frames":343,"f32":118,"f100":0,"f250":0,"fWorst":50,"loaf":0,"loafWorst":0}
+   home         {"n":13,"f32":0,"f100":0,"worst":17}
+   avatars      {"n":17,"f32":5,"f100":0,"worst":33}
+   journey      {"n":120,"f32":11,"f100":0,"worst":50}
+   collabs      {"n":62,"f32":33,"f100":0,"worst":33}
+   stats        {"n":67,"f32":63,"f100":0,"worst":34}
+   commissions  {"n":17,"f32":3,"f100":0,"worst":33}
+   raffles      {"n":20,"f32":1,"f100":0,"worst":33}
+   music        {"n":14,"f32":1,"f100":0,"worst":33}
+   links        {"n":13,"f32":1,"f100":0,"worst":33}
+GL slow>8ms 0 []
+PROF self
+  26263 (idle) @:-1:-1
+  8911 (program) @:-1:-1
+  2790 updateMatrixWorld @chunks/3a-l2l7-9kv15.js:0:65968
+  2698 multiplyMatrices @chunks/3a-l2l7-9kv15.js:0:52122
+  1447 uniform1fv @:-1:-1
+  1319 update @chunks/3a-l2l7-9kv15.js:35:4752
+  1248 upload @chunks/3a-l2l7-9kv15.js:185:15404
+  1115 tick @:10:15
+  1020 getParameters @chunks/3a-l2l7-9kv15.js:207:4295
+  839 setSize @chunks/3a-l2l7-9kv15.js:231:246227
+LOAF top:
+  27892 285 bd 0 []
+  67355 267 bd 0 []
+  71589 180 bd 0 []
+  66287 164 bd 0 []
+  58070 164 bd 0 []
+  26531 162 bd 0 []
+  57124 118 bd 67 [{"d":85.5,"inv":"TimerHandler:setTimeout","it":"user-callback","fn":"l","url":"static/chunks/39vlw-moh-lki.js","cl":28520,"fd":0},{"d":6.300000004470348,"inv":"FrameRequestCallback","it":"user-callback","fn":"tH","url":"static/chunks/2_tlz40rk4yxa.js","cl":9307,"fd":0}]
+  67037 115 bd 0 []

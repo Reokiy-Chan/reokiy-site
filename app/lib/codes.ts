@@ -5,6 +5,7 @@ import { withLock } from './commissions/lock'
 import type { Line } from './commissions/types'
 import { getConfig } from './commissions/config'
 import { promoBlocks } from './commissions/promos'
+import type { CodeGame } from './games'
 // ─── Types ─────────────────────────────────────────────────────────────────
 
 export type RewardType = 'link' | 'text' | 'image' | 'fansly' | 'discount'
@@ -37,6 +38,8 @@ export interface RedeemCode {
   rewardTitle?: string
   // commission discount: euros or a percent off, optionally for one commission type
   discount?: { cents?: number; percent?: number; type?: string }
+  // how the reveal is staged: one of the minigames, 'random', or 'classic' (gift box / scratch wrap below; also what no value means)
+  game?: CodeGame
   // Gift box
   giftAnimation?: boolean
   giftStyle?: GiftStyle        // 'modern' (default) or 'legacy' (old aspect)
@@ -69,7 +72,7 @@ export interface RedeemCode {
 const KV_KEY = 'reokiy:codes'
 
 const DATA_DIR   = process.env.CODES_DATA_DIR ?? (process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data'))
-const CODES_FILE = path.join(DATA_DIR, 'codes.json')
+const CODES_FILE = path.join(/* turbopackIgnore: true */ DATA_DIR, 'codes.json')
 
 function fsRead(): RedeemCode[] {
   try {

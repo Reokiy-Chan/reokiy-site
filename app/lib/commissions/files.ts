@@ -9,7 +9,7 @@ export type FileMeta = { id: string; clientId: string; orderId?: string; kind: '
 export type Owner = { orderId?: string; clientId: string; kind?: FileMeta['kind'] }
 
 const DIR = path.join(/* turbopackIgnore: true */ process.cwd(), 'data', 'commissions', 'files')
-const onDisk = (id: string) => path.join(DIR, id)
+const onDisk = (id: string) => path.join(/* turbopackIgnore: true */ DIR, id)
 
 export async function putPrivate(buf: Buffer, contentType: string, owner: Owner, wm?: number): Promise<string> {
   if (owner.kind === 'preview' && !wm) throw new Error('previews are stored through putPreview, watermarked')

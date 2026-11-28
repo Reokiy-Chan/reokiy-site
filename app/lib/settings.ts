@@ -28,7 +28,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
 
 const KV_KEY = 'reokiy:settings'
 const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
-const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json')
+const SETTINGS_FILE = path.join(/* turbopackIgnore: true */ DATA_DIR, 'settings.json')
 
 function fsRead(): SiteSettings {
   try {

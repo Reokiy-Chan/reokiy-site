@@ -7,6 +7,7 @@ import { appendEvent, recordThreat, noTok } from '@/app/lib/events'
 import { recordCode } from '@/app/lib/daily'
 import { geoFromHeaders, placeLabel } from '@/app/lib/geo'
 import { pseudonymizeIp } from '@/app/lib/data'
+import { resolveGame } from '@/app/lib/games'
 import { readSettings, attackRateLimit, getTrueClientIp } from '@/app/lib/settings'
 
 export async function POST(req: NextRequest) {
@@ -68,6 +69,8 @@ export async function POST(req: NextRequest) {
     rewardType:        entry.rewardType,
     rewardContent:     entry.rewardContent,
     rewardTitle:       entry.rewardTitle ?? null,
+    // which minigame stages the reveal ('random' is drawn here; 'classic' = the gift box / scratch wrap below)
+    game:              resolveGame(entry.game),
     // Gift box
     giftAnimation:     entry.giftAnimation    ?? false,
     giftStyle:         entry.giftStyle        ?? 'modern',

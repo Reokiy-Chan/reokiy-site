@@ -14,6 +14,18 @@ const RANGE_LABEL: Record<Range, string> = { '7d': '7 days', '30d': '30 days', '
 const COLORS: Record<string, string> = { x: '#f0a0b8', discord: '#8b95ff', fansly: '#3fb6ff', youtube: '#ff5a5a', bluesky: '#0085ff', twitch: '#9b59b6' }
 const ORDER = ['x', 'discord', 'fansly', 'youtube', 'bluesky', 'twitch']
 
+/** A follower count that falls to a fraction of the next one is a typo or test value, not a real day: it is left out of the lines and the totals. */
+function cleanSeries(vals: (number | null)[]): (number | null)[] {
+  const out = vals.map(v => (v != null && Number.isFinite(v) && v >= 0 ? v : null))
+  for (let i = 0; i < out.length; i++) {
+    const v = out[i]
+    if (v == null) continue
+    const next = out.slice(i + 1).find((x): x is number => x != null)
+    if (next != null && v > Math.max(next, 1) * 20) out[i] = null
+  }
+  return out
+}
+
 function ageLabel(platform: string, updated: string | null): string {
   if (!updated) return `${platform} · update me`
   const t = Date.parse(updated)
@@ -68,14 +80,20 @@ export default function ConsoleStats() {
       const pts = data.socials.find(s => s.platform === p)?.points ?? []
       const byDate = new Map(pts.map(q => [q.date, q.count]))
       let last: number | null = null
-      const values = dates.map(dt => { const v = byDate.get(dt); if (v != null) last = v; return last })
+      const values = cleanSeries(dates.map(dt => { const v = byDate.get(dt); if (v != null) last = v; return last }))
       const man = data.manual.find(m => m.platform === p)
-      const latest = man?.count ?? (pts.length ? pts[pts.length - 1].count : null)
+      const known = values.filter((v): v is number => v != null)
+      const latest = man?.count ?? (known.length ? known[known.length - 1] : null)
       return { key: p, color: COLORS[p] ?? '#f0a0b8', values, hidden: !!hide[p], latest, hasLine: pts.length > 0 }
     })
-    let grown = 0
-    for (const s of data.socials) if (s.points.length > 1) grown += s.points[s.points.length - 1].count - s.points[0].count
-    return { series, dates, grown }
+    // followers now: the latest known count of every platform that has one. growth: only platforms with two real days to compare
+    let total = 0, counted = 0, grown = 0, compared = 0
+    for (const s of series) {
+      if (s.latest != null) { total += s.latest; counted++ }
+      const known = s.values.filter((v): v is number => v != null)
+      if (known.length > 1) { grown += known[known.length - 1] - known[0]; compared++ }
+    }
+    return { series, dates, total: counted ? total : null, counted, grown: compared ? grown : null }
   }, [data, hide])
 
   const staleCount = data ? data.manual.filter(m => m.stale || m.count == null).length : 0
@@ -104,24 +122,18 @@ export default function ConsoleStats() {
     } finally { setBusy(null) }
   }
 
-  const growth = social ? social.grown : 0
-  const growthTxt = `${fmtNum(Math.abs(growth))}`
-
   return (
     <>
       <Wall>
         <div className="pane statspane">
-          <div>
-            <div className="kick">the web · last {RANGE_LABEL[range]}</div>
-            <div className="sh">
-              <em>{web ? fmtNum(web.total) : '·'}</em> {metric}{' '}
-              {web && <small className={web.delta.startsWith('▼') ? 'down' : 'up'} style={{ fontSize: 16, letterSpacing: 0 }}>{web.delta}</small>}
+          <div className="statscol">
+            <div>
+              <div className="kick">the web · last {RANGE_LABEL[range]}</div>
+              <div className="sh">
+                <em>{web ? fmtNum(web.total) : '·'}</em> {metric}{' '}
+                {web && <small className={web.delta.startsWith('▼') ? 'down' : 'up'} style={{ fontSize: 16, letterSpacing: 0 }}>{web.delta}</small>}
+              </div>
             </div>
-          </div>
-          <div>
-            <div className="kick">your people · this year</div>
-            <div className="sh" style={{ fontSize: 34 }}>{growth < 0 ? '-' : '+'}<em>{growthTxt}</em> followers</div>
-          </div>
           <div className="box statsbox">
             <div className="row" style={{ gap: 6 }}>
               {METRICS.map(m => (
@@ -144,13 +156,24 @@ export default function ConsoleStats() {
                   key={`${metric}-${view.range}`}
                   series={[{ key: metric, color: '#f0a0b8', values: web.values }]}
                   labels={web.labels}
-                  height={230}
+                  height={220}
                   ariaLabel={`${metric} per day over ${view.days.length} days`}
                   unit={metric}
                 />
               )}
             </div>
           </div>
+          </div>
+          <div className="statscol">
+            <div>
+              <div className="kick">your people · all platforms</div>
+              <div className="sh">
+                <em>{social?.total != null ? fmtNum(social.total) : '·'}</em> followers{' '}
+                {social?.grown != null && social.grown !== 0 && <small className={social.grown < 0 ? 'down' : 'up'} style={{ fontSize: 16, letterSpacing: 0 }}>{social.grown < 0 ? '▼' : '▲'}{fmtNum(Math.abs(social.grown))} this year</small>}
+              </div>
+              {social && social.total == null && <small className="dim">no numbers fed yet. add them below ♡</small>}
+              {social && social.total != null && social.counted < social.series.length && <small className="dim">{social.series.length - social.counted} platform{social.series.length - social.counted > 1 ? 's' : ''} still waiting for a number</small>}
+            </div>
           <div className="box statsbox">
             <div className="row" style={{ gap: 6 }}>
               {social?.series.map(s => (
@@ -167,7 +190,7 @@ export default function ConsoleStats() {
                 <LineChart
                   series={social.series.map(s => ({ key: s.key, color: s.color, values: s.values, hidden: s.hidden }))}
                   labels={social.dates}
-                  height={200}
+                  height={220}
                   ariaLabel="growth since january per platform"
                   unit="followers"
                   normalize
@@ -175,6 +198,7 @@ export default function ConsoleStats() {
               )}
             </div>
             <small className="dim">growth since january, each line from its own start · tap a name to hide it</small>
+          </div>
           </div>
         </div>
       </Wall>

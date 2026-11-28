@@ -5,6 +5,7 @@ import { getPose, getTwinPose, onPose, onTwinPose, setPose, type Pose } from './
 import { direction, startBox, travel } from './travel'
 
 const FOV = 20
+const FIREFOX = typeof navigator !== 'undefined' && /Firefox\//.test(navigator.userAgent)
 const FIT = 1.04 // a little air around head-to-feet
 const FADE_MS = 100
 // fraction of the slot size the canvas adds on each side: room for arms, hair and big poses, so the box edge never
@@ -28,8 +29,113 @@ function clippers(el: HTMLElement): HTMLElement[] {
   return out
 }
 
+/**
+ * Runs `each` over `items` in time-boxed batches (about 5 ms of main thread, then yield), so a pile of texture uploads or
+ * similar sync GPU work never becomes one long frame (the gate animation would stutter). A hidden tab does not yield:
+ * timers are throttled there and nothing is animating anyway.
+ */
+async function chunked<T>(items: Iterable<T>, each: (item: T) => void, budgetMs = 5): Promise<void> {
+  let t0 = performance.now()
+  for (const it of items) {
+    each(it)
+    if (!document.hidden && performance.now() - t0 > budgetMs) {
+      await new Promise<void>((r) => setTimeout(r, 0))
+      t0 = performance.now()
+    }
+  }
+}
+
+/**
+ * Resolves once the GPU has run everything queued so far, without blocking the main thread (fence + timer poll).
+ * Firefox has no KHR_parallel_shader_compile: the first synchronous call after a pile of linkProgram calls (a link-status or
+ * uniform lookup, even a tiny bufferData) blocks until the GPU process has compiled all of them, measured at 1-6 s with the
+ * page frozen. Waiting on a fence first moves that wait off the main thread.
+ */
+function gpuIdle(r: import('three').WebGLRenderer): Promise<void> {
+  const gl = r.getContext() as WebGL2RenderingContext
+  const s = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  if (!s) return Promise.resolve()
+  gl.flush()
+  const t0 = performance.now()
+  return new Promise<void>((res) => {
+    const poll = () => {
+      if (document.hidden || performance.now() - t0 > 20000 || gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.SIGNALED) {
+        gl.deleteSync(s)
+        res()
+      } else setTimeout(poll, 6)
+    }
+    poll()
+  })
+}
+
+/** `n` animation frames (50 ms in a hidden tab, where rAF does not run): lets the compositor in between background GPU work. */
+const frames = (n: number) =>
+  new Promise<void>((res) => {
+    if (document.hidden) return void setTimeout(res, 50)
+    const f = () => (--n <= 0 ? res() : requestAnimationFrame(f))
+    requestAnimationFrame(f)
+  })
+
+type Progs = { getUniforms: () => unknown; getAttributes: () => unknown }
+const tick = () => new Promise<void>((r) => setTimeout(r, 0))
+/**
+ * Draws `root` one mesh at a time into a 64 px buffer, each on its own task. compile() never sees the programs of the shadow
+ * pass (default depth materials per skinning/morph variant), the skeleton textures or the geometry buffers: they would all be
+ * created inside the first real frame. One mesh per task keeps every stall to a single program link.
+ */
+async function warmDraw(r: import('three').WebGLRenderer, scene: import('three').Scene, camera: import('three').Camera, root: import('three').Object3D, stop: () => boolean, swap?: (on: boolean) => void, pace?: () => Promise<void>) {
+  const meshes: import('three').Object3D[] = []
+  root.traverse((o) => { if ((o as import('three').Mesh).isMesh) meshes.push(o) })
+  const was = meshes.map((m) => m.visible)
+  meshes.forEach((m) => (m.visible = false))
+  try {
+    r.setSize(64, 64, false)
+    for (const m of meshes) {
+      if (stop()) break
+      m.visible = true
+      swap?.(true)
+      try { r.render(scene, camera) } catch { /* best effort */ }
+      swap?.(false)
+      m.visible = false
+      await gpuIdle(r) // the next mesh's uploads and links never queue behind this one's on the main thread
+      if (pace) await pace()
+    }
+    r.clear()
+  } finally {
+    meshes.forEach((m, i) => (m.visible = was[i]))
+  }
+}
+
+/** Forces each linked program's lazy first-use setup (uniform and attribute lookup) in its own task, then the warm draw. */
+async function warmPrograms(r: import('three').WebGLRenderer, scene: import('three').Scene, camera: import('three').Camera, root: import('three').Object3D, stop: () => boolean) {
+  await chunked((r.info.programs ?? []) as unknown as Progs[], (p) => { p.getUniforms(); p.getAttributes() }, 1)
+  await tick()
+  await warmDraw(r, scene, camera, root, stop)
+}
+
+/**
+ * compileAsync() on a whole tree does all the shader assembly and link calls in one synchronous burst (hundreds of ms).
+ * One mesh per task keeps each burst small; programs shared between meshes are cache hits.
+ */
+async function compileChunked(r: import('three').WebGLRenderer, root: import('three').Object3D, camera: import('three').Camera, scene: import('three').Scene, pace?: () => Promise<void>) {
+  const meshes: import('three').Object3D[] = []
+  root.traverse((o) => { if ((o as import('three').Mesh).isMesh) meshes.push(o) })
+  const pending: Promise<unknown>[] = []
+  if (pace) {
+    // Background (twin) build: one mesh at a time, the GPU drained and two frames shown in between. Firefox links on the one thread that
+    // also composites, so a burst of links drops frames for seconds even though the page's own thread is free.
+    for (const m of meshes) {
+      pending.push(r.compileAsync(m, camera, scene))
+      await gpuIdle(r)
+      await pace()
+    }
+  } else await chunked(meshes, (m) => { pending.push(r.compileAsync(m, camera, scene)) }, 1)
+  await Promise.all(pending)
+  await gpuIdle(r) // every link finished: the uniform lookups that follow are instant instead of a multi-second freeze
+}
+
 /** Resolves to a dispose function. Rejects if WebGL or the load fails. */
-export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promise<() => void> {
+export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: boolean }): Promise<() => void> {
   setLoad({ state: 'loading', pct: 0, reduced: opts.reduced })
   try {
     return await run(canvas, opts)
@@ -39,9 +145,12 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
   }
 }
 
-async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promise<() => void> {
+async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: boolean }): Promise<() => void> {
   // Read once: life captures the rest pose at creation, so a later preference change is ignored until reload.
   const { reduced } = opts
+  // Lite (the admin console, which stays open for hours next to other work): no twin, the shadow map refreshed every 3rd frame,
+  // and 10 fps while the window is not focused.
+  const lite = !!opts.lite
   const THREE = await import('three')
   const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
   const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js')
@@ -55,6 +164,8 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
   renderer.autoClear = false
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.BasicShadowMap // the shader does its own PCSS
+  // The per-program info-log / link-status read is a synchronous GPU round trip (40-200 ms each x 41 programs): dev only.
+  renderer.debug.checkShaderErrors = process.env.NODE_ENV !== 'production'
 
   // Declared before anything can use them, so an early throw or a late observer callback never hits a TDZ.
   let disposed = false
@@ -125,17 +236,22 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     })
     // Shader programs don't depend on texture pixels: compile them (seconds for lil + PCSS) while the textures download.
     // Compiled with the scene's lights so the programs match the real render. No first-frame hitch.
-    const compiled = renderer.compileAsync(root, new THREE.PerspectiveCamera(FOV, 1, 0.1, 50), scene)
+    const cc = new THREE.PerspectiveCamera(FOV, 1, 0.1, 50)
+    const compiled = compileChunked(renderer, root, cc, scene)
     await texReady
-    // upload every texture now, before she is revealed, instead of on her first frame
+    await compiled // the GPU drained first: texture uploads would otherwise block behind the shader links
+    // upload every texture now, before she is revealed, instead of on her first frame (spread over several frames, not one freeze)
     const uploaded = new Set<import('three').Texture>()
     root.traverse((o) => {
       const m = (o as import('three').Mesh).material
       for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
         const u = (mat as import('three').ShaderMaterial).uniforms
-        if (u) for (const k in u) { const v = u[k]?.value as import('three').Texture | null; if (v?.isTexture && !uploaded.has(v)) { uploaded.add(v); renderer.initTexture(v) } }
+        if (u) for (const k in u) { const v = u[k]?.value as import('three').Texture | null; if (v?.isTexture) uploaded.add(v) }
       }
     })
+    await chunked(uploaded, (v) => renderer.initTexture(v), 4)
+    await gpuIdle(renderer) // mipmap generation and uploads are queued, not done: drain them under the loader, not in her first frames
+    if (disposed) throw new Error('disposed')
     scene.add(root)
     cleanups.push(() => {
       root.traverse((o) => {
@@ -192,7 +308,21 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
 
     await compiled
     if (disposed) throw new Error('disposed')
+    canvas.style.opacity = '0'
+    // First-use work, one program per task: uniform/attribute introspection of every linked program, then a tiny off-screen
+    // warm render (shadow map, skinning buffers). Without this all of it lands in her first real frame as one multi-second freeze.
+    await warmPrograms(renderer, scene, camera, root, () => disposed)
+    if (disposed) throw new Error('disposed')
     setLoad({ state: 'ready', pct: 100 })
+    if (lite) renderer.shadowMap.autoUpdate = false // after the warm draws: they need the shadow pass to build its programs
+    let fc = 0
+    let cost = 0 // moving average of one render call, ms
+    const draw = () => {
+      if (lite && fc++ % 3 === 0) renderer.shadowMap.needsUpdate = true
+      const t0 = performance.now()
+      renderer.render(scene, camera)
+      cost += ((performance.now() - t0) - cost) * 0.1
+    }
 
   canvas.style.opacity = '0'
   canvas.style.transition = reduced ? 'none' : `opacity ${FADE_MS}ms linear`
@@ -243,6 +373,12 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     for (const a of c) vis = inter(vis, toBox(a.getBoundingClientRect()))
     return { full, vis }
   }
+  // IntersectionObserver already knows (clipping ancestors included) which slots touch the viewport: skip the per-frame
+  // getBoundingClientRect walk for the rest. A slot the observer has not reported yet is measured as before.
+  const known = new WeakSet<HTMLElement>()
+  const inView = new WeakSet<HTMLElement>()
+  const byBody = new WeakMap<Element, HTMLElement>()
+  const offscreen = (el: HTMLElement) => known.has(el) && !inView.has(el)
   // Intro mode: while the page is locked (gate, loader) only slots marked data-intro draw, above the gate.
   const intro = () => document.body.classList.contains('locked')
   const pick = (): HTMLElement | null => {
@@ -253,6 +389,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     if (!inIntro)
       for (const el of slots().values()) {
         if (!el.hasAttribute('data-overlay') || el.hasAttribute('data-away') || el.hasAttribute('data-twin')) continue
+        if (offscreen(el)) continue
         const a = area(visible(el).vis)
         if (a > bestA) {
           best = el
@@ -265,6 +402,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
       if (inIntro !== el.hasAttribute('data-intro')) continue
       if (el.hasAttribute('data-away')) continue
       if (inIntro && getLoad().reduced) continue
+      if (offscreen(el)) continue
       const a = area(visible(el).vis)
       if (a > bestA) {
         best = el
@@ -372,6 +510,13 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     for (const el of slots().values()) if (el.hasAttribute('data-twin') && !el.hasAttribute('data-away')) return el
     return null
   }
+  // Firefox: between twin build steps, two frames, and no step while she is being scrolled past (the GPU is busy linking otherwise)
+  const twinPace = async () => {
+    await frames(2)
+    // also not while the capsule machine is on screen (Portfolio sets data-off on sections that are not)
+    const busy = () => performance.now() - lastScroll < 700 || document.getElementById('raffles')?.hasAttribute('data-off') === false
+    while (!disposed && busy()) await frames(6)
+  }
   const buildTwin = async () => {
     if (twin || disposed) return
     const { clone } = await import('three/examples/jsm/utils/SkeletonUtils.js')
@@ -389,6 +534,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     r.setClearColor(0x000000, 0)
     r.shadowMap.enabled = true
     r.shadowMap.type = THREE.BasicShadowMap
+    r.debug.checkShaderErrors = process.env.NODE_ENV !== 'production'
     const troot = clone(root)
     troot.visible = false
     scene.add(troot)
@@ -402,27 +548,24 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
       r.dispose()
       r.forceContextLoss()
     })
-    // compile collects materials synchronously: show only the twin for that call, then hand her back at once
-    root.visible = false
-    troot.visible = true
-    const p = r.compileAsync(scene, camera)
+    await compileChunked(r, troot, camera, scene, FIREFOX ? twinPace : undefined)
+    if (disposed) return
+    await chunked((r.info.programs ?? []) as unknown as Progs[], (pr) => { pr.getUniforms(); pr.getAttributes() }, 1)
+    if (disposed) return
+    await chunked(uploaded, (tex) => r.initTexture(tex), 4)
+    await gpuIdle(r)
+    if (disposed) return
+    await tick()
+    if (disposed) return
+    // warm draw, off screen, one mesh per task (see warmDraw): the first real draw would otherwise freeze the page when the first gag opens
+    // her own frames keep running between those tasks: only the render call itself sees the twin instead of her
+    await warmDraw(r, scene, camera, troot, () => disposed, (on) => {
+      root.visible = !on
+      troot.visible = on
+    }, FIREFOX ? twinPace : undefined)
     root.visible = true
     troot.visible = false
-    await p
     if (disposed) return
-    for (const tex of uploaded) r.initTexture(tex)
-    // warm render, off screen: the first real draw (shadow map, uniforms, skinning buffers) would otherwise freeze the page for a second when the first gag opens
-    try {
-      troot.visible = true
-      root.visible = false
-      r.setSize(64, 64, false)
-      r.render(scene, camera)
-    } catch {
-      /* warm-up is best effort: the twin must still become ready */
-    } finally {
-      root.visible = true
-      troot.visible = false
-    }
     t.ready = true
     wake()
   }
@@ -485,10 +628,38 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
   }
   observeTwins()
   cleanups.push(() => twinMo.disconnect())
+  // The twin costs a second WebGL context, a shader compile and a warm render: never while the age gate or the loader is up
+  // (the page is 'locked' then and the intro animations must stay smooth). Wait for the unlock, then for an idle moment.
   const ric = window.requestIdleCallback as typeof window.requestIdleCallback | undefined
-  const idleBuild = ric ? ric(() => void buildTwin(), { timeout: 8000 }) : window.setTimeout(() => void buildTwin(), 3000)
-  cleanups.push(() => (ric ? window.cancelIdleCallback(idleBuild) : clearTimeout(idleBuild)))
+  let lastScroll = 0
+  const onScroll = () => { lastScroll = performance.now() }
+  window.addEventListener('scroll', onScroll, { passive: true })
+  cleanups.push(() => window.removeEventListener('scroll', onScroll))
+  let twinTimer = 0
+  let twinIdle = 0
+  const scheduleTwin = () => {
+    if (disposed) return
+    if (document.body.classList.contains('locked') || document.hidden) {
+      twinTimer = window.setTimeout(scheduleTwin, 600)
+      return
+    }
+    // Firefox: the second context's compile and uploads starve the GPU process for seconds (dropped frames even with the main
+    // thread free), so it waits longer and for a moment without scrolling. Elsewhere it starts right after the reveal.
+    twinTimer = window.setTimeout(() => {
+      const go = () => void buildTwin()
+      const quiet = () => {
+        if (disposed) return
+        if (FIREFOX && performance.now() - lastScroll < 1500) { twinTimer = window.setTimeout(quiet, 800); return }
+        if (ric) twinIdle = ric(go, { timeout: 6000 })
+        else go()
+      }
+      quiet()
+    }, FIREFOX ? 9000 : 1200) // let the reveal after the loader finish first
+  }
+  if (!lite) scheduleTwin() // the console has no gag slots: no second context, compile or warm render
+  cleanups.push(() => { clearTimeout(twinTimer); if (ric && twinIdle) window.cancelIdleCallback(twinIdle) })
 
+  let lastDraw = 0
   const frame = () => {
     raf = 0
     if (disposed) return
@@ -500,6 +671,9 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
       gone = seen = null
       return // woken by visibilitychange / body class / IO
     }
+    // lite: 10 fps unfocused; 30 fps when one render costs more than 5 ms of main thread (a slow machine or a busy tab)
+    if (lite && performance.now() - lastDraw < (!document.hasFocus() ? 98 : cost > 5 ? 28 : 0)) { raf = requestAnimationFrame(frame); return }
+    lastDraw = performance.now()
     canvas.classList.toggle('intro', intro())
     // Marks the intro's hand-off: until she lands in her first post-intro slot, the hero gag lets the stage's travel do the fall.
     if (intro() && !reduced) canvas.dataset.arrive = ''
@@ -568,7 +742,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
         camera.updateProjectionMatrix()
         if (area(inter(toBox(toScreen(tb, trav.space)), { l: 0, t: 0, r: vw, b: vh })) > 0) {
           renderer.setViewport(0, 0, cw, ch)
-          renderer.render(scene, camera)
+          draw()
         }
       }
     } else if (shown) {
@@ -595,7 +769,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
           camera.updateProjectionMatrix()
           if (area(vis) > 0) {
             renderer.setViewport(0, 0, cw, ch)
-            renderer.render(scene, camera)
+            draw()
           }
         } else {
           fit(vw, vh)
@@ -606,7 +780,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
             renderer.setViewport(full.l, vh - full.b, fw, fh)
             renderer.setScissor(vis.l, vh - vis.b, vis.r - vis.l, vis.b - vis.t)
             renderer.setScissorTest(true)
-            renderer.render(scene, camera)
+            draw()
           }
         }
       }
@@ -631,8 +805,22 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean }): Promi
     wake()
   }
 
-  const io = new IntersectionObserver(wake)
-  const observe = () => slots().forEach((el) => io.observe(bodyOf(el)))
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const el = byBody.get(e.target)
+      if (!el) continue
+      known.add(el)
+      if (e.isIntersecting) inView.add(el)
+      else inView.delete(el)
+    }
+    wake()
+  })
+  const observe = () =>
+    slots().forEach((el) => {
+      const b = bodyOf(el)
+      byBody.set(b, el)
+      io.observe(b)
+    })
   observe()
   const offSlots = onSlotsChange(() => {
     clipCache.clear()

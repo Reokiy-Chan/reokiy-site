@@ -21,7 +21,7 @@ function hasWebGL() {
 }
 
 /** One fixed canvas that draws 3D Airi over the most visible MascotSlot. Desktop + WebGL only; fails silently. */
-export default function MascotLayer({ ready }: { ready: boolean }) {
+export default function MascotLayer({ ready, lite }: { ready: boolean; lite?: boolean }) {
   const [show, setShow] = useState(false)
   const canvas = useRef<HTMLCanvasElement>(null)
   const failed = useRef(false)
@@ -52,7 +52,7 @@ export default function MascotLayer({ ready }: { ready: boolean }) {
     const run = () => {
       if (cancelled) return
       import('../mascot/stage')
-        .then((m) => m.startStage(el, { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }))
+        .then((m) => m.startStage(el, { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, lite }))
         .then((d) => (cancelled ? d() : (dispose = d)))
         .catch(() => {
           failed.current = true
@@ -60,14 +60,20 @@ export default function MascotLayer({ ready }: { ready: boolean }) {
           if (!cancelled) setShow(false)
         })
     }
-    // start right away: the gate is waiting on her (an idle callback could hold this back up to 3 s)
-    run()
+    // After first paint, in an idle moment (800 ms cap: the gate waits for her, but hydration and the gate's own entrance
+    // go first so the page never freezes while three.js parses and compiles).
+    let t = 0
+    let idle = 0
+    const ric = window.requestIdleCallback as typeof window.requestIdleCallback | undefined
+    const raf = requestAnimationFrame(() => { t = window.setTimeout(() => { if (ric) idle = ric(run, { timeout: 800 }); else run() }, 120) })
+    const stop = () => { cancelAnimationFrame(raf); clearTimeout(t); if (ric && idle) cancelIdleCallback(idle) }
     return () => {
       cancelled = true
+      stop()
       dispose?.()
       if (getLoad().state !== 'off') setLoad({ state: 'pending', pct: 0 })
     }
-  }, [show])
+  }, [show, lite])
 
   return (
     <>

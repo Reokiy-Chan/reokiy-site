@@ -18,7 +18,7 @@ type Ch = 'board' | 'order' | 'shop' | 'waiting' | 'content' | 'promos'
 const CHANNELS: Ch[] = ['board', 'order', 'shop', 'waiting', 'content', 'promos']
 
 export default function CommissionsRoom() {
-  const { say, toast } = useShell()
+  const { say, toast, act } = useShell()
   const board = usePoll<BoardData>(`${API}/board`, 4000)
   const conf = usePoll<{ config: ShopConfig }>(`${API}/config`, 30000)
   const [ch, setCh] = useState<Ch>('board')
@@ -35,7 +35,9 @@ export default function CommissionsRoom() {
     const fresh = data.columns[0]?.orders.length ?? 0
     say(fresh ? `${fresh} new order${fresh > 1 ? 's' : ''} waiting for you ♡` : 'the board is quiet ♡')
   }, [data, say])
-  useEffect(() => { if (board.error && !data) toast("can't reach the board, retrying") }, [board.error, data, toast])
+  // what the failure really is: signed out (401), not allowed (403) or a server that does not answer
+  const why = board.status === 401 ? 'out' : board.status === 403 ? 'denied' : 'down'
+  useEffect(() => { if (board.error && !data && why === 'down') toast("can't reach the board, retrying") }, [board.error, data, why, toast])
 
   const refresh = () => { board.refresh(); conf.refresh() }
   const open = (x: BoardOrder) => { setSel(x.id); setCh('order'); say(`${tag(x.number)}, ${x.client.name}`) }
@@ -55,6 +57,7 @@ export default function CommissionsRoom() {
     } else {
       const r = await call(`${API}/orders/${x.id}`, 'PATCH', { op: 'move', status: to })
       if (!r.ok) return void toast(r.error ?? 'that did not work')
+      act('staple', 2000)
       say(`${tag(x.number)} → ${st.label}. she'll tell them ♡`)
     }
     refresh()
@@ -95,7 +98,9 @@ export default function CommissionsRoom() {
             </button>
           )}
 
-          {!data && <p className="none wait">{board.error ? "can't reach the server, retrying" : 'tuning in ♡'}</p>}
+          {!data && board.error && why === 'denied' && <p className="none wait">this account can open the console but not the commissions room. an owner can give it the "commissions" permission in crew &amp; alerts.</p>}
+          {!data && board.error && why === 'out' && <p className="none wait">your session ended. <a className="open" href="/admin/login?next=/admin/commissions">sign in again</a></p>}
+          {!data && (!board.error || why === 'down') && <p className="none wait">{board.error ? "can't reach the server, retrying" : 'tuning in ♡'}</p>}
           {data && ch === 'board' && <Board board={data} cfg={cfg} sel={sel} onOpen={open} onMove={move} />}
           {data && ch === 'order' && (o
             ? <OrderWall o={o} cfg={cfg} onMove={move} onNote={note} />

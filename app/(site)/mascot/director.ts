@@ -11,6 +11,8 @@ export type Pose = 'idle' | 'holdSign' | 'leanIn' | 'tapGlass' | 'flail' | 'star
   | 'reachRow' | 'plugCord' | 'paperPlane' | 'footFlick' | 'cheekyCover' | 'blush' | 'holdCup' | 'backAlready' | 'sitWave'
   // gags
   | 'knockScreen' | 'hangNav' | 'dropFall'
+  // countdown room (her shadow)
+  | 'fishHold' | 'fishWind' | 'fishCast' | 'fishReel' | 'throwWind' | 'throwIt'
 
 let pose: Pose = 'idle'
 const subs = new Set<(p: Pose) => void>()

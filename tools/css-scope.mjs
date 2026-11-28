@@ -70,6 +70,11 @@ for (const f of readdirSync(dir).filter((f) => f.endsWith('.css'))) {
   walk(readFileSync(join(dir, f), 'utf8'), name, join(dir, f));
 }
 
+// the popup's lazy minigame chunk lives next to its code but follows the same rule
+for (const [file, name] of [['app/(site)/redeem/redeem.css', 'pRedeem']]) {
+  if (existsSync(file)) walk(readFileSync(file, 'utf8'), name, file);
+}
+
 if (errors.length) {
   console.error(errors.join('\n'));
   console.error(`css-scope: ${errors.length} violation(s)`);

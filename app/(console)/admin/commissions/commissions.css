@@ -1,5 +1,5 @@
 /* commissions room, on top of console.css. Everything under .cmr (a wrapper inside the wall and the deck slots) */
-.console .wallscr:has(.cmwallc){height:560px}
+.console .wallscr:has(.cmwallc){height:clamp(540px,58vh,800px)}
 .cmr.cmwallc{position:absolute;inset:0;padding:56px 18px 18px}
 .cmr.cmmodsc{display:contents}
 .cmr .chans{position:absolute;left:18px;top:14px;display:flex;gap:3px;background:var(--glass);border:1px solid var(--glass-line);border-radius:999px;padding:3px;z-index:3}

@@ -27,7 +27,7 @@ const PRUNE_TTL = 10 * 60_000
 
 const KV_KEY = 'reokiy:presence'
 const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
-const PRESENCE_FILE = path.join(DATA_DIR, 'presence.json')
+const PRESENCE_FILE = path.join(/* turbopackIgnore: true */ DATA_DIR, 'presence.json')
 
 function fsRead(): Record<string, PresenceEntry> {
   try {

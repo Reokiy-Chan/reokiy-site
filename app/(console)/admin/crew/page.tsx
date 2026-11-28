@@ -7,6 +7,7 @@ import { Wall, Mods, useShell } from '../ui/Shell'
 import { usePoll } from '../ui/usePoll'
 import { useMe } from '../ui/useMe'
 import { call, ago } from '../ui/api'
+import LiveForm from './LiveForm'
 import type { SafeUser, Permission } from '@/app/lib/users'
 import type { SiteSettings } from '@/app/lib/settings'
 import type { AuditEntry } from '@/app/lib/audit'
@@ -109,7 +110,7 @@ export default function CrewRoom() {
               </label>
               <div className="acts"><button className={'savebtn' + (s && msg !== s.maintenanceMessage ? ' on' : '')} disabled={!s || busy || msg === s.maintenanceMessage} onClick={saveMsg}>{s && msg !== s.maintenanceMessage ? 'save' : 'saved'}</button></div>
               <span className="kick" style={{ marginTop: 10 }}>going live</span>
-              <div className="srow"><span>the ON AIR button in the top bar tells fans. the platforms and the message are still set in the</span><a className="open" href="/admin/classic/fansly">old live room</a></div>
+              <LiveForm say={say} toast={toast} />
             </section>
           </div>
         </div>
