@@ -4,8 +4,32 @@
     {
       "name": "linktree",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["next", "start", "-p", "3473"],
+      "runtimeArgs": [
+        "next",
+        "start",
+        "-p",
+        "3473"
+      ],
       "port": 3473
+    },
+    {
+      "name": "linktree-dev",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "next",
+        "dev",
+        "-p",
+        "3474"
+      ],
+      "port": 3474
+    },
+    {
+      "name": "linktree-filemode",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/dev-filemode.mjs"
+      ],
+      "port": 3475
     }
   ]
 }

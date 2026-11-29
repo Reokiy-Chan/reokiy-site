@@ -1,5 +1,13 @@
+import { captchaRequired } from '@/app/lib/captcha'
 import { NextRequest, NextResponse } from 'next/server'
-import { getCodeByString, markUsed } from '@/app/lib/codes'
+import { getCodeByString, consumeCode } from '@/app/lib/codes'
+import { getConfig } from '@/app/lib/commissions/config'
+import { promoBlocks } from '@/app/lib/commissions/promos'
+import { appendEvent, recordThreat, noTok } from '@/app/lib/events'
+import { recordCode } from '@/app/lib/daily'
+import { geoFromHeaders, placeLabel } from '@/app/lib/geo'
+import { pseudonymizeIp } from '@/app/lib/data'
+import { resolveGame } from '@/app/lib/games'
 import { readSettings, attackRateLimit, getTrueClientIp } from '@/app/lib/settings'
 
 export async function POST(req: NextRequest) {
@@ -8,7 +16,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Redeem is temporarily disabled' }, { status: 503 })
   }
   if (settings.attackMode && !attackRateLimit(getTrueClientIp(req.headers))) {
+    recordThreat(pseudonymizeIp(getTrueClientIp(req.headers)) ?? 'unknown', 'code guessing', geoFromHeaders(req.headers)).catch(() => {})
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
+  }
+  if (captchaRequired(req, settings.attackMode)) {
+    return NextResponse.json({ error: 'Captcha required', captchaRequired: true }, { status: 403 })
   }
 
   const { code } = await req.json().catch(() => ({}))
@@ -22,6 +34,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid code' }, { status: 404 })
   }
 
+  // a gift code of a promotion that is off, not started or over
+  if (promoBlocks((await getConfig()).promos ?? [], entry.code, Date.now())) {
+    return NextResponse.json({ error: 'Invalid code' }, { status: 404 })
+  }
+
+  // a commission discount is spent on the commissions site, never here
+  if (entry.rewardType === 'discount') {
+    return NextResponse.json({ error: 'This code is a commission discount. Use it on commissions.reokiy.com.' }, { status: 422 })
+  }
+
   // Check if exhausted: single-use (used=true) or multi-use exhausted
   const maxUses = entry.maxUses === undefined ? 1 : entry.maxUses
   const useCount = entry.useCount ?? 0
@@ -33,15 +55,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Code already used' }, { status: 410 })
   }
 
-  const ok = await markUsed(entry.id)
+  const ok = await consumeCode(entry.id)
   if (!ok) {
     return NextResponse.json({ error: 'Code already used' }, { status: 410 })
   }
+
+  const geo = geoFromHeaders(req.headers)
+  const place = noTok(placeLabel(geo))
+  appendEvent({ kind: 'code', text: 'someone redeemed {obj}' + (place ? ' · ' + place : ''), obj: entry.code, ...geo }).catch(() => {})
+  recordCode().catch(() => {})
 
   return NextResponse.json({
     rewardType:        entry.rewardType,
     rewardContent:     entry.rewardContent,
     rewardTitle:       entry.rewardTitle ?? null,
+    // which minigame stages the reveal ('random' is drawn here; 'classic' = the gift box / scratch wrap below)
+    game:              resolveGame(entry.game),
     // Gift box
     giftAnimation:     entry.giftAnimation    ?? false,
     giftStyle:         entry.giftStyle        ?? 'modern',

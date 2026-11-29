@@ -1,0 +1,113 @@
+   427 LT  335ms
+   802 LT  58ms
+  1035 MARK body.class=locked 
+  1035 LT  756ms
+  1785 MARK glctx#? 
+  1857 MARK +#mascot-layer 
+  1966 MARK -#cd 
+  2306 MARK glctx#mascot3d 
+  2341 LT  148ms
+  2492 LT  57ms
+  2690 LT  73ms
+  2922 LT  119ms
+  3123 LT  145ms
+  3470 LT  124ms
+  4234 LT  115ms
+  4400 LT  75ms
+  4489 LT  122ms
+  4617 LT  62ms
+  4724 LT  212ms
+  4984 LT  139ms
+  5138 LT  751ms
+  5904 LT  542ms
+  6454 LT  327ms
+  6793 LT  206ms
+  7015 LT  134ms
+  7156 LT  151ms
+  7359 LT  273ms
+  7647 LT  167ms
+  7865 LT  158ms
+ 11192 MARK CLICK yes 
+ 11989 MARK +#gglass 
+ 11989 MARK +#gglass-hit 
+ 11989 MARK +#gate-fx 
+ 12351 LT  57ms
+ 12455 LT  59ms
+ 15815 MARK CUE launch her 
+ 16586 MARK CLICK launch 
+ 17307 MARK +#lsheet 
+ 17307 MARK +#loader 
+ 17317 MARK +#lgm 
+ 18402 MARK -#gate-fx 
+ 18402 MARK -#gate 
+ 21691 MARK body.class= 
+ 21701 MARK -#mascot3d 
+ 21701 MARK +#mascot3d 
+ 21716 MARK -#lsheet 
+ 21716 MARK -#loader 
+ 21858 MARK UNLOCKED 
+ 29174 MARK glctx#mascot3d-twin 
+ 30801 LT  681ms
+ 31513 LT  233ms
+ 31772 LT  81ms
+SUMMARY {"longtasks":29,"lt50":29,"ltWorst":756,"ltTotal":6360,"frames":2416,"f32":79,"f100":30,"f250":10,"fWorst":1067,"loaf":44,"loafWorst":1065} canvases mascot3d:528x1034,viz:640x260 ctx 3 []
+GLcalls {}
+PROF self ms:
+  6456 (program) @:-1:-1
+  3096 (idle) @:-1:-1
+  2098 nz @chunks/3a-l2l7-9kv15.js:185:14819
+  1422 multiplyMatrices @chunks/3a-l2l7-9kv15.js:0:52122
+  1150 tick @:10:15
+  1036 texSubImage3D @chunks/3a-l2l7-9kv15.js:207:36721
+  901 upload @chunks/3a-l2l7-9kv15.js:185:15404
+  802 nm @chunks/3a-l2l7-9kv15.js:185:11715
+  778 update @chunks/3a-l2l7-9kv15.js:35:4752
+  750 getContext @:-1:-1
+  715 texSubImage2D @chunks/3a-l2l7-9kv15.js:207:36609
+  619 bindTexture @chunks/3a-l2l7-9kv15.js:207:35260
+  580 setSize @chunks/3a-l2l7-9kv15.js:231:246227
+  516 getParameters @chunks/3a-l2l7-9kv15.js:207:4295
+  511 (anon) @chunks/3a-l2l7-9kv15.js:231:248760
+  507 updateMatrixWorld @chunks/3a-l2l7-9kv15.js:0:65968
+  492 ej @chunks/3a-l2l7-9kv15.js:231:259375
+  486 compose @chunks/3a-l2l7-9kv15.js:0:55665
+PROF inclusive:
+  18476 render @chunks/3a-l2l7-9kv15.js:231:262241
+  15899 tH @chunks/2_tlz40rk4yxa.js:0:9307
+  13064 renderBufferDirect @chunks/3a-l2l7-9kv15.js:231:248667
+  11699 (anon) @chunks/3a-l2l7-9kv15.js:231:248760
+  10505 render @chunks/3a-l2l7-9kv15.js:207:25923
+  10308 i @chunks/3a-l2l7-9kv15.js:207:27065
+  5776 eH @chunks/3a-l2l7-9kv15.js:231:257066
+  5758 eW @chunks/3a-l2l7-9kv15.js:231:258713
+  5688 eX @chunks/3a-l2l7-9kv15.js:231:258920
+  4982 h @chunks/2_tlz40rk4yxa.js:0:1175
+  4384 (anon) @chunks/2_tlz40rk4yxa.js:0:1535
+  4010 setValue @chunks/3a-l2l7-9kv15.js:185:15270
+  3051 update @chunks/3a-l2l7-9kv15.js:185:4722
+  2833 upload @chunks/3a-l2l7-9kv15.js:185:15404
+  2721 update @chunks/3a-l2l7-9kv15.js:185:6547
+  2313 F @chunks/3a-l2l7-9kv15.js:207:48238
+  2133 getUniforms @chunks/3a-l2l7-9kv15.js:207:2250
+  2109 P @chunks/3a-l2l7-9kv15.js:207:933
+  2105 nz @chunks/3a-l2l7-9kv15.js:185:14819
+  1884 R @chunks/3a-l2l7-9kv15.js:207:45462
+  1755 nu @chunks/3a-l2l7-9kv15.js:185:11120
+  1471 update @chunks/3a-l2l7-9kv15.js:231:33151
+  1422 multiplyMatrices @chunks/3a-l2l7-9kv15.js:0:52122
+  1337 updateMatrixWorld @chunks/3a-l2l7-9kv15.js:0:65968
+  1327 ej @chunks/3a-l2l7-9kv15.js:231:259375
+  1195 nf @chunks/3a-l2l7-9kv15.js:185:11580
+  1193 tick @:10:15
+  1162 setTexture2DArray @chunks/3a-l2l7-9kv15.js:207:57855
+  1068 update @chunks/3a-l2l7-9kv15.js:185:3108
+  1036 texSubImage3D @chunks/3a-l2l7-9kv15.js:207:36721
+LOAF top:
+  8121 1065 bd 0 []
+  794 1017 bd 733 [{"d":756.0999999940395,"inv":"MessagePort.onmessage","it":"event-listener","fn":"z","url":"static/chunks/39_j1bdzreq0m.js","cl":225801,"fd":0.9},{"d":57.5,"inv":"http://localhost:3480/_next/static/chunks/2sgcw6dn58pyx.js","it":"classic-script","fn":"","url":"static/chunks/2sgcw6dn58pyx.js","cl":0,"fd":0},{"d":23.100000001490116,"inv":"MessagePort.onmessage","it":"event-listener","fn":"z","url":"static/chunks/39_j1bdzreq0m.js","cl":225801,"fd":0}]
+  5135 757 bd 704 [{"d":751.5,"inv":"TimerHandler:setTimeout","it":"user-callback","fn":"","url":"","cl":-1,"fd":0}]
+  30801 696 bd 646 [{"d":681.6000000014901,"inv":"TimerHandler:setTimeout","it":"user-callback","fn":"","url":"","cl":-1,"fd":0},{"d":7.799999997019768,"inv":"FrameRequestCallback","it":"user-callback","fn":"tH","url":"static/chunks/2_tlz40rk4yxa.js","cl":9307,"fd":0.4}]
+  5904 545 bd 495 [{"d":542.3999999985099,"inv":"TimerHandler:setTimeout","it":"user-callback","fn":"","url":"","cl":-1,"fd":0}]
+  256 501 bd 290 [{"d":5.5,"inv":"http://localhost:3480/","it":"classic-script","fn":"","url":"/localhost:3480/","cl":0,"fd":0}]
+  6454 329 bd 279 [{"d":327.6000000014901,"inv":"TimerHandler:setTimeout","it":"user-callback","fn":"","url":"","cl":-1,"fd":0}]
+  7328 307 bd 226 [{"d":273.5,"inv":"TimerHandler:setTimeout","it":"user-callback","fn":"","url":"","cl":-1,"fd":0},{"d":6.0999999940395355,"inv":"TimerHandler:setTimeout","it":"user-callback","fn":"","url":"","cl":-1,"fd":0},{"d":5.600000001490116,"inv":"TimerHandler:setTimeout","it":"user-callback","fn":"","url":"","cl":-1,"fd":0}]

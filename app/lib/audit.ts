@@ -9,10 +9,12 @@ export type AuditAction =
   | 'user.resetOtp' | 'user.requirePasswordChange' | 'user.sendMessage'
   | 'code.create' | 'code.delete'
   | 'raffle.create' | 'raffle.update' | 'raffle.delete' | 'raffle.pick'
+  | 'commission.move' | 'commission.pay' | 'commission.price' | 'commission.quote' | 'commission.message' | 'commission.preview'
+  | 'commission.deliver' | 'commission.ban' | 'commission.note' | 'commission.cancel' | 'commission.config' | 'commission.waitlist'
   | 'fansly.update'
   | 'account.update' | 'account.password'
   | 'webauthn.register' | 'webauthn.delete'
-  | 'login.success' | 'login.fail'
+  | 'login.success' | 'login.fail' | 'login.locked'
 
 export interface AuditEntry {
   id: string
@@ -28,8 +30,8 @@ export interface AuditEntry {
 
 const KV_KEY = 'reokiy:audit'
 const MAX_ENTRIES = 2000
-const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(process.cwd(), 'data')
-const AUDIT_FILE = path.join(DATA_DIR, 'audit.json')
+const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
+const AUDIT_FILE = path.join(/* turbopackIgnore: true */ DATA_DIR, 'audit.json')
 
 function fsRead(): AuditEntry[] {
   try {

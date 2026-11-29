@@ -175,31 +175,6 @@ body::before {
   box-shadow: 0 4px 16px color-mix(in srgb, var(--accent, var(--primary)) 30%, transparent);
 }
 
-.aboutme-pill {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 28px;
-  padding: 10px 24px;
-  border-radius: 999px;
-  background: var(--glass);
-  border: 1px solid var(--glass-border);
-  font-family: var(--font-body);
-  font-size: 10px;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  transition: all 0.25s ease;
-}
-
-.aboutme-pill:hover {
-  background: rgba(var(--primary-rgb), 0.1);
-  border-color: rgba(var(--primary-rgb), 0.4);
-  color: var(--pink);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 20px rgba(var(--primary-rgb), 0.2);
-}
-
 .footer-text {
   margin-top: 36px;
   text-align: center;
@@ -296,11 +271,6 @@ body::before {
   .footer-text {
     margin-top: 24px;
     font-size: 12px;
-  }
-
-  .aboutme-pill {
-    padding: 9px 18px;
-    font-size: 9px;
   }
 }
 

@@ -1,0 +1,60 @@
+/* ================= #raffles: capsule machine ================= */
+#raffles{min-height:760px;height:100vh;overflow:hidden;background:var(--lilac)}
+#raffles .head{position:absolute;left:4vw;top:11vh;z-index:3;width:42vw}
+#raffles .prize{margin-top:24px;border-radius:28px;padding:22px 24px;display:grid;gap:14px}
+#raffles .prize h4{font:900 34px/.95 var(--fd);letter-spacing:-.03em}
+#raffles .cd{display:flex;gap:10px}
+#raffles .cd span{display:grid;justify-items:center;padding:10px 12px;border-radius:14px;background:var(--night);color:var(--pink);min-width:72px}
+#raffles .cd b{font:900 40px/1 var(--fd);font-variant-numeric:tabular-nums}
+#raffles .cd small{font:600 11px var(--fb);opacity:.7}
+#raffles .prize .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#raffles .ents{font:600 14px var(--fb);opacity:.75}
+#raffles .hint{font:500 13px var(--fb);opacity:.6}
+#raffles .redeem{display:flex;align-items:stretch;min-height:44px;padding:3px;gap:3px;border-radius:16px;overflow:hidden;border:2px dashed var(--pink)}
+#raffles .redeem input{background:transparent;border:0;color:var(--ink);font:600 14px var(--fb);padding:0 14px;width:150px;min-height:36px;outline:0}
+#raffles .redeem input::placeholder{color:var(--ink);opacity:.62}
+#raffles .redeem button{border:0;background:var(--pink);color:var(--night);font:700 13px var(--fb);padding:0 16px;border-radius:12px;cursor:pointer}
+#raffles .winners{position:absolute;left:4vw;bottom:5vh;z-index:3;display:flex;gap:14px;align-items:flex-end}
+#raffles .winners .lbl{font:700 12px var(--fb);letter-spacing:.14em;text-transform:uppercase;opacity:.6;margin-right:6px}
+#raffles .mach{position:absolute;right:12vw;bottom:0;z-index:4;width:min(380px,30vw);transform-origin:50% 100%}
+#raffles .mach.shake{animation:raffles-shake .12s linear 10}
+@keyframes raffles-shake{25%{transform:translateX(-10px) rotate(-2deg)}75%{transform:translateX(10px) rotate(2deg)}}
+#raffles .dome{position:relative;width:100%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.35),transparent 30%),rgba(240,160,184,.12);border:4px solid var(--pink);overflow:hidden}
+#raffles .dome .cp{position:absolute;left:0;top:0;width:54px;height:54px;border-radius:50%;background:linear-gradient(var(--cc) 0 50%,var(--ink) 50%)}
+#raffles .mbody{position:relative;height:200px;margin:-14px 6% 0;border-radius:18px 18px 0 0;background:var(--cherry);display:flex;justify-content:space-between;align-items:center;padding:0 26px}
+#raffles .cslot{width:16px;height:46px;border-radius:8px;background:var(--night)}
+#raffles .crank{width:84px;height:84px;border-radius:50%;background:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.25)}
+#raffles .crank i{width:72px;height:16px;border-radius:8px;background:var(--rose)}
+#raffles .crank.turn{animation:raffles-turn .9s var(--back)}
+@keyframes raffles-turn{to{transform:rotate(360deg)}}
+#raffles .chute{position:absolute;left:24px;bottom:22px;width:80px;height:60px;border-radius:12px;background:var(--night)}
+#raffles .out{position:absolute;z-index:9;width:54px;height:54px;pointer-events:none}
+#raffles .out i{position:absolute;left:0;width:54px;height:27px;background:var(--cc)}
+#raffles .out i:first-child{top:0;border-radius:27px 27px 0 0}
+#raffles .out i:last-child{top:27px;border-radius:0 0 27px 27px;background:var(--ink)}
+#raffles .ticket{position:absolute;z-index:10;padding:16px 22px;border-radius:14px;background:var(--ink);color:var(--night);font:900 26px var(--fd);letter-spacing:-.03em;white-space:nowrap;pointer-events:none}
+#raffles .ticket small{display:block;font:600 12px var(--fb);letter-spacing:0;opacity:.7}
+#raffles .spill{position:absolute;z-index:9;width:54px;height:54px;border-radius:50%;background:linear-gradient(var(--cc) 0 50%,var(--ink) 50%);pointer-events:none}
+#raffles #rm{right:calc(12vw + min(380px,30vw) - 40px);bottom:0;z-index:5}
+/* variants: 0 hugs the machine (above); 1 digs inside the dome, then slides to the chute; 2 sits on top of the dome */
+#raffles[data-on][data-v="1"] #rm{right:calc(12vw + min(380px,30vw) / 2 - 120px);bottom:calc(186px + min(380px,30vw) * .12)}
+#raffles[data-on][data-v="1"] #rm[data-chute]{right:calc(12vw + min(380px,30vw) - 40px);bottom:0}
+#raffles[data-on][data-v="2"] #rm{right:calc(12vw + min(380px,30vw) / 2 - 120px);bottom:min(calc(min(380px,30vw) + 140px),calc(100vh - 546px))}
+@media (max-width:767px){#raffles #rm{display:none}}
+#raffles .confetti{position:absolute;z-index:20;width:8px;height:12px;border-radius:2px;pointer-events:none}
+@media (prefers-reduced-motion:reduce){#raffles .confetti{display:none}}
+/* mobile: no mascot; head, machine and winners in one column */
+@media (max-width:767px){
+#raffles{min-height:0;height:auto;display:flex;flex-direction:column;padding:96px 16px 0}
+#raffles .head{position:static;width:auto}
+#raffles .head .sh2{font-size:15vw}
+#raffles .prize{padding:20px}
+#raffles .prize h4{font-size:28px}
+#raffles .cd{gap:8px}
+#raffles .cd span{min-width:0;flex:1}
+#raffles .cd b{font-size:34px}
+#raffles .redeem input{width:130px}
+#raffles .mach{position:relative;right:auto;bottom:auto;align-self:center;width:min(300px,78vw);margin-top:36px}
+#raffles .winners{position:static;flex-wrap:wrap;margin:28px 0 36px}
+#raffles .winners .lbl{flex:0 0 100%}
+}

@@ -77,7 +77,7 @@ async function sendPush(title: string, body: string, url: string): Promise<Chann
     process.env.VAPID_PRIVATE_KEY!,
   )
   const subs = await listSubs()
-  if (subs.length === 0) return { ok: true, detail: 'No subscribers yet' }
+  if (subs.length === 0) return { ok: false, detail: 'No subscribers yet. Open the homepage (or use "enable on this browser") and allow notifications first' }
   const payload = JSON.stringify({ title, body, url })
   let sent = 0
   await Promise.all(subs.map(async sub => {

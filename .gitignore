@@ -11,3 +11,34 @@ data/presence.json
 data/users.json
 data/settings.json
 public/uploads/
+
+# claudechan (clon propio, se instala con tools/install.sh)
+/workflow/
+
+# portfolio redesign
+.superpowers/
+docs/visual-check/
+docs/mockups/*
+!docs/mockups/v11.html
+!docs/mockups/bg[1-7].jpg
+!docs/mockups/s_bg[1-7].jpg
+!docs/mockups/hero-a.jpg
+!docs/mockups/hero-b.jpg
+!docs/mockups/logo.png
+!docs/mockups/audio/
+
+docs/avatar-spike/*
+!docs/avatar-spike/report.md
+
+# avatar sandbox (paid/licensed assets, never commit)
+public/lab/
+
+# the published mascot (skinned Airi, public/mascot/<outfit>/) IS committed; only public/lab/ above stays ignored
+!public/mascot/
+public/mascot/.*.build
+
+# security review 2026-11-23: runtime data and local files never go to the public repo
+/data/
+.claude/settings.local.json
+/test
+*.rar

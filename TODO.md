@@ -1,22 +1,38 @@
-quiero que me ayudes a escribir una skill para este linktree, y una vez creada, que me crees un plan de implementación de las siguientes cosas (fuera de la skill)
+- [x] siento que en nuestro flujo de animación sigue teletransportándose, probablemente sea por tema de guión. El mayor salto lo noto cuando termina la pantalla de carga, que la mascota cae abajo pero luego aparece arriba, de alguna forma uisiera arreglar ese error de consistencia
+- [x] quiero que las letras engan físicas cuando la mascota salte
+- [x] las pelotas pesan demasiado
+- [x] error detallado en la captura de pantalla adjunta con la conversación, este se presenta en la sección de trayectoria
+- [x] en la sección de collabs, la bola contnua su animación como si nada incluso si scroleas mas
+- [x] encuentro un poco raro que para que la mascota cambie la estadísitca tengas que parar el scroll en un momento super preciso, preferiría que de alguna manera esto fuera ligeramente dirigido si scrleas despacio pero que se skipee si lo haces rapido
+- [x] otra captura adjunta, esta vez en el escritorio de la sección de comisiones de /, en el cual se puede ver que parte del cuerpo de la mascota esta desvanecido, cuando debería de verse tras el escritorio, sin devanecerse asi. La solución sería o bajarla un poco o hacerla un pelin mas grande
+- [x] quiero que desde el panel de administrador se pueda ajustar los precios de todas las comisiones, y que se actualizen en tiempo real tanto en la página /, en su secci´ñon de comisiones como en su subpagina commisions
+- [x] quiero poder crear promociones especiales cuando quiera, que agreguen descuentos o aparezcan popups cuando los usuarios entren regalandoles codigos para imagenes o descuentos. Todo esto configurable: preguntame si tienes dudas
+- [x] te falat agregar la mascota cuando haces redeem a un codigo
+- [x] creo que falta por implementar el sistema de raffles
+- [~] continua trabajando en el panel de administración y en los sistemas restantes (parcial: salas rewards, accounts, calendar, security y crew hechas; falta alarmas Discord/push, caducidad y log de canjes, cuentas Discord reales)
+- [x] en la subpagina de commisions, falta por actualizar la sección de ordering para que los pasos sean los mismos
+- [x] al darle a requesta a photo la pagina parece recargarse, cuando debería de mostrarse el popup
+- [~] al darle a la foto de perfil en el subdominio de comisión, la pagina se congela completamente, y luego hay que darle otra vez (parcial: arreglado el congelado por render de la gemela; verificado sin freeze con /api/me simulado)
+- [x] la página debería de mostrar el aviso de +18 una vez cada 30 minutos, de esa forma el usuario no tiene que darle que si todo el rato, solo si refresca la pagina tras 30 minutos
+- [x] cuando cierras la sesión con tu cuenta, la página se recarga
+- [x] cuando le doy click a sign in, se recarga la pagina
+- [x] en public tienes carpetas de personajes, puedes usarlas por toda la web y asignalas especificamente por carpetas para la pagina de cada pesonaje en /
+- [~] ahora la mascota esta muy baja, que muestre un poquito mas de cuerpo en la sección de la tienda del mostrador (CSS hecho: sube 1.5vh; falta verificar visualmente)
 
-
-
-
-
-
-
-quiero eliminar las opciones de onlyfans, discord, patreon, y twitch
-
-
-
-quiero agregar un toggle global para la scratch card (que sea como el toggle del regalo, que se pueda customizar esta misma y que puedas elegir si usarla o no)
-
-
-
-quiero que mejores el diseño del regalo, a algo mas como la imagen que te mando, tambien quiero que a este mismo le agregues opciones de patrones de estampado, incluso para poder subirle una imagen personalizada para el estampado (el usuario sube una imagen de willyrex y el estampado es la cara de willyrex, a eso me refiero)
-
-
-
-quiero aparte un sistema de sorteos, el cual por ejemplo si hay un sorteo, que en la página raíz, haya un botón que abra un popup desde el cual puedas ver los sorteos activos y los acabados, la idea de los sorteos es que en estos mismos hay un título, una descripción y uno o varios premios, lo que tiene que hacer el usuario para participar es intrioducir su nombre de usuario en discord, estos mismos tendrán su propia pestaña en el panel de admin, en el cual se podrán crear estos mismos, y se podrá configurar por ejemplo si quieres hacer el sorteo tu manualmente tocando un botón cuando la cuenta atrás termine o que acabe automáticamente y te notifique el ganador
-
+- [x] al iniciar sesión, la pagina vuelve a recargarse
+- [x] las nuevas imagenes no se usan en carrouseles, imagenes de ejemplo, etc. Propágalas por toda la web y por la de comisiones
+- [x] agrega una pantalla o barra de carga al panel de login
+- [x] quiero que cuando escribamos la contrasñea, la mascota mire para otro lado
+- [~] en la sección de rewards del panel de admin, me gustaría poder personalizar la giftbox o la scratchcard. Y que en lugar de elegirlos asi se elijan en un popup con un grid con ellos porque en el futuro vamos a meter muchos mas, cada uno de estoe elementos tendrá en la esuqinita superior una ruedita como de ajustes que si le das te permite personalizarlos (parcial: popup+ajustes hechos; el popup del sitio solo lee 2 colores)
+- [x] si por ejemplo seleccionamos descuento n el panel de admin, quiero que si un campo no es necesario, se oculte
+- [~] cuando entras en el panel de admin de commisions, aparece esto "can't reach the server, retrying" (causa: cuentas admin sin permiso commissions; ahora muestra el motivo real. Falta dar el permiso en crew & alerts)
+- [x] como en la captura que te adjunte, se ve el panl de estadisticas de admin un poco mal
+- [x] falta implementar la mascota en el panel de admin     
+- [x] elimina el panel de contrl legacy completamente (hecho; quedan fuera live schedule, push, env-check)
+- [x] agrega un popup en el panel de admin para configurar la cuenta de administrador
+- [x] la pagina web tiende a congelarse mucho, sobre todo al principio durante el cartel de +18. Esto tambien ocurre en el sitio de comissions, supongo que sera por la carga del modelo 3d
+- [x] la pagina sigue teniendo que recargarse para poder ver un pedido, esto no debería ser ncesario
+- [x] en la imagen se puede ver como la aprte inferior de commisions no se adapta bien a diferentes tamaños de pantalla
+- [x] elimina lo de que nos dees una review en la parte de review de comsiiones
+- [x] cuando le das a skip let me do it en la parte en la que te enseña el paso a paso de como hacer una comisión ya apareces con un tipo de comisión preseleccionado
+- [x] quiero agregar ya la autentificación con discord real, para ir haciendo pruebas

@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getSession, createSessionToken, SESSION_COOKIE_NAME } from '@/app/lib/auth'
+import { getSession, createSessionToken, getAdminSecret, SESSION_COOKIE_NAME, SESSION_COOKIE_MAX_AGE } from '@/app/lib/auth'
 import { completeSetup, touchLastLogin, genSecurityKey } from '@/app/lib/users'
 
 export const runtime = 'nodejs'
 
 const COOKIE_NAME = SESSION_COOKIE_NAME
-const COOKIE_MAX_AGE = 60 * 60 * 24 * 7
+const COOKIE_MAX_AGE = SESSION_COOKIE_MAX_AGE
 
 // GET → suggest a fresh security key for the "use a key" option
 export async function GET(req: NextRequest) {
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json() as { type?: 'password' | 'key'; password?: string; key?: string }
-    const secret = process.env.ADMIN_SECRET ?? 'reokiy_secret_change_me'
+    const secret = getAdminSecret()
 
     const choice = body.type === 'key'
       ? { type: 'key' as const, key: body.key ?? '' }
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     }, secret)
     const response = NextResponse.json({ ok: true })
     response.cookies.set(COOKIE_NAME, token, {
-      httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production',
+      httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production',
       maxAge: COOKIE_MAX_AGE, path: '/',
     })
     return response

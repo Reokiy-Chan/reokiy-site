@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { safeAdminNext } from './app/lib/adminNext'
 
 // Web Crypto API — works in both Edge and Node.js runtimes
 async function verifyTokenEdge(token: string, secret: string): Promise<boolean> {
@@ -11,12 +12,15 @@ async function verifyTokenEdge(token: string, secret: string): Promise<boolean> 
     )
     const sigBuffer = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payloadB64))
     const expected = Array.from(new Uint8Array(sigBuffer)).map(b => b.toString(16).padStart(2, '0')).join('')
-    return sig === expected
+    if (sig.length !== expected.length) return false
+    let diff = 0
+    for (let i = 0; i < sig.length; i++) diff |= sig.charCodeAt(i) ^ expected.charCodeAt(i)
+    return diff === 0
   } catch { return false }
 }
 
 // Decodes the JSON identity payload (does NOT verify — call verifyTokenEdge first)
-function decodePayload(token: string): { r?: string; setup?: boolean; p?: string[] | 'all' } | null {
+function decodePayload(token: string): { r?: string; setup?: boolean; p?: string[] | 'all'; iat?: number } | null {
   try {
     const [payloadB64] = token.split('.')
     const json = atob(payloadB64.replace(/-/g, '+').replace(/_/g, '/'))
@@ -33,8 +37,8 @@ let maintenanceCache: { value: boolean; at: number } = { value: false, at: 0 }
 const MAINTENANCE_TTL = 5_000
 
 async function fetchMaintenanceFlag(origin: string): Promise<boolean | null> {
-  const url = process.env.UPSTASH_REDIS_REST_URL
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN
+  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN
   if (url && token) {
     try {
       const res = await fetch(`${url}/get/reokiy:settings`, {
@@ -81,32 +85,50 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/', request.url))
   }
 
-  if (pathname.startsWith('/admin') && !pathname.startsWith('/admin/login')) {
-    const token = request.cookies.get('admin_session')?.value
-    const secret = process.env.ADMIN_SECRET ?? 'reokiy_secret_change_me'
+  // commissions.* host: /admin does not exist here, everything else is served from the /c route group
+  const host = (request.headers.get('host') ?? '').toLowerCase()
+  const onCommissions = host.startsWith('commissions.')
+  if (onCommissions && pathname.startsWith('/admin')) return new NextResponse('Not Found', { status: 404 })
 
-    if (!token || !(await verifyTokenEdge(token, secret))) {
-      return NextResponse.redirect(new URL('/admin/login', request.url))
+  if (pathname.startsWith('/admin') && !pathname.startsWith('/admin/login')) {
+    // Same name as SESSION_COOKIE_NAME in app/lib/auth.ts (kept inline: auth.ts pulls in node-only modules)
+    const token = request.cookies.get(process.env.NODE_ENV === 'development' ? 'admin_session_dev' : 'admin_session')?.value
+    const secret = process.env.ADMIN_SECRET // no fallback: a missing secret locks the panel instead of opening it
+
+    // Sends the visitor to the login and remembers where they were headed
+    const toLogin = () => {
+      const url = new URL('/admin/login', request.url)
+      const next = safeAdminNext(pathname + request.nextUrl.search)
+      if (next && next !== '/admin') url.searchParams.set('next', next)
+      return NextResponse.redirect(url)
+    }
+
+    if (!token || !secret || !(await verifyTokenEdge(token, secret))) {
+      return toLogin()
     }
 
     const payload = decodePayload(token)
 
     // ✅ FIX: Si el payload no es JSON válido con identidad → rechazar
-    if (!payload || !payload.r) {
-      return NextResponse.redirect(new URL('/admin/login', request.url))
+    // Same 12 h lifetime as SESSION_TTL_MS; the API re-checks the user on every request
+    if (!payload || !payload.r || typeof payload.iat !== 'number' || Date.now() - payload.iat > 12 * 60 * 60 * 1000) {
+      return toLogin()
     }
 
     // Setup token solo sirve para terminar el setup
     if (payload.setup) {
-      return NextResponse.redirect(new URL('/admin/login', request.url))
+      return toLogin()
     }
 
     // Permission gate: non-root users must have 'admin' or 'owner'
     if (payload.r !== 'root') {
       const perms = Array.isArray(payload.p) ? payload.p : []
-      const hasAccess = perms.includes('admin') || perms.includes('owner')
+      // a commissions-only user gets the commissions room and nothing else
+      const hasAccess = perms.includes('admin') || perms.includes('owner') || (perms.includes('commissions') && (pathname === '/admin/commissions' || pathname.startsWith('/admin/commissions/')))
       if (!hasAccess) {
-        return NextResponse.redirect(new URL('/admin/login', request.url))
+        // logged in but not allowed here: send them somewhere they can use, never back to the login (that would loop)
+        const dest = perms.includes('commissions') ? '/admin/commissions' : '/'
+        return NextResponse.redirect(new URL(dest, request.url))
       }
     }
   }
@@ -114,6 +136,11 @@ export async function proxy(request: NextRequest) {
   // Inject x-pathname for any layouts that still need it
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set('x-pathname', pathname)
+  if (onCommissions && pathname !== '/maintenance' && pathname !== '/c' && !pathname.startsWith('/c/') && !/\.[a-z0-9]+$/i.test(pathname)) {
+    const url = request.nextUrl.clone()
+    url.pathname = pathname === '/' ? '/c' : `/c${pathname}`
+    return NextResponse.rewrite(url, { request: { headers: requestHeaders } })
+  }
   return NextResponse.next({ request: { headers: requestHeaders } })
 }
 

@@ -1,0 +1,53 @@
+height 19788 [["home",0,900],["avatars",900,1800],["journey",1800,8100],["collabs",8100,11880],["stats",11880,16920],["commissions",16920,17820],["raffles",17820,18720],["music",18720,19620],["links",19620,20688],["footer",0,0]]
+== slow-down 44816ms {"longtasks":1,"lt50":1,"ltWorst":50,"ltTotal":50,"frames":2150,"f32":212,"f100":10,"f250":2,"fWorst":356,"loaf":17,"loafWorst":355}
+   home         {"n":75,"f32":9,"f100":3,"worst":356}
+   avatars      {"n":133,"f32":2,"f100":0,"worst":72}
+   journey      {"n":801,"f32":16,"f100":1,"worst":128}
+   collabs      {"n":351,"f32":20,"f100":0,"worst":45}
+   stats        {"n":417,"f32":152,"f100":2,"worst":194}
+   commissions  {"n":114,"f32":5,"f100":3,"worst":328}
+   raffles      {"n":111,"f32":0,"f100":0,"worst":28}
+   music        {"n":112,"f32":1,"f100":1,"worst":217}
+   links        {"n":36,"f32":7,"f100":0,"worst":56}
+== fast-up 7441ms {"longtasks":0,"lt50":0,"ltWorst":0,"ltTotal":0,"frames":389,"f32":9,"f100":0,"f250":0,"fWorst":44,"loaf":0,"loafWorst":0}
+   links        {"n":10,"f32":0,"f100":0,"worst":28}
+   music        {"n":17,"f32":1,"f100":0,"worst":39}
+   raffles      {"n":18,"f32":0,"f100":0,"worst":22}
+   commissions  {"n":34,"f32":0,"f100":0,"worst":17}
+   stats        {"n":100,"f32":2,"f100":0,"worst":33}
+   collabs      {"n":69,"f32":1,"f100":0,"worst":44}
+   journey      {"n":107,"f32":5,"f100":0,"worst":39}
+   avatars      {"n":18,"f32":0,"f100":0,"worst":28}
+   home         {"n":16,"f32":0,"f100":0,"worst":28}
+== fast-down 10239ms {"longtasks":5,"lt50":5,"ltWorst":90,"ltTotal":308,"frames":346,"f32":150,"f100":2,"f250":0,"fWorst":172,"loaf":9,"loafWorst":167}
+   home         {"n":16,"f32":0,"f100":0,"worst":22}
+   avatars      {"n":16,"f32":7,"f100":0,"worst":39}
+   journey      {"n":105,"f32":36,"f100":0,"worst":72}
+   collabs      {"n":56,"f32":26,"f100":0,"worst":45}
+   stats        {"n":91,"f32":69,"f100":2,"worst":172}
+   commissions  {"n":17,"f32":2,"f100":0,"worst":39}
+   raffles      {"n":25,"f32":1,"f100":0,"worst":33}
+   music        {"n":12,"f32":8,"f100":0,"worst":72}
+   links        {"n":8,"f32":1,"f100":0,"worst":39}
+   LT 89163 90ms y=16000 stats host=sm twin=
+GL slow>8ms 45 [{"fn":"texSubImage2D","d":9.6,"t":2996.7000000029802},{"fn":"getProgramInfoLog","d":40.2,"t":3346},{"fn":"getProgramInfoLog","d":42.2,"t":3392.5},{"fn":"getProgramInfoLog","d":43.8,"t":3438.7000000029802},{"fn":"getProgramInfoLog","d"
+PROF self
+  15572 (idle) @:-1:-1
+  12528 (program) @:-1:-1
+  3412 updateMatrixWorld @chunks/3a-l2l7-9kv15.js:0:65968
+  3232 multiplyMatrices @chunks/3a-l2l7-9kv15.js:0:52122
+  3001 tick @:10:15
+  1644 uniform1fv @:-1:-1
+  1561 upload @chunks/3a-l2l7-9kv15.js:185:15404
+  1308 update @chunks/3a-l2l7-9kv15.js:185:6547
+  1276 setSize @chunks/3a-l2l7-9kv15.js:231:246227
+  1143 getParameters @chunks/3a-l2l7-9kv15.js:207:4295
+LOAF top:
+  27367 355 bd 0 []
+  65996 326 bd 0 []
+  70127 217 bd 0 [{"d":5.399999998509884,"inv":"FrameRequestCallback","it":"user-callback","fn":"tT","url":"static/chunks/048mptuid145r.js","cl":8549,"fd":0.7}]
+  65365 193 bd 0 []
+  64562 189 bd 0 [{"d":6.300000004470348,"inv":"FrameRequestCallback","it":"user-callback","fn":"tT","url":"static/chunks/048mptuid145r.js","cl":8549,"fd":0}]
+  26849 188 bd 0 [{"d":13.400000005960464,"inv":"FrameRequestCallback","it":"user-callback","fn":"tT","url":"static/chunks/048mptuid145r.js","cl":8549,"fd":0},{"d":9.699999995529652,"inv":"FrameRequestCallback","it":"user-callback","fn":"tT","url":"s
+  57633 184 bd 0 [{"d":5.100000001490116,"inv":"FrameRequestCallback","it":"user-callback","fn":"tT","url":"static/chunks/048mptuid145r.js","cl":8549,"fd":0}]
+  88948 167 bd 0 [{"d":7.200000002980232,"inv":"FrameRequestCallback","it":"user-callback","fn":"tT","url":"static/chunks/048mptuid145r.js","cl":8549,"fd":0},{"d":5.799999997019768,"inv":"FrameRequestCallback","it":"user-callback","fn":"tT","url":"st

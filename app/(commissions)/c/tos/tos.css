@@ -1,0 +1,75 @@
+.ck .thead{display:grid;justify-items:start;gap:14px;padding:150px 6vw 40px;max-width:1200px;margin:0 auto}
+.ck .thead .sh2{margin:0;animation:ck-t-drop .7s var(--back) both}
+.ck .thead p{font:500 19px/1.5 var(--fb);max-width:44ch;margin:0;opacity:.85}
+@keyframes ck-t-drop{from{opacity:0;transform:translateY(-40px) rotate(-3deg)}}
+
+.ck .tbody{display:grid;grid-template-columns:240px minmax(0,68ch) 240px;justify-content:center;gap:4vw;max-width:1400px;margin:0 auto;padding:20px 4vw 40vh}
+.ck .reader{position:sticky;top:120px;align-self:start}
+@media (max-width:1180px){.ck .tbody{grid-template-columns:240px minmax(0,1fr)}.ck .reader{display:none}}
+
+/* the binder: numbered tabs, the one you're reading slides out */
+.ck .binder{position:sticky;top:96px;align-self:start;display:grid;gap:18px}
+.ck .binder ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.ck .binder li a{display:flex;align-items:center;gap:12px;padding:9px 14px;border-radius:12px;color:var(--ink);text-decoration:none;font:600 15px var(--fb);opacity:.55;transition:transform .45s var(--back),opacity .3s,background .3s,color .3s}
+.ck .binder li a i{font:900 13px var(--fd);font-style:normal;letter-spacing:-.02em;width:26px;height:26px;display:grid;place-items:center;border-radius:8px;border:1.5px solid currentColor;flex:none;transition:background .3s,border-color .3s}
+.ck .binder li.read a{opacity:.8}
+.ck .binder li.read a i{background:color-mix(in oklch,var(--pink) 30%,transparent);border-color:transparent}
+.ck .binder li a:hover{opacity:1;transform:translateX(4px)}
+.ck .binder li.on a{opacity:1;transform:translateX(14px) rotate(-1deg);background:var(--pink);color:var(--night);box-shadow:0 5px 0 var(--wine)}
+.ck .binder li.on a i{border-color:var(--night);background:none}
+.ck .binder .meter{position:relative;height:8px;border-radius:999px;background:color-mix(in oklch,var(--ink) 14%,transparent);margin:6px 14px 18px}
+.ck .binder .meter b{position:absolute;inset:0 auto 0 0;border-radius:inherit;background:var(--pink);transition:width .6s var(--expo)}
+.ck .binder .meter small{position:absolute;top:14px;left:0;font:600 12px var(--fb);opacity:.6}
+.ck .binder .tm{justify-self:center}
+
+/* the text: rendered markdown, so only element selectors (h2, p, ul, li, strong, a) */
+.ck .md{max-width:68ch;position:relative}
+.ck .md section{padding:10px 0 46px;scroll-margin-top:110px}
+.ck .md h2{display:flex;align-items:baseline;gap:16px;margin:0 0 18px;font:900 clamp(34px,4.4vw,56px)/1 var(--fd);letter-spacing:-.055em;color:var(--pink)}
+.ck .md h2 a{font:900 16px var(--fd);letter-spacing:-.02em;color:inherit;text-decoration:none;opacity:.5;translate:0 -6px;transition:opacity .2s}
+.ck .md h2 a:hover{opacity:1}
+.ck .md p{font:500 18px/1.6 var(--fb);margin:0 0 14px}
+.ck .md ul{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+.ck .md li{position:relative;padding-left:28px;font:500 18px/1.55 var(--fb)}
+.ck .md li::before{content:'';position:absolute;left:4px;top:.62em;width:10px;height:10px;border-radius:3px;background:var(--pink);rotate:45deg}
+.ck .md strong{font-weight:700;color:var(--pink)}
+.ck .md a{color:var(--ink);text-decoration-color:var(--pink);text-decoration-thickness:2px;text-underline-offset:3px}
+[data-theme="light"] .ck .md h2,[data-theme="light"] .ck .md strong{color:var(--cherry)}
+
+/* the license: the same markdown list, read as three tier tags hanging in a row */
+.ck .md .lic ul{grid-template-columns:repeat(3,1fr);gap:14px;margin-top:8px}
+.ck .md .lic li{padding:18px 18px 20px;border-radius:16px;background:var(--rose);font-size:15px;line-height:1.45;box-shadow:0 8px 0 var(--wine);transition:transform .45s var(--back)}
+.ck .md .lic li:nth-child(1){rotate:-1.5deg}.ck .md .lic li:nth-child(3){rotate:1.5deg}
+.ck .md .lic li:hover{transform:translateY(-6px) rotate(-1deg)}
+.ck .md .lic li::before{left:50%;top:-6px;width:12px;height:12px;border-radius:50%;background:var(--milk);rotate:0deg;translate:-50% 0}
+.ck .md .lic li strong{display:block;font:900 28px/1 var(--fd);letter-spacing:-.05em;margin-bottom:8px;color:var(--pink)}
+.ck .md .lic li:last-child{grid-column:1/-1;background:none;box-shadow:none;rotate:0deg;padding:6px 0 0 28px;font-size:16px}
+.ck .md .lic li:last-child::before{left:4px;top:.95em;width:10px;height:10px;border-radius:3px;background:var(--pink);rotate:45deg;translate:0}
+.ck .md .lic li:last-child strong{display:inline;font:inherit;font-weight:700;margin:0}
+.ck .md .lic{scroll-margin-top:90px}
+.ck .md .lic:target h2{animation:ck-t-wig .7s var(--back)}
+@keyframes ck-t-wig{30%{transform:rotate(-3deg) scale(1.05)}60%{transform:rotate(2deg)}}
+
+/* the stamp at the end lands once every section has been read */
+.ck .md .stamp{display:inline-block;margin-top:10px;padding:10px 20px;border:4px solid var(--cherry);border-radius:12px;color:var(--cherry);font:900 26px var(--fd);letter-spacing:-.03em;text-transform:uppercase;rotate:-6deg;opacity:0;transform:scale(1.6)}
+.ck .md .stamp.in{animation:ck-t-stamp .5s var(--back) forwards}
+@keyframes ck-t-stamp{to{opacity:.9;transform:scale(1)}}
+
+.ck .back{position:fixed;right:24px;bottom:70px;z-index:20;font-size:18px;padding:14px 22px;animation:ck-t-pop .5s var(--back) both}
+@keyframes ck-t-pop{from{opacity:0;transform:translateY(30px) scale(.8)}}
+
+
+@media (prefers-reduced-motion:reduce){.ck .md *,.ck .binder *,.ck .thead *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media (max-width:767px){
+  .ck .thead{padding:110px 16px 20px}
+  .ck .tbody{grid-template-columns:1fr;padding:0 16px 120px;gap:20px}
+  .ck .binder{position:sticky;top:64px;z-index:5;background:var(--milk);padding:8px 0;margin:0 -16px}
+  .ck .binder ol{display:flex;overflow-x:auto;gap:6px;padding:0 16px;scrollbar-width:none}
+  .ck .binder li a{white-space:nowrap;padding:7px 12px;font-size:13px}
+  .ck .binder li.on a{transform:none}
+  .ck .binder .meter{margin:8px 16px 0}
+  .ck .binder .meter small{display:none}
+  .ck .md .lic ul{grid-template-columns:1fr}
+  .ck .md .lic li{rotate:0deg!important}
+  .ck .back{left:16px;right:16px;bottom:64px;text-align:center}
+}

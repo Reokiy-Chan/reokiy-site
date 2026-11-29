@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@/app/lib/auth'
 import { listCodes, createCode, getCodeByString } from '@/app/lib/codes'
 import { appendAudit } from '@/app/lib/audit'
+import { parseCodeGame } from '@/app/lib/games'
 
 export async function GET(req: NextRequest) {
   const session = await getSession(req)
@@ -18,17 +19,28 @@ export async function POST(req: NextRequest) {
   const body = await req.json()
   const {
     code, label, rewardType, rewardContent, rewardTitle,
-    giftAnimation, giftBoxColor, giftRibbonColor,
+    giftAnimation, giftStyle, giftBoxColor, giftRibbonColor,
     giftPattern, giftPatternColor, giftPatternImage,
-    scratchCard, scratchCardColor, scratchCardLabel,
+    scratchCard, scratchStyle, scratchCardColor, scratchCardLabel,
     scratchTextColor, scratchAccentColor,
     scratchCardWidth, scratchCardHeight, scratchRevealThreshold,
     scratchDifficulty,
-    maxUses,
+    maxUses, discount, game,
   } = body
 
-  if (!code || !rewardType || !rewardContent) {
+  if (!code || !rewardType || (!rewardContent && rewardType !== 'discount')) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+  }
+
+  const parsedGame = parseCodeGame(game)
+  if (!parsedGame) return NextResponse.json({ error: 'Unknown game' }, { status: 400 })
+
+  let parsedDiscount: { cents?: number; percent?: number; type?: string } | undefined
+  if (rewardType === 'discount') {
+    const cents = Math.round(Number(discount?.cents))
+    const percent = Math.round(Number(discount?.percent))
+    if (!(cents > 0) && !(percent > 0 && percent <= 100)) return NextResponse.json({ error: 'Set euros or a percent (1 to 100) off' }, { status: 400 })
+    parsedDiscount = { ...(cents > 0 ? { cents } : { percent }), ...(typeof discount?.type === 'string' && discount.type ? { type: discount.type.slice(0, 40) } : {}) }
   }
 
   const existing = await getCodeByString(code)
@@ -48,15 +60,19 @@ export async function POST(req: NextRequest) {
     code,
     label: label || code,
     rewardType,
-    rewardContent,
+    rewardContent: rewardContent || 'commission discount',
     rewardTitle,
+    discount: parsedDiscount,
+    game: parsedGame,
     giftAnimation:      !!giftAnimation,
+    giftStyle:          giftStyle === 'legacy' ? 'legacy' : 'modern',
     giftBoxColor:       giftBoxColor      || '#c41428',
     giftRibbonColor:    giftRibbonColor   || '#fef0f4',
     giftPattern:        giftPattern       || 'none',
     giftPatternColor:   giftPatternColor  || '#ffffff',
     giftPatternImage:   giftPatternImage  || undefined,
     scratchCard:               !!scratchCard,
+    scratchStyle:              scratchStyle === 'classic' ? 'classic' : 'lottery',
     scratchCardColor:          scratchCardColor          || '#2a1a2e',
     scratchCardLabel:          scratchCardLabel          || undefined,
     scratchTextColor:          scratchTextColor          || undefined,

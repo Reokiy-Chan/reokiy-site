@@ -31,7 +31,7 @@ function readDebug(): DebugMode | null {
 
 /** Admin "test live": swaps the real status for a fake one, in this browser only. */
 function applyDebug(real: FanslyLiveStatus, mode: DebugMode): FanslyLiveStatus {
-  const base = { ...real, debug: true, pushKey: null }
+  const base = { ...real, debug: true }
   if (mode === 'live') {
     return { ...base, isLive: true, title: real.title || 'Debug stream', liveSince: new Date(Date.now() - 42 * 60_000).toISOString() }
   }
@@ -202,46 +202,66 @@ function urlBase64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   return out
 }
 
+export function pushSupported(): boolean {
+  return typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+}
+
+export async function isPushSubscribed(): Promise<boolean> {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('/fansly-sw.js')
+    return !!(await reg?.pushManager.getSubscription())
+  } catch { return false }
+}
+
+export type PushResult = 'on' | 'off' | 'denied' | 'failed'
+
+/** Subscribes this browser to live notifications, or unsubscribes if it already is. */
+export async function togglePushSubscription(pushKey: string): Promise<PushResult> {
+  try {
+    const reg = await navigator.serviceWorker.register('/fansly-sw.js')
+    const existing = await reg.pushManager.getSubscription()
+    if (existing) {
+      await fetch('/api/fansly/push', {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint: existing.endpoint }),
+      })
+      await existing.unsubscribe()
+      return 'off'
+    }
+    if ((await Notification.requestPermission()) !== 'granted') return 'denied'
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToBytes(pushKey) })
+    const res = await fetch('/api/fansly/push', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subscription: sub.toJSON() }),
+    })
+    if (!res.ok) { await sub.unsubscribe(); return 'failed' }
+    return 'on'
+  } catch { return 'failed' }
+}
+
 function NotifyButton({ pushKey }: { pushKey: string }) {
   const [supported, setSupported] = useState(false)
   const [on, setOn] = useState(false)
   const [busy, setBusy] = useState(false)
   const [denied, setDenied] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return
+    if (!pushSupported()) return
     setSupported(true)
-    navigator.serviceWorker.getRegistration('/fansly-sw.js')
-      .then(reg => reg?.pushManager.getSubscription())
-      .then(sub => setOn(!!sub))
-      .catch(() => {})
+    isPushSubscribed().then(setOn)
   }, [])
 
   if (!supported) return null
 
   async function toggle() {
-    setBusy(true); setDenied(false)
-    try {
-      const reg = await navigator.serviceWorker.register('/fansly-sw.js')
-      const existing = await reg.pushManager.getSubscription()
-      if (existing) {
-        await fetch('/api/fansly/push', {
-          method: 'DELETE', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ endpoint: existing.endpoint }),
-        })
-        await existing.unsubscribe()
-        setOn(false)
-        return
-      }
-      if ((await Notification.requestPermission()) !== 'granted') { setDenied(true); return }
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToBytes(pushKey) })
-      const res = await fetch('/api/fansly/push', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subscription: sub.toJSON() }),
-      })
-      if (!res.ok) { await sub.unsubscribe(); return }
-      setOn(true)
-    } catch {} finally { setBusy(false) }
+    setBusy(true); setDenied(false); setFailed(false)
+    const r = await togglePushSubscription(pushKey)
+    if (r === 'on') setOn(true)
+    else if (r === 'off') setOn(false)
+    else if (r === 'denied') setDenied(true)
+    else setFailed(true)
+    setBusy(false)
   }
 
   return (
@@ -250,9 +270,9 @@ function NotifyButton({ pushKey }: { pushKey: string }) {
       padding: '5px 10px', borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap',
       border: `1px solid ${on ? 'rgba(var(--primary-rgb),0.6)' : 'var(--glass-border)'}`,
       background: on ? 'rgba(var(--primary-rgb),0.14)' : 'transparent',
-      color: denied ? '#fbbf24' : on ? 'var(--text)' : 'var(--text-muted)',
+      color: denied || failed ? '#fbbf24' : on ? 'var(--text)' : 'var(--text-muted)',
     }}>
-      {denied ? 'blocked in browser' : on ? 'notifying you ✓' : 'notify me'}
+      {denied ? 'blocked in browser' : failed ? 'try again' : on ? 'notifying you ✓' : 'notify me'}
     </button>
   )
 }
@@ -262,8 +282,8 @@ function NotifyButton({ pushKey }: { pushKey: string }) {
 function NextBanner({ status }: { status: FanslyLiveStatus }) {
   const now = useNow(1000)
   const next = status.schedule.find(s => new Date(s.at).getTime() > now)
-  if (!next) return null
-  const diff = new Date(next.at).getTime() - now
+  if (!next && !status.pushKey) return null
+  const diff = next ? new Date(next.at).getTime() - now : 0
   return (
     <div style={{
       display: 'flex', alignItems: 'center', gap: 12, width: '100%', marginBottom: 16,
@@ -274,9 +294,11 @@ function NextBanner({ status }: { status: FanslyLiveStatus }) {
     }}>
       <span style={{ fontSize: 16, color: 'var(--pink)' }} aria-hidden>▶</span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={labelStyle}>next live · {next.title}{status.debug && <DebugTag />}</div>
+        <div style={labelStyle}>{next ? `next live · ${next.title}` : 'get notified when i go live'}{status.debug && <DebugTag />}</div>
         <div style={subStyle}>
-          {new Date(next.at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · in {formatCountdown(diff)}
+          {next
+            ? `${new Date(next.at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · in ${formatCountdown(diff)}`
+            : 'no stream planned yet'}
         </div>
       </div>
       {status.pushKey && <NotifyButton pushKey={status.pushKey} />}

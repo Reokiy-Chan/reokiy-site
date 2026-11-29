@@ -1,0 +1,8 @@
+/* pats */
+/* ---------- pats ---------- */
+.ck .pat{position:absolute;z-index:9;border:0;background:transparent;cursor:grab;border-radius:40% 40% 20% 20%}
+.ck .pat:active{cursor:grabbing}
+.ck .pat i{position:absolute;font:900 28px var(--fd);color:var(--pink);pointer-events:none;animation:ck-heart 1s ease-out forwards}
+@keyframes ck-heart{to{transform:translate(-50%,-90px) scale(1.4);opacity:0}}
+.ck .pat-hero{right:4vw;bottom:24vh;width:340px;height:380px}
+.ck .pat-foot{left:50%;bottom:120px;width:200px;height:260px;margin-left:-100px}

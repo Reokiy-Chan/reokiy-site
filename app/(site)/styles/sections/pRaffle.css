@@ -1,0 +1,23 @@
+/* #pRaffle: raffle entry popup content (the dialog shell lives in popup.css) */
+#pRaffle .btnp.big{font-size:22px;padding:16px}
+#pRaffle .dbtn{display:flex;align-items:center;justify-content:center;gap:10px;border:0;cursor:pointer;background:#5865F2;color:#fff;font:700 16px var(--fb);padding:15px 20px;border-radius:16px;text-decoration:none;transition:transform .4s var(--back)}
+#pRaffle .dbtn svg{width:22px;height:22px;fill:#fff}
+#pRaffle .dbtn:hover{transform:translateY(-3px)}
+#pRaffle .gbtn{border:1.5px solid var(--pink);background:transparent;color:var(--ink);font:700 14px var(--fb);padding:13px 16px;border-radius:16px;cursor:pointer}
+#pRaffle .row2{display:flex;gap:10px;flex-wrap:wrap}
+#pRaffle .sim{font:500 12px var(--fb);opacity:.55;display:flex;gap:6px;align-items:center;border-top:1px dashed var(--glass-line);padding-top:10px}
+#pRaffle .pspin{width:46px;height:46px;border-radius:50%;border:5px solid rgba(240,160,184,.25);border-top-color:var(--pink);animation:pRaffle-pfring .8s linear infinite}
+@keyframes pRaffle-pfring{to{transform:rotate(360deg)}}
+#pRaffle .who2{display:flex;align-items:center;gap:12px;padding:10px;border-radius:16px;background:rgba(127,127,127,.1)}
+#pRaffle .who2 .av{width:44px;height:44px;border-radius:50%;background:var(--pfp) center/cover,var(--rose)}
+#pRaffle .who2 b{display:block;font:700 15px var(--fb)}
+#pRaffle .who2 small{font:500 12px var(--fb);color:#3ba55d}
+#pRaffle .lnk{margin-left:auto;border:0;background:none;color:var(--ink);opacity:.6;font:500 12px var(--fb);text-decoration:underline;cursor:pointer}
+#pRaffle .facts{list-style:none;display:grid;gap:6px;font:500 14px var(--fb)}
+#pRaffle .facts b{display:inline-block;width:64px;font:700 11px var(--fb);letter-spacing:.12em;text-transform:uppercase;opacity:.55}
+#pRaffle .cap2{position:relative;width:110px;height:110px;align-self:center;margin:6px 0}
+#pRaffle .cap2 i{position:absolute;left:0;width:110px;height:55px}
+#pRaffle .cap2 i:first-child{top:0;border-radius:55px 55px 0 0;background:var(--cherry)}
+#pRaffle .cap2 i:last-child{top:55px;border-radius:0 0 55px 55px;background:var(--pink)}
+#pRaffle .confetti{position:absolute;z-index:20;width:8px;height:12px;border-radius:2px;pointer-events:none}
+@media (prefers-reduced-motion:reduce){#pRaffle .confetti{display:none}}

@@ -1,0 +1,35 @@
+for (const k of ['KV_REST_API_URL', 'KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'BLOB_READ_WRITE_TOKEN']) process.env[k] = ''
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+process.env.COMMISSIONS_DATA_DIR = mkdtempSync(path.join(tmpdir(), 'comm-files-'))
+import test from 'node:test'
+import assert from 'node:assert'
+
+test('a preview is only ever stored watermarked', async () => {
+  const sharp = (await import('sharp')).default
+  const { putPreview, putPrivate, fileMeta, readPrivate } = await import('./files')
+  const original = await sharp({ create: { width: 400, height: 300, channels: 3, background: '#2040c0' } }).png().toBuffer()
+  await assert.rejects(putPrivate(original, 'image/png', { clientId: 'c1', kind: 'preview' })) // no way around the watermark
+  const id = await putPreview(original, 2, { clientId: 'c1', orderId: 'o1' })
+  const m = (await fileMeta(id))!
+  assert.strictEqual(m.kind, 'preview'); assert.strictEqual(m.wm, 2); assert.strictEqual(m.contentType, 'image/jpeg')
+  const bytes = Buffer.from((await readPrivate(m)) as Buffer)
+  assert.notDeepStrictEqual(bytes, original)
+  assert.strictEqual((await sharp(bytes).metadata()).width, 1600) // resized and re-encoded, the original size never leaves
+})
+
+test('push endpoints: only the real push services over https', async () => {
+  const { validSub } = await import('../fansly-push')
+  const k = { p256dh: 'a', auth: 'b' }
+  const ok = (endpoint: string) => validSub({ endpoint, keys: k }) !== null
+  assert.ok(ok('https://fcm.googleapis.com/fcm/send/abc'))
+  assert.ok(ok('https://updates.push.services.mozilla.com/wpush/v2/abc'))
+  assert.ok(ok('https://wns2-par02p.notify.windows.com/w/?token=x'))
+  assert.ok(ok('https://web.push.apple.com/abc'))
+  assert.ok(!ok('http://fcm.googleapis.com/x'))
+  assert.ok(!ok('https://evil.example.com/x'))
+  assert.ok(!ok('https://fcm.googleapis.com.evil.com/x'))
+  assert.ok(!ok('https://127.0.0.1/x'))
+  assert.ok(!ok('https://fcm.googleapis.com:8443/x'))
+})

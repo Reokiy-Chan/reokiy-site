@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { listRaffles } from '@/app/lib/raffles'
+import { listRaffles, toPublicRaffle } from '@/app/lib/raffles'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
 
       const tick = async () => {
         try {
-          const all = await listRaffles()
+          const all = (await listRaffles()).map(toPublicRaffle)
           const now = new Date()
           const active = all.filter(r => r.status === 'active' && (!r.endsAt || new Date(r.endsAt) > now))
           const ended  = all.filter(r => r.status === 'ended'  || (r.endsAt && new Date(r.endsAt) <= now))

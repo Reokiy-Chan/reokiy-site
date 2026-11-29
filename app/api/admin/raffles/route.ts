@@ -3,6 +3,12 @@ import { getSession } from '@/app/lib/auth'
 import { listRaffles, createRaffle } from '@/app/lib/raffles'
 import type { RafflePrize } from '@/app/lib/raffles'
 import { appendAudit } from '@/app/lib/audit'
+import type { SessionPayload } from '@/app/lib/auth'
+
+function canManage(s: SessionPayload): boolean {
+  return s.r === 'root' || s.p === 'all' ||
+    (Array.isArray(s.p) && (s.p.includes('admin') || s.p.includes('owner')))
+}
 
 export async function GET(req: NextRequest) {
   const session = await getSession(req)
@@ -14,6 +20,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const session = await getSession(req)
   if (!session || session.setup) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!canManage(session)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const body = await req.json().catch(() => null)
   if (!body?.title) return NextResponse.json({ error: 'Title required' }, { status: 400 })
 

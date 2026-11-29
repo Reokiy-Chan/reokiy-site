@@ -1,0 +1,521 @@
+   676 LT  461ms
+  1395 LT  1025ms
+  2436 LT  57ms
+  2496 LT  224ms
+  2830 LT  253ms
+  3139 LT  58ms
+  3247 LT  359ms
+  3919 LT  79ms
+  4378 LT  54ms
+  4432 MARK body.class=locked 
+  4450 LT  166ms
+  4584 MARK glctx#? 
+  4683 LT  68ms
+  4751 MARK +#mascot-layer 
+  4937 MARK -#cd 
+  5080 LT  108ms
+  5286 LT  80ms
+  5402 LT  194ms
+  5792 LT  184ms
+  6142 LT  226ms
+  6564 LT  103ms
+  6587 MARK glctx#mascot3d 
+  6757 LT  383ms
+  7156 LT  1269ms
+  8471 LT  164ms
+  9022 LT  54ms
+  9139 GL texSubImage2D 19ms
+  9176 GL texSubImage2D 22ms
+  9217 GL texSubImage2D 20ms
+  9261 GL texSubImage2D 18ms
+  9403 GL texSubImage2D 9ms
+  9455 GL texSubImage2D 11ms
+  9512 GL texSubImage2D 10ms
+  9557 GL texSubImage2D 23ms
+  9690 GL texSubImage2D 9ms
+  9739 GL texSubImage2D 9ms
+  9783 GL texSubImage2D 10ms
+  9809 GL texSubImage2D 23ms
+  9866 GL texSubImage2D 11ms
+  9944 GL texSubImage2D 9ms
+  9986 GL texSubImage2D 11ms
+ 10029 GL texSubImage2D 10ms
+ 10075 GL texSubImage2D 9ms
+ 10120 GL texSubImage2D 9ms
+ 10216 GL texSubImage2D 8ms
+ 10295 GL texSubImage2D 9ms
+ 10482 LT  392ms
+ 10875 LT  5629ms
+ 11389 GL getProgramInfoLog 39ms
+ 11472 GL getProgramInfoLog 40ms
+ 11519 GL getProgramInfoLog 40ms
+ 11597 GL getProgramInfoLog 77ms
+ 11711 GL getProgramInfoLog 57ms
+ 11784 GL getProgramInfoLog 170ms
+ 13267 GL getProgramInfoLog 67ms
+ 13452 GL getProgramInfoLog 97ms
+ 13557 GL getProgramInfoLog 62ms
+ 13629 GL getProgramInfoLog 73ms
+ 13753 GL getProgramInfoLog 78ms
+ 13886 GL getProgramInfoLog 76ms
+ 13976 GL getProgramInfoLog 38ms
+ 14029 GL getProgramInfoLog 60ms
+ 14102 GL getProgramInfoLog 63ms
+ 14172 GL getProgramInfoLog 61ms
+ 14239 GL getProgramInfoLog 57ms
+ 14303 GL getProgramInfoLog 63ms
+ 14375 GL getProgramInfoLog 60ms
+ 14448 GL getProgramInfoLog 72ms
+ 14527 GL getProgramInfoLog 67ms
+ 14600 GL getProgramInfoLog 64ms
+ 14670 GL getProgramInfoLog 176ms
+ 14852 GL getProgramInfoLog 169ms
+ 15029 GL getProgramInfoLog 91ms
+ 15126 GL getProgramInfoLog 101ms
+ 15238 GL getProgramInfoLog 65ms
+ 15311 GL getProgramInfoLog 65ms
+ 15385 GL getProgramInfoLog 71ms
+ 15462 GL getProgramInfoLog 76ms
+ 15545 GL getProgramInfoLog 72ms
+ 15623 GL getProgramInfoLog 76ms
+ 15709 GL getProgramInfoLog 74ms
+ 15790 GL getProgramInfoLog 81ms
+ 15881 GL getProgramInfoLog 67ms
+ 15960 GL getProgramInfoLog 62ms
+ 16028 GL getProgramInfoLog 80ms
+ 16113 GL getProgramInfoLog 85ms
+ 16207 GL getProgramInfoLog 185ms
+ 16399 GL getProgramInfoLog 75ms
+ 16538 LT  102ms
+ 16669 LT  112ms
+ 16790 LT  82ms
+ 16878 LT  90ms
+ 16982 LT  80ms
+ 17066 LT  78ms
+ 17147 LT  90ms
+ 17252 LT  59ms
+ 17316 LT  80ms
+ 17402 LT  69ms
+ 17478 LT  75ms
+ 17555 LT  71ms
+ 17702 LT  77ms
+ 17792 LT  65ms
+ 17859 LT  65ms
+ 17926 LT  65ms
+ 17993 LT  65ms
+ 18059 LT  65ms
+ 18126 LT  61ms
+ 18189 LT  55ms
+ 18291 LT  55ms
+ 18347 LT  61ms
+ 18410 LT  53ms
+ 18464 LT  60ms
+ 18525 LT  56ms
+ 18583 LT  63ms
+ 18648 LT  52ms
+ 18710 LT  55ms
+ 18768 LT  53ms
+ 18823 LT  60ms
+ 18885 LT  51ms
+ 18942 LT  67ms
+ 19015 LT  64ms
+ 19130 LT  52ms
+ 19283 LT  52ms
+ 19336 LT  54ms
+ 19491 LT  51ms
+ 19551 LT  64ms
+ 19621 LT  70ms
+ 19697 LT  58ms
+ 19761 LT  63ms
+ 19825 LT  65ms
+ 19892 LT  53ms
+ 19999 LT  61ms
+ 20064 LT  57ms
+ 20123 LT  53ms
+ 20179 LT  52ms
+ 20234 LT  52ms
+ 20336 LT  57ms
+ 20394 LT  62ms
+ 20458 LT  57ms
+ 20570 LT  51ms
+ 20627 LT  54ms
+ 20712 LT  53ms
+ 20766 LT  65ms
+ 20835 MARK CLICK yes 
+ 20836 LT  59ms
+ 20898 LT  62ms
+ 20971 LT  58ms
+ 21032 LT  64ms
+ 21099 LT  53ms
+ 21207 LT  51ms
+ 21353 LT  53ms
+ 21419 LT  51ms
+ 21534 LT  60ms
+ 21602 LT  72ms
+ 21679 LT  71ms
+ 21765 LT  64ms
+ 21832 LT  57ms
+ 21899 LT  50ms
+ 22001 LT  57ms
+ 22060 LT  56ms
+ 22117 LT  60ms
+ 22185 MARK +#gglass 
+ 22185 MARK +#gglass-hit 
+ 22185 MARK +#gate-fx 
+ 22277 LT  70ms
+ 22349 LT  61ms
+ 22418 LT  68ms
+ 22531 LT  84ms
+ 22617 LT  116ms
+ 22737 LT  81ms
+ 22847 LT  70ms
+ 22920 LT  64ms
+ 22994 LT  63ms
+ 23060 LT  59ms
+ 23121 LT  55ms
+ 23179 LT  51ms
+ 23231 LT  52ms
+ 23285 LT  60ms
+ 23347 LT  54ms
+ 23406 LT  60ms
+ 23476 LT  59ms
+ 23545 LT  52ms
+ 23847 LT  63ms
+ 23912 LT  50ms
+ 24046 LT  51ms
+ 24108 LT  52ms
+ 24164 LT  52ms
+ 24272 LT  51ms
+ 24325 LT  54ms
+ 24385 MARK CUE launch her 
+ 24385 LT  53ms
+ 24440 LT  52ms
+ 24494 LT  57ms
+ 24553 LT  60ms
+ 24622 LT  61ms
+ 24687 LT  58ms
+ 24750 LT  52ms
+ 24809 LT  58ms
+ 24870 LT  52ms
+ 24925 LT  50ms
+ 24977 LT  51ms
+ 25029 LT  52ms
+ 25142 LT  51ms
+ 25196 LT  52ms
+ 25253 LT  50ms
+ 25306 LT  52ms
+ 25360 LT  50ms
+ 25491 LT  56ms
+ 25551 MARK CLICK launch 
+ 25614 LT  55ms
+ 25674 LT  53ms
+ 25730 LT  56ms
+ 25788 LT  62ms
+ 25851 LT  61ms
+ 25915 LT  54ms
+ 25971 LT  60ms
+ 26033 LT  57ms
+ 26092 LT  58ms
+ 26151 LT  62ms
+ 26292 LT  63ms
+ 26355 MARK +#lsheet 
+ 26355 MARK +#loader 
+ 26435 MARK +#lgm 
+ 26523 LT  64ms
+ 26591 LT  66ms
+ 26664 LT  57ms
+ 26726 LT  67ms
+ 26796 LT  69ms
+ 26868 LT  53ms
+ 26924 LT  65ms
+ 26990 LT  64ms
+ 27059 LT  70ms
+ 27134 LT  66ms
+ 27207 LT  75ms
+ 27286 LT  70ms
+ 27358 LT  59ms
+ 27420 LT  64ms
+ 27491 MARK -#gate-fx 
+ 27491 MARK -#gate 
+ 27493 LT  64ms
+ 27560 LT  60ms
+ 27623 LT  62ms
+ 27691 LT  57ms
+ 27752 LT  67ms
+ 27820 LT  55ms
+ 27878 LT  71ms
+ 27951 LT  65ms
+ 28018 LT  68ms
+ 28089 LT  60ms
+ 28152 LT  63ms
+ 28217 LT  60ms
+ 28279 LT  67ms
+ 28349 LT  50ms
+ 28401 LT  59ms
+ 28461 LT  53ms
+ 28516 LT  58ms
+ 28575 LT  54ms
+ 28637 LT  72ms
+ 28766 LT  74ms
+ 28931 LT  50ms
+ 29063 LT  66ms
+ 29130 LT  64ms
+ 29197 LT  76ms
+ 29274 LT  77ms
+ 29352 LT  56ms
+ 29409 LT  67ms
+ 29478 LT  71ms
+ 29641 LT  64ms
+ 29764 LT  62ms
+ 29835 LT  52ms
+ 29889 LT  56ms
+ 29995 LT  64ms
+ 30060 LT  50ms
+ 30113 LT  53ms
+ 30167 LT  50ms
+ 30220 LT  51ms
+ 30272 LT  51ms
+ 30325 LT  53ms
+ 30431 LT  51ms
+ 30484 LT  54ms
+ 30540 LT  57ms
+ 30648 LT  56ms
+ 30757 LT  67ms
+ 30826 LT  57ms
+ 30885 LT  53ms
+ 31036 LT  58ms
+ 31095 LT  59ms
+ 31156 LT  56ms
+ 31365 LT  51ms
+ 31850 LT  50ms
+ 31901 LT  53ms
+ 31955 LT  50ms
+ 32055 LT  56ms
+ 32161 LT  56ms
+ 32749 LT  50ms
+ 32849 LT  55ms
+ 32905 LT  50ms
+ 32957 LT  53ms
+ 33011 LT  56ms
+ 33072 LT  72ms
+ 33146 LT  64ms
+ 33407 MARK body.class= 
+ 33409 LT  58ms
+ 33449 MARK -#mascot3d 
+ 33449 MARK +#mascot3d 
+ 33510 MARK -#lsheet 
+ 33510 MARK -#loader 
+ 33512 MARK UNLOCKED 
+ 33512 LT  171ms
+ 33694 LT  90ms
+ 33788 LT  76ms
+ 33869 LT  81ms
+ 33953 LT  78ms
+ 34032 LT  87ms
+ 34121 LT  110ms
+ 34234 LT  84ms
+ 34321 LT  97ms
+ 34419 LT  69ms
+ 34513 LT  83ms
+ 34602 LT  75ms
+ 34679 LT  76ms
+ 34761 LT  77ms
+ 34841 LT  70ms
+ 34913 LT  77ms
+ 34991 LT  73ms
+ 35068 LT  72ms
+ 35143 LT  98ms
+ 35247 LT  105ms
+ 35358 LT  93ms
+ 35453 LT  86ms
+ 35541 LT  79ms
+ 35622 LT  78ms
+ 35702 LT  73ms
+ 35781 LT  73ms
+ 35857 LT  78ms
+ 35937 LT  78ms
+ 36018 LT  75ms
+ 36095 LT  71ms
+ 36168 LT  81ms
+ 36251 LT  99ms
+ 36353 LT  88ms
+ 36443 LT  97ms
+ 36542 LT  84ms
+ 36631 LT  91ms
+ 36725 LT  80ms
+ 36816 LT  79ms
+ 36900 LT  77ms
+ 36979 LT  75ms
+ 37057 LT  73ms
+ 37135 LT  73ms
+ 37209 LT  89ms
+ 37300 LT  77ms
+ 37379 LT  73ms
+ 37454 LT  75ms
+ 37531 LT  76ms
+ 37609 LT  70ms
+ 37681 LT  85ms
+ 37774 LT  88ms
+ 37865 LT  83ms
+ 37949 LT  85ms
+ 38036 LT  78ms
+ 38116 LT  71ms
+ 38189 LT  68ms
+ 38259 LT  86ms
+ 38347 LT  73ms
+ 38422 LT  74ms
+ 38497 LT  74ms
+ 38572 LT  81ms
+ 38656 LT  72ms
+ 38736 LT  71ms
+ 38808 LT  80ms
+ 38890 LT  85ms
+ 38976 LT  90ms
+ 39068 LT  91ms
+ 39161 LT  78ms
+ 39288 LT  91ms
+ 39381 LT  76ms
+ 39458 LT  76ms
+ 39536 LT  74ms
+ 39612 LT  78ms
+ 39697 LT  115ms
+ 39815 LT  83ms
+ 39902 LT  78ms
+ 39989 LT  80ms
+ 40071 LT  92ms
+ 40164 LT  88ms
+ 40254 LT  92ms
+ 40348 LT  81ms
+ 40430 LT  77ms
+ 40509 LT  74ms
+ 40585 LT  73ms
+ 40660 LT  75ms
+ 40741 LT  76ms
+ 40820 LT  82ms
+ 40903 LT  75ms
+ 41045 LT  75ms
+ 41121 LT  84ms
+ 41215 LT  88ms
+ 41308 LT  82ms
+ 41392 LT  247ms
+ 41406 MARK glctx#mascot3d-twin 
+ 41640 LT  128ms
+ 41781 LT  87ms
+ 41886 LT  90ms
+ 41981 GL texSubImage2D 16ms
+ 41998 LT  79ms
+ 42080 GL texSubImage2D 17ms
+ 42097 LT  82ms
+ 42181 GL texSubImage2D 11ms
+ 42194 LT  81ms
+ 42276 GL texSubImage2D 13ms
+ 42291 LT  82ms
+ 42380 LT  97ms
+ 42479 LT  85ms
+ 42568 GL texSubImage2D 18ms
+ 42588 LT  91ms
+ 42686 LT  91ms
+ 42780 GL texSubImage2D 9ms
+ 42790 LT  78ms
+ 42870 LT  83ms
+ 42954 GL texSubImage2D 10ms
+ 42966 LT  83ms
+ 43051 LT  80ms
+ 43133 GL texSubImage2D 16ms
+ 43150 LT  86ms
+ 43238 LT  77ms
+ 43316 GL texSubImage2D 9ms
+ 43327 LT  80ms
+ 43408 LT  86ms
+ 43500 LT  81ms
+ 43584 LT  87ms
+ 43674 GL texSubImage2D 9ms
+ 43685 LT  84ms
+ 43775 LT  94ms
+ 43875 GL texSubImage2D 8ms
+ 43885 LT  82ms
+ 43969 LT  80ms
+ 44054 GL texSubImage2D 8ms
+ 44064 LT  82ms
+ 44147 LT  83ms
+ 44231 GL texSubImage2D 10ms
+ 44243 LT  101ms
+ 44346 LT  92ms
+ 44439 GL texSubImage2D 10ms
+ 44450 LT  104ms
+ 44557 LT  88ms
+ 44657 LT  89ms
+ 44758 GL texSubImage2D 9ms
+ 44769 LT  96ms
+ 44868 LT  91ms
+ 44961 GL texSubImage2D 8ms
+ 44978 LT  97ms
+ 45083 GL texSubImage2D 8ms
+ 45097 LT  96ms
+ 45201 LT  95ms
+ 45297 LT  78ms
+ 45376 GL texSubImage2D 9ms
+ 45387 LT  81ms
+ 45472 LT  74ms
+ 45550 GL texSubImage2D 14ms
+SUMMARY {"longtasks":358,"lt50":358,"ltWorst":5629,"ltTotal":35099,"frames":549,"f32":458,"f100":48,"f250":10,"fWorst":6024,"loaf":322,"loafWorst":6012} canvases mascot3d:528x1034,viz:640x260 ctx 3 []
+GLcalls {"texImage2D":[15,2,2],"createProgram":[70,2,0],"compileShader":[140,1,0],"linkProgram":[70,5,1],"getProgramParameter":[212,9,3],"texStorage2D":[91,1,0],"texSubImage2D":[9613,1159,23],"generateMipmap":[71,2,0],"clear":[1067,47,1],"bufferData":[1358,78,1],"getProgramInfoLog":[41,3152,185],"getActiveUniform":[1901,19,1],"getUniformLocation":[1901,22,1],"getActiveAttrib":[211,2,0],"useProgram":[30210,284,1],"drawElements":[33920,372,2]}
+PROF self ms:
+  10547 (program) @:-1:-1
+  5185 tick @:10:15
+  3149 getProgramInfoLog @:-1:-1
+  1479 multiplyMatrices @chunks/3a-l2l7-9kv15.js:0:52122
+  1165 (garbage collector) @:-1:-1
+  1117 texSubImage2D @:-1:-1
+  799 C.<computed> @:24:31
+  672 (anon) @chunks/3a-l2l7-9kv15.js:231:248760
+  668 upload @chunks/3a-l2l7-9kv15.js:185:15404
+  611 (idle) @:-1:-1
+  586 uniform1fv @:-1:-1
+  483 i @chunks/3a-l2l7-9kv15.js:207:27065
+  482 S @chunks/3a-l2l7-9kv15.js:0:2668
+  464 update @chunks/3a-l2l7-9kv15.js:35:4752
+  454 texSubImage3D @:-1:-1
+  451 bindTexture @:-1:-1
+  450 getParameters @chunks/3a-l2l7-9kv15.js:207:4295
+  438 ej @chunks/3a-l2l7-9kv15.js:231:259375
+PROF inclusive:
+  22659 tT @chunks/048mptuid145r.js:0:8549
+  21157 render @chunks/3a-l2l7-9kv15.js:231:262241
+  15808 renderBufferDirect @chunks/3a-l2l7-9kv15.js:231:248667
+  13690 (anon) @chunks/3a-l2l7-9kv15.js:231:248760
+  10369 render @chunks/3a-l2l7-9kv15.js:207:25923
+  10090 i @chunks/3a-l2l7-9kv15.js:207:27065
+  8769 eH @chunks/3a-l2l7-9kv15.js:231:257066
+  8746 eW @chunks/3a-l2l7-9kv15.js:231:258713
+  8662 eX @chunks/3a-l2l7-9kv15.js:231:258920
+  5669 C.<computed> @:24:31
+  5229 tick @:10:15
+  3795 setValue @chunks/3a-l2l7-9kv15.js:185:15270
+  3359 getUniforms @chunks/3a-l2l7-9kv15.js:207:2250
+  3346 P @chunks/3a-l2l7-9kv15.js:207:933
+  3149 getProgramInfoLog @:-1:-1
+  2791 R @chunks/3a-l2l7-9kv15.js:207:45462
+  2765 update @chunks/3a-l2l7-9kv15.js:185:4722
+  2756 upload @chunks/3a-l2l7-9kv15.js:185:15404
+  2399 F @chunks/3a-l2l7-9kv15.js:207:48238
+  2354 update @chunks/3a-l2l7-9kv15.js:185:6547
+  2218 nu @chunks/3a-l2l7-9kv15.js:185:11120
+  1583 update @chunks/3a-l2l7-9kv15.js:231:33151
+  1569 ej @chunks/3a-l2l7-9kv15.js:231:259375
+  1479 multiplyMatrices @chunks/3a-l2l7-9kv15.js:0:52122
+  1277 z @chunks/39_j1bdzreq0m.js:0:225801
+  1237 texSubImage2D @chunks/3a-l2l7-9kv15.js:207:36609
+  1165 (garbage collector) @:-1:-1
+  1117 texSubImage2D @:-1:-1
+  1013 su @chunks/39_j1bdzreq0m.js:0:145527
+  1011 sJ @chunks/39_j1bdzreq0m.js:0:172839
+LOAF top:
+  10482 6012 bd 5962 [{"d":5601,"inv":"FrameRequestCallback","it":"user-callback","fn":"tT","url":"static/chunks/048mptuid145r.js","cl":8549,"fd":2},{"d":392.59999999403954,"inv":"TimerHandler:setTimeout","it":"user-callback","fn":"","url":"","cl":-1,"fd":0},{"d":7.200000002980232,"inv":"FrameRequestCallback","it":"user-callback","fn":"","url":"","cl":-1,"fd":6.5}]
+  7156 1301 bd 1222 [{"d":1269.2000000029802,"inv":"Response.json.then","it":"resolve-promise","fn":"","url":"static/chunks/048mptuid145r.js","cl":2531,"fd":0}]
+  1137 1262 bd 961 [{"d":977.6000000014901,"inv":"FrameRequestCallback","it":"user-callback","fn":"","url":"","cl":-1,"fd":976.7}]
+  495 615 bd 402 []
+  6756 398 bd 345 [{"d":383.1000000014901,"inv":"Response.arrayBuffer.then","it":"resolve-promise","fn":"","url":"static/chunks/3a-l2l7-9kv15.js","cl":537730,"fd":0},{"d":6.300000004470348,"inv":"FrameRequestCallback","it":"user-callback","fn":"","url":"","cl":-1,"fd":5.5}]
+  3238 384 bd 324 [{"d":9.200000002980232,"inv":"FrameRequestCallback","it":"user-callback","fn":"","url":"","cl":-1,"fd":8.3},{"d":7.100000001490116,"inv":"MessagePort.onmessage","it":"event-listener","fn":"z","url":"static/chunks/39_j1bdzreq0m.js","cl":225801,"fd":0}]
+  41390 372 bd 320 [{"d":246.70000000298023,"inv":"http://localhost:3480/_next/static/chunks/0yn9u4bzzhoj5.js","it":"classic-script","fn":"","url":"static/chunks/0yn9u4bzzhoj5.js","cl":0,"fd":0},{"d":74.20000000298023,"inv":"FrameRequestCallback","it":"user-callback","fn":"tT","url":"static/chunks/048mptuid145r.js","cl":8549,"fd":1.8},{"d":30.69999999552965,"inv":"FrameRequestCallback","it":"user-callback","fn":"tT","url":"static/chunks/048mptuid145r.js","cl":8549,"fd":0}]
+  2421 340 bd 219 []

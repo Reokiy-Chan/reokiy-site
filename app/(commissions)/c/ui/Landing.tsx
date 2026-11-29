@@ -1,0 +1,93 @@
+'use client'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import AgeGate, { ageRemembered, setAgeCookie } from '../../../(site)/components/AgeGate'
+import type { GateInfo } from '../../../lib/commissions/queue'
+import type { Draft, ShopConfig } from '../../../lib/commissions/types'
+import { useLivePrices } from '../../../lib/commissions/useLivePrices'
+import { Shell, setPose, say } from './kit'
+import { TopBar, Hero, Models, Flow, Constellation, AskMe, type Avatar } from './cine'
+import { Products, OrderRoom, Footer, ProductsProvider, ConfigProvider, buildProducts, type ClientInfo } from './cine2'
+import OrderPopup from './OrderPopup'
+import PromoPopup from '../../../(site)/components/PromoPopup'
+import './studio.css'
+
+// Avatars made through commissions. Their 3D files arrive later; an empty 3d slot stands in.
+const AVATARS: Avatar[] = [
+  { id: 'a', name: '[COLLAB ONE]', for: '@[client]', kind: 'avatar edit', tone: 'var(--straw)', pics: [2, 4, 6], scene: 'high five', pose: 'boopBack', line: 'up top! ♡' },
+  { id: 'b', name: '[COLLAB TWO]', for: '@[client]', kind: 'custom build', tone: 'var(--lilac)', pics: [1, 3, 5], scene: 'back to back', pose: 'cheekyCover', line: 'we look sooo good' },
+]
+
+export type Mine = { id: string; number: number; unread: number }
+export default function Landing({ config: served, gated, client, draft, startOpen, estimates, gate, mine: mine0 }: { config: ShopConfig; gated: boolean; client: ClientInfo | null; draft: Draft; startOpen: boolean; estimates: Record<string, number>; gate: GateInfo; mine: Mine | null }) {
+  const live = useLivePrices()
+  const config = useMemo(() => (live ? { ...served, types: live.types, usage: live.usage, gallery: live.gallery, promos: live.promos } : served), [served, live])
+  const offset = live?.offset ?? 0
+  const [gateOpen, setGateOpen] = useState(gated)
+  // like the main site: the page is locked while the 18+ gate is up; a remembered age skips it
+  useLayoutEffect(() => {
+    if (gateOpen) document.body.classList.add('locked')
+    return () => document.body.classList.remove('locked')
+  }, [gateOpen])
+  useLayoutEffect(() => {
+    if (gated && ageRemembered()) { setGateOpen(false); setAgeCookie() }
+  }, [gated])
+
+  const [chosen, setChosen] = useState(0)
+  const choose = (k: number) => { setChosen(k); setPose(AVATARS[k].pose); say(AVATARS[k].line) }
+  const [joined, setJoined] = useState(false)
+  const onJoin = useCallback(() => setJoined(true), [])
+  const products = useMemo(() => buildProducts(config.types, config.promos, Date.now() + offset), [config.types, config.promos, offset])
+  const av = AVATARS[chosen]
+  // your order: a popup that pops out of the #number pill in the nav
+  const [mine, setMine] = useState(mine0)
+  const [pop, setPop] = useState<{ open: boolean; from: DOMRect | null }>({ open: false, from: null })
+  const openOrder = (from: DOMRect | null) => { if (mine) setPop({ open: true, from }) }
+  const onRead = useCallback(() => setMine((m) => m && { ...m, unread: 0 }), [])
+  const auto = useRef(false)
+  useEffect(() => {
+    const open = () => setPop({ open: true, from: null })
+    const sent = (e: Event) => setMine({ ...(e as CustomEvent<{ id: string; number: number }>).detail, unread: 0 })
+    window.addEventListener('ck:order', open); window.addEventListener('ck:sent', sent)
+    if (!gateOpen && !auto.current && mine0 && new URLSearchParams(location.search).has('o')) { auto.current = true; setTimeout(open, 1200) }
+    return () => { window.removeEventListener('ck:order', open); window.removeEventListener('ck:sent', sent) }
+  }, [mine0, gateOpen])
+  // keep "your order" fresh without a reload: after sending, when you come back to the tab, and every 30 s while it is open
+  const signedIn = !!client
+  useEffect(() => {
+    if (!signedIn) return
+    let stop = false
+    const sync = () => {
+      if (document.visibilityState !== 'visible') return
+      fetch('/api/me', { cache: 'no-store' }).then((r) => r.json()).then((d: { me?: { orders: { id: string; number: number; news: number }[] } | null }) => {
+        const o = d.me?.orders?.[0]
+        if (stop || !o) return
+        setMine((m) => (m && m.id === o.id && m.number === o.number && m.unread === o.news ? m : { id: o.id, number: o.number, unread: m?.id === o.id && pop.open ? 0 : o.news }))
+      }).catch(() => {})
+    }
+    const t = setInterval(sync, 30_000)
+    document.addEventListener('visibilitychange', sync)
+    window.addEventListener('ck:sent', sync)
+    return () => { stop = true; clearInterval(t); document.removeEventListener('visibilitychange', sync); window.removeEventListener('ck:sent', sync) }
+  }, [signedIn, pop.open])
+  return (
+    <ProductsProvider value={products}>
+      <ConfigProvider value={{ config, client, estimates, offset }}>
+      <div inert={gateOpen}>
+        <Shell name="studio" bar={(flip, light) => <TopBar flip={flip} light={light} onOrder={openOrder} news={mine?.unread ?? 0} number={mine?.number} />}>
+          <OrderPopup id={mine?.id ?? null} open={pop.open} from={pop.from} onClose={() => setPop((p) => ({ ...p, open: false }))} onRead={onRead} />
+          <Hero types={config.types} />
+          <Models avatars={AVATARS} chosen={chosen} onChoose={choose} />
+          <Flow avatar={av} onJoin={onJoin} />
+          <Products />
+          <OrderRoom buddy={joined} avatar={av} initialDraft={draft} startOpen={startOpen} gate={gate} />
+          <Constellation />
+          <AskMe faq={config.faq} />
+          <Footer buddy={joined} avatar={av} />
+        </Shell>
+      </div>
+      {gateOpen && <AgeGate onPass={() => setGateOpen(false)} />}
+      <PromoPopup ready={!gateOpen} go={{ href: '#order', label: 'see the prices →' }} />
+    </ConfigProvider>
+    </ProductsProvider>
+  )
+}

@@ -1,0 +1,203 @@
+/* Launch countdown (#cd). Mockup: docs/mockups/countdown/index.html. The room is always dark, whatever the theme. */
+#cd{--milk:#12030c;--ink:#fde8ef;--pink:#f0a0b8;--cherry:#c41428;--wine:#6b0010;--night:#0c0010;--straw:#3a0a1e;--dusk:#1c0616;--rose:#5c1028;
+  --gw:80%;--lx:0;--sk:0;--sy:1;--sw:1;--sx:0px;
+  position:fixed;inset:0;z-index:300;overflow:hidden;background:var(--milk);color:var(--ink);cursor:none;color-scheme:dark;font:400 15px/1.5 var(--fb);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#cd button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#cd button:focus{outline:none}
+#cd button:focus-visible{outline:2px solid var(--pink);outline-offset:4px}
+#cd .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* room: back wall above the horizon, floor below */
+#cd .wall{position:absolute;left:0;right:0;top:0;height:50%;background:repeating-linear-gradient(90deg,transparent 0 58px,rgba(240,160,184,.035) 58px 60px),linear-gradient(#150410,var(--dusk))}
+#cd .base{position:absolute;left:0;right:0;top:calc(50% - 14px);height:14px;background:var(--straw);box-shadow:0 2px 0 rgba(0,0,0,.4)}
+#cd .floor{position:absolute;left:0;right:0;top:50%;bottom:0;background:linear-gradient(#0e020a,#09010a);overflow:hidden}
+#cd .planks{position:absolute;left:-30%;right:-30%;top:0;bottom:0;transform-origin:50% 0;transform:perspective(520px) rotateX(62deg);background:repeating-linear-gradient(90deg,rgba(240,160,184,.05) 0 2px,transparent 2px 120px),repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 3px,transparent 3px 160px)}
+
+/* doodles on the wall: only the torch (your cursor) reveals them */
+#cd .doodles{position:absolute;inset:0;z-index:1;pointer-events:none;color:var(--pink);-webkit-mask-image:radial-gradient(circle 190px at var(--mx,-999px) var(--my,-999px),#000 25%,transparent 80%);mask-image:radial-gradient(circle 190px at var(--mx,-999px) var(--my,-999px),#000 25%,transparent 80%)}
+#cd .dd{position:absolute;opacity:.6;font:700 15px/1.1 var(--fd);letter-spacing:-.02em;white-space:nowrap}
+#cd .dd b{font-weight:900;color:var(--ink)}
+#cd .d1{left:20%;top:12%;rotate:-8deg}
+#cd .d2{left:63%;top:9%;rotate:5deg;text-align:center}
+#cd .d3{left:4%;top:16%;letter-spacing:.05em;rotate:-3deg}
+#cd .d4{left:30%;top:39%;rotate:-2deg;font-size:13px}
+#cd .d5{left:78%;top:21%;rotate:9deg;font-size:20px}
+#cd .d6{left:16%;top:25%;width:70px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+#cd .d6 circle{fill:currentColor}
+#cd .d7{left:56%;top:40%;width:110px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;rotate:30deg}
+#cd .d8{left:86%;top:42%;rotate:-6deg;font-size:12px;opacity:.45}
+
+/* window on the wall, moon outside */
+#cd .win{position:absolute;left:7%;top:7%;z-index:3;width:clamp(70px,8vw,130px);aspect-ratio:1/1.1;padding:0;background:#0c0010;border:6px solid var(--straw);border-radius:6px;overflow:hidden;box-shadow:0 0 0 2px #000}
+#cd .win:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 48%,var(--straw) 48% 52%,transparent 52%),linear-gradient(transparent 48%,var(--straw) 48% 52%,transparent 52%)}
+#cd .moon{position:absolute;right:18%;top:14%;width:30%;aspect-ratio:1;border-radius:50%;background:var(--ink);box-shadow:inset -8px -4px 0 rgba(240,160,184,.5);overflow:hidden;transition:opacity .3s,scale .3s var(--back)}
+#cd .win:hover .moon{scale:1.12}
+#cd .moon .lid{position:absolute;left:0;right:0;top:0;height:100%;background:#2a0d2e;transform-origin:50% 0;transform:scaleY(0)}
+#cd .moon.wink .lid{animation:cd-wink .5s ease-in-out}
+@keyframes cd-wink{0%,100%{transform:scaleY(0)}40%,60%{transform:scaleY(.55)}}
+#cd .win.nomoon .moon{opacity:0;scale:.2}
+#cd .win .star{position:absolute;width:3px;height:3px;border-radius:50%;background:var(--ink);opacity:.7;animation:cd-tw 3s infinite alternate}
+@keyframes cd-tw{to{opacity:.15}}
+#cd .shoot{position:absolute;left:-30%;top:20%;width:40%;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--ink));opacity:0;rotate:18deg}
+#cd .shoot.go{animation:cd-shoot 1.2s ease-out}
+@keyframes cd-shoot{0%{opacity:0;translate:0 0}15%{opacity:1}100%{opacity:0;translate:260% 90%}}
+
+/* poster: "got a code?", a hint on the back */
+#cd .poster{position:absolute;right:8%;top:10%;z-index:3;width:clamp(50px,5.4vw,90px);aspect-ratio:3/4;padding:0;border:0;background:none;transform:rotate(3deg);perspective:400px}
+#cd .poster span{position:absolute;inset:0;display:grid;place-items:center;text-align:center;border-radius:3px;padding:6px;background:var(--rose);box-shadow:0 5px 0 rgba(0,0,0,.35);font:900 clamp(10px,1.2vw,16px)/.95 var(--fd);letter-spacing:-.04em;color:var(--ink);backface-visibility:hidden;transition:transform .6s var(--back)}
+#cd .poster .pb{transform:rotateY(-180deg);background:var(--pink);color:var(--night);font-size:clamp(8px,.85vw,12px)}
+#cd .poster.flip .pf{transform:rotateY(180deg)}
+#cd .poster.flip .pb{transform:none}
+#cd .poster:hover .pf{transform:rotate(-2deg) scale(1.05)}
+#cd .poster.flip:hover .pf{transform:rotateY(180deg)}
+
+/* we stand INSIDE the room with our back to the door: the light comes in from behind us along the floor and throws her shadow ahead of us */
+#cd .spill{position:absolute;left:50%;top:50%;bottom:0;width:min(86vw,1000px);transform:translateX(calc(-50% + var(--lx) * 1px));pointer-events:none;z-index:2}
+#cd .spill .pool{position:absolute;inset:0;background:linear-gradient(to top,rgba(253,232,239,.97),rgba(246,196,212,.62) 55%,rgba(240,160,184,.16));clip-path:polygon(calc(50% - var(--gw) * .17) 0,calc(50% + var(--gw) * .17) 0,calc(50% + var(--gw) * .5) 100%,calc(50% - var(--gw) * .5) 100%);filter:blur(3px);transition:clip-path 1.2s var(--back)}
+#cd .spill .shadow{position:absolute;left:50%;bottom:-6%;width:15%;height:92%;margin-left:-7.5%;transform-origin:50% 100%;transform:translateX(var(--sx,0px)) skewX(calc(var(--sk) * 1deg)) scale(var(--sw,1),var(--sy));opacity:.94;filter:blur(1.5px)}
+#cd .spill .shadow.x{--sy:1;--sw:1;opacity:.9}
+#cd .spill .shadow > *{position:absolute;background:#0b0208;text-decoration:none}
+#cd .spill .shadow i{inset:0;clip-path:polygon(36% 8%,64% 8%,64% 24%,100% 100%,0 100%,36% 24%)}
+#cd .spill .shadow b{left:50%;top:0;width:34%;aspect-ratio:1;margin-left:-17%;border-radius:50%}
+#cd #cdsh b{pointer-events:auto;cursor:none}
+#cd .spill .shadow u{top:-2%;width:14%;height:12%;border-radius:50% 50% 0 0}
+#cd .spill .shadow u:nth-of-type(1){left:34%;transform:rotate(-24deg)}
+#cd .spill .shadow u:nth-of-type(2){right:34%;transform:rotate(24deg)}
+#cd .spill .shadow s,#cd .spill .shadow em{display:none}
+/* the crew: different silhouettes */
+#cd .spill .shadow[data-k=cat] u{width:16%;height:12%;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
+#cd .spill .shadow[data-k=cat] s{display:block;right:-14%;bottom:6%;width:11%;height:38%;border-radius:999px;transform:rotate(32deg);transform-origin:50% 100%}
+#cd .spill .shadow[data-k=bunny] u{top:-20%;width:11%;height:28%;border-radius:50%}
+#cd .spill .shadow[data-k=bunny] u:nth-of-type(1){left:36%;transform:rotate(-10deg)}
+#cd .spill .shadow[data-k=bunny] u:nth-of-type(2){right:36%;transform:rotate(14deg)}
+#cd .spill .shadow[data-k=chibi] b{width:64%;margin-left:-32%;top:-4%}
+#cd .spill .shadow[data-k=chibi] i{clip-path:polygon(34% 30%,66% 30%,90% 100%,10% 100%)}
+#cd .spill .shadow[data-k=chibi] u{top:-6%;width:16%}
+#cd .spill .shadow[data-k=chibi] u:nth-of-type(1){left:22%}
+#cd .spill .shadow[data-k=chibi] u:nth-of-type(2){right:22%}
+#cd .spill .shadow[data-k=tall] u{display:none}
+#cd .spill .shadow[data-k=tall] b{width:30%;margin-left:-15%}
+#cd .spill .shadow[data-k=tall] em{display:block;left:50%;top:-11%;width:26%;height:13%;margin-left:-13%}
+#cd .spill .shadow[data-k=tall] em:after{content:"";position:absolute;left:-40%;right:-40%;bottom:-6%;height:20%;border-radius:4px;background:#0b0208}
+#cd .spill .shadow[data-k=fox] u{top:-10%;width:15%;height:18%;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
+#cd .spill .shadow[data-k=fox] s{display:block;right:-34%;bottom:4%;width:40%;height:30%;border-radius:60% 40% 50% 50%/70% 60% 40% 30%;transform:rotate(-24deg)}
+
+/* the real shadow (her model seen from the light): sharp at the feet, soft and faint far away */
+#cd .spill .shadow > .real{position:absolute;left:-55%;right:-55%;bottom:0;top:-22.5%;background:none;-webkit-mask-image:linear-gradient(to top,#000 60%,rgba(0,0,0,.85) 100%);mask-image:linear-gradient(to top,#000 60%,rgba(0,0,0,.85) 100%);opacity:0;transition:opacity .8s}
+#cd .real canvas{position:absolute;inset:0;width:100%;height:100%}
+#cd .real .rs{filter:blur(.5px);-webkit-mask-image:linear-gradient(to top,#000 52%,transparent 94%);mask-image:linear-gradient(to top,#000 52%,transparent 94%)}
+#cd .real .mk{position:absolute;width:0;height:0}
+#cd .real .rb{filter:blur(2.5px);-webkit-mask-image:linear-gradient(to top,transparent 45%,#000 85%);mask-image:linear-gradient(to top,transparent 45%,#000 85%)}
+#cd.has-real .spill .shadow > .real{opacity:1}
+#cd.has-real .spill .shadow{filter:none;opacity:1}
+#cd.has-real .spill .shadow > :not(.real){opacity:0;transition:opacity .8s}
+#cd.has-real #cdsh > b{opacity:0}
+
+#cd .edge{position:absolute;left:50%;bottom:0;width:calc(var(--gw) * .9);height:5px;transform:translateX(-50%);background:#fff4f7;border-radius:5px 5px 0 0;box-shadow:0 -10px 60px 24px rgba(253,232,239,.55);z-index:5;pointer-events:none;transition:width 1.2s var(--back)}
+#cd .near{position:absolute;left:0;right:0;bottom:0;height:34%;z-index:1;pointer-events:none;background:linear-gradient(to top,rgba(240,160,184,.2),transparent)}
+#cd .motes{position:absolute;left:50%;bottom:0;width:min(60vw,700px);height:55%;transform:translateX(-50%);pointer-events:none;z-index:4}
+#cd .motes i{position:absolute;width:3px;height:3px;border-radius:50%;background:var(--ink);opacity:0;animation:cd-m linear infinite}
+@keyframes cd-m{0%{opacity:0;transform:translate(0,0)}20%{opacity:.8}100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
+#cd .hit{position:absolute;left:25%;right:25%;bottom:0;height:24%;z-index:12;background:none;border:0;padding:0;border-radius:40px 40px 0 0}
+#cd .herback{position:absolute;left:50%;bottom:-300px;width:150px;height:300px;margin-left:-75px;border:2px dashed var(--ink);border-radius:46% 46% 22px 22px;background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(240,160,184,.08) 8px 16px) rgba(12,2,9,.78);display:grid;place-items:end center;z-index:11;transform-origin:50% 100%;pointer-events:none}
+#cd .herback span{font:600 10px var(--fb);letter-spacing:.06em;opacity:.7;padding-bottom:8px}
+
+/* toys: balls, hearts, zzz, poofs */
+/* above the light button (z 12), torch and vignette: a ball is always what you grab */
+#cd .fx{position:absolute;inset:0;z-index:13;pointer-events:none}
+#cd .ball{position:absolute;left:0;top:0;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;cursor:grab;touch-action:none;pointer-events:auto;background:#2a0a1c;box-shadow:0 10px 24px rgba(0,0,0,.45),inset 0 -5px 0 rgba(0,0,0,.25);will-change:transform}
+#cd .ball:active{cursor:grabbing}
+#cd .ball:before{content:"";position:absolute;inset:-16px;border-radius:50%} /* generous grab radius */
+#cd .ball svg{width:32px;height:32px;fill:var(--pink)}
+#cd .ball[data-k=moon]{background:var(--ink);box-shadow:inset -12px -6px 0 rgba(240,160,184,.5),0 0 30px rgba(253,232,239,.35)}
+#cd .dust{background:rgba(253,232,239,.5)}
+#cd .confetti{position:absolute;z-index:20;width:8px;height:12px;border-radius:2px;pointer-events:none}
+#cd .heart{position:fixed;z-index:30;pointer-events:none;font-size:20px;color:var(--cherry)}
+#cd .zz{position:absolute;font:900 22px var(--fd);color:var(--ink);pointer-events:none}
+#cd .bang{position:absolute;translate:-50% -100%;font:900 46px var(--fd);color:var(--pink);pointer-events:none}
+#cd .patc{position:fixed;z-index:31;translate:-50% 0;pointer-events:none;background:var(--ink);color:var(--night);font:600 12px var(--fb);padding:5px 10px;border-radius:10px;white-space:nowrap;opacity:0;scale:.6;transition:opacity .2s,scale .3s var(--back)}
+#cd .patc.on{opacity:1;scale:1}
+#cd .hand{position:fixed;z-index:32;width:56px;height:56px;pointer-events:none;translate:-50% -85%;opacity:0;transition:opacity .2s}
+#cd .hand.on{opacity:1}
+#cd .hand svg{width:100%;height:100%;fill:#fbe3ea;stroke:#2b0613;stroke-width:1.4;transform-origin:50% 90%;transition:transform .12s}
+#cd .hand.pat svg{transform:translateY(10px) scale(1.05,.9)}
+
+/* torch: your cursor lets you see a little of the dark room (the small dot is the bulb) */
+#cd .torch{position:absolute;inset:0;z-index:6;pointer-events:none;background:radial-gradient(circle 5px at var(--mx,-99px) var(--my,-99px),rgba(253,232,239,.85),transparent),radial-gradient(circle 210px at var(--mx,50%) var(--my,70%),rgba(253,232,239,.1),transparent 70%);mix-blend-mode:screen}
+#cd .vig{position:absolute;inset:0;z-index:7;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,transparent 45%,rgba(4,0,6,.72));transition:opacity 1.2s}
+
+/* ui */
+#cd .ui{position:absolute;left:0;right:0;top:27vh;z-index:9;text-align:center;display:grid;justify-items:center;gap:10px;pointer-events:none;padding:0 16px}
+#cd .kick{font:700 12px var(--fb);letter-spacing:.16em;text-transform:uppercase;opacity:.75}
+#cd .kick .jl{display:inline-block;transform-origin:50% 100%}
+#cd .kick[data-alt] .kw{display:none}
+#cd .kick[data-alt]:after{content:attr(data-alt)}
+#cd .t{display:flex;gap:clamp(10px,2.4vw,40px);align-items:flex-end;pointer-events:auto;cursor:pointer;transform-origin:50% 40%}
+#cd .ut{display:flex;gap:clamp(10px,2.4vw,40px);align-items:flex-end}
+#cd .u{display:grid;justify-items:center;gap:4px}
+#cd .n{font:900 clamp(56px,10vw,150px)/.8 var(--fd);letter-spacing:-.07em;font-variant-numeric:tabular-nums;color:var(--ink);text-shadow:0 .05em 0 var(--wine),calc(var(--g,0) * 5px) 0 0 rgba(196,20,40,.5),calc(var(--g,0) * -5px) 0 0 rgba(150,200,255,.28);display:flex}
+#cd .n b{display:inline-block;min-width:.58em;text-align:center;transform-origin:50% 100%}
+#cd .jl.wob{animation:cd-wob .8s var(--back)}
+@keyframes cd-wob{0%{transform:none}20%{transform:scale(1.28,.7)}45%{transform:scale(.84,1.22) translateY(-14%)}70%{transform:scale(1.06,.94)}100%{transform:none}}
+#cd .u small{font:700 11px var(--fb);letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+#cd .col{font:900 clamp(40px,7vw,100px)/.8 var(--fd);color:var(--pink);opacity:.8;align-self:flex-start;padding-top:.06em;animation:cd-blink 1s steps(1) infinite}
+@keyframes cd-blink{50%{opacity:.35}}
+#cd .say{position:absolute;z-index:10;left:0;top:0;background:var(--ink);color:var(--night);font:600 13px/1.3 var(--fb);padding:8px 13px;border-radius:12px;max-width:240px;width:max-content;pointer-events:none;opacity:0;transition:opacity .3s;transform-origin:0 50%}
+#cd .say:before{content:"";position:absolute;left:-5px;top:calc(50% - 6px);width:12px;height:12px;background:inherit;rotate:45deg;border-radius:2px}
+#cd .say.left{transform-origin:100% 50%}
+#cd .say.left:before{left:auto;right:-5px}
+#cd .say.on{opacity:1;animation:cd-say .45s var(--back)}
+@keyframes cd-say{from{scale:.4;rotate:-6deg}}
+#cd .enter{pointer-events:auto;display:none;border:0;background:var(--pink);color:var(--night);font:900 22px var(--fd);padding:14px 30px;border-radius:16px;box-shadow:0 7px 0 var(--wine);transition:transform .2s var(--back),box-shadow .2s}
+#cd .enter:hover{transform:translateY(-3px) rotate(-1deg)}
+#cd .enter:active{transform:translateY(5px);box-shadow:0 2px 0 var(--wine)}
+#cd.open .enter{display:block;animation:cd-pop .7s var(--back) 4.5s backwards}
+@keyframes cd-pop{from{transform:scale(.3) rotate(-8deg);opacity:0}}
+#cd .flood{position:absolute;inset:0;z-index:8;background:radial-gradient(ellipse at 50% 55%,rgba(255,244,247,.95),rgba(253,232,239,.7) 40%,transparent 75%);opacity:0;pointer-events:none;transition:opacity 1.6s var(--inout)}
+#cd.open .flood{opacity:1}
+#cd.open{--gw:100%}
+#cd.open .n{color:var(--night);text-shadow:0 .05em 0 var(--pink)}
+#cd.open .col{animation:none;color:var(--wine)}
+#cd.open .kick,#cd.open .u small{color:var(--night);opacity:.85}
+#cd.open .vig{opacity:.25}
+
+/* glitch: words start broken (RGB split scaled by --g, 1 = a week out, 0 = open) and burst now and then (.gl) */
+#cd .kick,#cd .u small,#cd .poster .pf,#cd .say{text-shadow:calc(var(--g,0) * 2.4px) 0 rgba(196,20,40,.7),calc(var(--g,0) * -2.4px) 0 rgba(150,200,255,.4)}
+#cd .gl{animation:cd-gl .16s steps(2) infinite;filter:blur(calc(var(--g,1) * 1.2px))}
+@keyframes cd-gl{0%{translate:calc(var(--g,0) * 3px) 0;opacity:.75;filter:none}50%{translate:calc(var(--g,0) * -4px) calc(var(--g,0) * 1px);opacity:1;filter:hue-rotate(40deg)}100%{translate:0 0;opacity:.85}}
+
+#cd .ball.prop{pointer-events:auto;cursor:grab}
+
+/* the last ten seconds: the light flickers, the vignette breathes like a heartbeat */
+#cd.final .edge,#cd.final .pool{animation:cd-flick 1.3s steps(1) infinite}
+#cd.final .vig{animation:cd-beat 1s ease-out infinite}
+@keyframes cd-flick{0%{opacity:1}12%{opacity:.55}16%{opacity:1}48%{opacity:.8}52%{opacity:1}77%{opacity:.4}80%{opacity:1}}
+@keyframes cd-beat{0%{opacity:1}12%{opacity:.7}24%{opacity:1}36%{opacity:.8}60%{opacity:1}}
+/* konami: the light pulses with the music only they can hear */
+#cd.party .pool{animation:cd-party .24s ease-in-out infinite alternate}
+@keyframes cd-party{to{filter:blur(3px) brightness(1.45) saturate(1.3)}}
+
+/* phones: no window, poster, torch or 3D; the shadow sways on CSS alone */
+@media (max-width:767px){
+  #cd{cursor:auto}
+  #cd .win,#cd .poster,#cd .doodles,#cd .torch,#cd .herback,#cd .hand,#cd .say{display:none}
+  #cd .spill{width:120vw}
+  #cd .spill .shadow{width:24%;margin-left:-12%;animation:cd-sway 3.6s ease-in-out infinite alternate}
+  #cd .spill .shadow.x{animation-duration:4.4s}
+  #cd .ui{top:10vh}
+  #cd .t,#cd .ut{gap:6px}
+  #cd .n{font-size:clamp(40px,13vw,64px)}
+  #cd .col{font-size:clamp(28px,9vw,44px)}
+  #cd .kick{font-size:10px;max-width:300px}
+}
+@keyframes cd-sway{from{transform:skewX(6deg)}to{transform:skewX(-6deg) scaleY(1.04)}}
+
+@media (prefers-reduced-motion:reduce){
+  #cd .gl{animation:none}
+  #cd .kick,#cd .u small,#cd .poster .pf,#cd .say{text-shadow:none}
+  #cd .motes i,#cd .win .star,#cd .col,#cd .spill .shadow{animation:none}
+  #cd .edge,#cd .spill .pool,#cd .flood,#cd .vig,#cd .enter,#cd .poster span{transition:none}
+  #cd.open .enter{animation:none}
+  #cd .torch{display:none}
+  #cd{cursor:auto}
+}

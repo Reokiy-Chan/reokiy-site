@@ -25,6 +25,9 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json() as { username?: string; name?: string; avatar?: string; permissions?: string[] }
     const permissions = (body.permissions ?? []).filter((p): p is Section => (SECTIONS as readonly string[]).includes(p))
+    if (permissions.includes('owner') && session!.r !== 'root') {
+      return NextResponse.json({ error: 'Only root can create an owner' }, { status: 403 })
+    }
     const result = await createUser({
       username: body.username ?? '',
       name: body.name ?? '',

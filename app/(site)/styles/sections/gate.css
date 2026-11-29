@@ -1,0 +1,37 @@
+/* Age gate. Ported from docs/mockups/v11.html (.gate block), scoped under #gate. */
+#gate{position:fixed;inset:0;z-index:400;background:var(--night);color:#fde8ef;display:grid;place-items:center;clip-path:inset(0 0 0 0);transition:clip-path 1s var(--inout)}
+#gate.out{clip-path:inset(0 0 100% 0)}
+#gate .g18{position:absolute;left:50%;top:50%;translate:-50% -50%;font:900 46vw/.8 var(--fd);letter-spacing:-.08em;color:transparent;-webkit-text-stroke:2px rgba(240,160,184,.18);pointer-events:none;animation:gate-g18 6s ease-in-out infinite}
+@keyframes gate-g18{50%{transform:scale(1.03) rotate(-1deg)}}
+#gate .gwrap{position:relative;display:flex;align-items:flex-end;gap:0}
+#gate .gm .body{border-color:#fde8ef}
+#gate .gsign{position:relative;width:min(420px,80vw);padding:28px;border-radius:26px;background:#fde8ef;color:#2b0613;margin-left:24px;margin-bottom:90px;rotate:-3deg;box-shadow:0 30px 70px rgba(0,0,0,.5);transform-origin:20% 100%;animation:gate-sign 3s ease-in-out infinite}
+@keyframes gate-sign{50%{transform:rotate(2deg) translateY(-4px)}}
+#gate .gsign.in{animation:gate-sign-in .6s var(--back),gate-sign 3s ease-in-out .6s infinite}
+@keyframes gate-sign-in{from{transform:scale(.6) translateY(40px);opacity:0}}
+#gate .gsign h3{font-size:52px;line-height:.85;margin:8px 0 12px;color:#c41428}
+#gate .gsign p{font:500 16px/1.45 var(--fb)}
+#gate .gsign small{display:block;margin-top:14px;font:500 12px var(--fb);opacity:.6}
+#gate .gbtns{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+#gate .gno{border:2px solid #2b0613;background:transparent;color:#2b0613;font:700 15px var(--fb);padding:12px 16px;border-radius:16px;cursor:pointer}
+#gate .gno:hover{background:#2b0613;color:#fde8ef}
+@media (max-width:700px){#gate .gwrap{flex-direction:column;align-items:center}#gate .gm{display:none}#gate .gsign{margin:0}}
+/* 3D sign holder: bubble, fourth-wall glass act, smudges, cue */
+#gate .gbub{position:absolute;left:8px;top:-6px;z-index:3;padding:8px 14px;border-radius:18px 18px 18px 4px;background:#fde8ef;color:#2b0613;font:900 18px var(--fd);letter-spacing:-.02em;white-space:nowrap;box-shadow:0 10px 24px rgba(0,0,0,.4);animation:gate-bub .5s var(--back)}
+@keyframes gate-bub{from{transform:scale(.4);opacity:0}}
+#gate #gglass{position:fixed;left:0;top:0;z-index:5}
+#gate #gglass-hit{position:fixed;inset:0;z-index:6;cursor:grab;touch-action:none}
+#gate #gglass-hit:active{cursor:grabbing}
+#gate-fx{position:fixed;inset:0;z-index:460;pointer-events:none}
+#gate-fx .smudge{position:absolute;width:150px;height:150px;border-radius:50%;translate:-50% -50%;background:radial-gradient(circle,rgba(255,255,255,.34) 0 28%,rgba(255,255,255,.14) 52%,transparent 70%);animation:gate-smudge 2.4s ease-out forwards}
+#gate-fx .smudge.s0{left:90%;top:66%}
+#gate-fx .smudge.s1{left:87%;top:61%;scale:.8}
+@keyframes gate-smudge{from{opacity:0;transform:scale(.5)}12%{opacity:1;transform:scale(1)}to{opacity:.55}}
+#gate-fx .gcue{position:absolute;left:50%;top:26px;translate:-50% 0;font:900 22px var(--fd);letter-spacing:-.02em;color:#fde8ef;padding:10px 22px;border-radius:999px;background:rgba(18,2,12,.62);backdrop-filter:blur(6px);animation:gate-cue 1.2s ease-in-out infinite}
+@keyframes gate-cue{50%{transform:translateY(-8px)}}
+#gate-fx .glaunch{position:absolute;left:50%;top:92px;translate:-50% 0;pointer-events:auto}
+@media (max-width:767px){#gate .gbub{display:none}}
+/* press act: two flat palm prints (bigger, rounder than the knuckle smudges) */
+#gate-fx .smudge.p0,#gate-fx .smudge.p1{width:260px;height:260px}
+#gate-fx .smudge.p0{left:16%;top:70%}
+#gate-fx .smudge.p1{left:84%;top:68%}

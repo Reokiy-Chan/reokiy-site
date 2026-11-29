@@ -1,0 +1,91 @@
+/* Tokens, reset and shared utilities. Ported verbatim from docs/mockups/v11.html (:root, light theme, shared bits). */
+:root{
+  /* palette taken from the current site (globals.css): #f0a0b8 pink, #c41428 crimson,
+     #6b0010 burgundy, #fef0f4 text-white, #0c0010 violet-black, softened into a pastel set */
+  --milk:#12030c;            /* surface: violet-black (site --bg family) */
+  --straw:#3a0a1e;           /* deep rose-wine */
+  --pink:#f0a0b8;            /* site --pink, now the accent */
+  --ptitle:var(--pink);       /* popup titles: cherry in light */
+  --cherry:#c41428;          /* site --primary (accent only) */
+  --lilac:#2a0d2e;           /* pink pushed toward violet, from the photos' lighting */
+  --dusk:#1c0616;            /* petal: pink at half strength */
+  --amber:#4a0f22;           /* blush between petal and pink */
+  --rose:#5c1028;            /* deeper rose for contrast blocks */
+  /* family strips, one per member, taken from her art */
+  --fam-shiro:#2c2a36;       /* moonlit slate: silver hair, black outfit, violet eyes */
+  --fam-scarlet:#7c0e20;     /* crimson: bright red hair and eyes */
+  --fam-ruby:#4c0b16;        /* garnet: darker blood-red hair, black horns */
+  --fam-sakura:#6a2a42;      /* cherry blossom: soft pink hair over black */
+  --wine:#6b0010;            /* site --burgundy */
+  --night:#0c0010;           /* site --bg2 */
+  --ink:#fde8ef;             /* text: burgundy pushed toward black */
+  --glass:rgba(24,4,16,.45);--glass-line:rgba(240,160,184,.2);
+  --fd:var(--font-gabarito),'Gabarito',sans-serif;--fb:var(--font-onest),'Onest',sans-serif;
+  --pfp:url(/images/logo-1024.webp);  /* Discord avatar; Hero overrides it once Lanyard answers */
+  --expo:cubic-bezier(.16,1,.3,1);--back:cubic-bezier(.34,1.56,.64,1);--inout:cubic-bezier(.76,0,.24,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--fb),sans-serif;color:var(--ink);background:var(--milk);overflow-x:hidden}
+body.locked{overflow:hidden}
+h1,h2,h3,.g{font-family:var(--fd),sans-serif;font-weight:900;letter-spacing:-.055em}
+h2{color:var(--pink)}
+section{position:relative;min-height:100vh}
+section[data-off],section[data-off] *,section[data-off] *::before,section[data-off] *::after{animation-play-state:paused!important}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);border:1px solid var(--glass-line);box-shadow:0 1px 0 rgba(255,220,232,.12) inset,0 20px 50px rgba(0,0,0,.35)}
+.m{position:absolute;z-index:8;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.m .body{width:var(--w,140px);height:var(--h,280px);border-radius:46% 46% 22px 22px;background:repeating-linear-gradient(135deg,oklch(0.21 0.03 15 / .12) 0 8px,transparent 8px 16px);border:2px dashed var(--ink);display:grid;place-items:center;text-align:center;font:600 12px/1.3 var(--fb);padding:8px}
+.m .act{max-width:240px;background:var(--ink);color:var(--milk);font:500 12px/1.4 var(--fb);padding:8px 10px;border-radius:10px}
+.split .ch{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em;margin-bottom:-.08em}
+.split .ch i{display:inline-block;font-style:normal;transform:translateY(105%) rotate(6deg);transition:transform 1s var(--expo)}
+.split.in .ch i{transform:none}
+
+/* ================= v10: LIGHT THEME (v8 palette) ================= */
+:root[data-theme=light]{
+  --milk:#fef0f4;--straw:#f0a0b8;--lilac:#ead2e6;--dusk:#f8cdd9;--amber:#f5b8c8;--rose:#e48aa0;--ink:#2b0613;
+  --fam-shiro:#d6d3e0;--fam-scarlet:#f0707a;--fam-ruby:#d4808e;--fam-sakura:#fac4d6;
+  --glass:rgba(254,240,244,.5);--glass-line:rgba(255,255,255,.6);--ptitle:var(--cherry);
+}
+[data-theme=light] h2{color:var(--ink)}
+[data-theme=light] .glass{box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 20px 50px rgba(60,10,30,.12)}
+
+.dust{position:absolute;width:34px;height:34px;border-radius:50%;background:var(--milk);z-index:9;pointer-events:none;animation:dust .9s var(--expo) forwards}
+@keyframes dust{from{transform:translate(0,0) scale(.3);opacity:1}to{transform:translate(var(--x),var(--y)) scale(1.8);opacity:0}}
+/* ================= v11: shared section bits ================= */
+.sh2{font:900 clamp(64px,10vw,170px)/.8 var(--fd);letter-spacing:-.065em;color:var(--pink)}
+.kick{font:700 12px var(--fb);letter-spacing:.16em;text-transform:uppercase;opacity:.65}
+.m.walk .body{animation:walkbob .32s ease-in-out infinite}
+@keyframes walkbob{50%{transform:translateY(-8px) rotate(2deg)}}
+.m.back .body{scale:-1 1}
+.btnp{border:0;cursor:pointer;font:900 20px var(--fd);padding:14px 22px;border-radius:16px;background:var(--pink);color:var(--night);transition:transform .4s var(--back)}
+.btnp:hover{transform:translateY(-3px) rotate(-1deg)}
+.wcap{width:58px;height:58px;border-radius:50%;position:relative;cursor:default;transition:transform .5s var(--back)}
+.wcap:hover{transform:translateY(-8px) rotate(-8deg)}
+.wcap:before{content:'';position:absolute;inset:0;border-radius:50%;background:linear-gradient(var(--cc) 0 50%,var(--ink) 50%);box-shadow:inset 0 -6px 0 rgba(0,0,0,.12)}
+.wcap span{position:absolute;left:50%;bottom:100%;translate:-50% -4px;white-space:nowrap;font:600 12px var(--fb);padding:6px 10px;border-radius:10px;background:var(--night);color:var(--ink);opacity:0;transition:.3s}
+.wcap:hover span{opacity:1}
+/* reduced motion: no keyframes, and transitions shrink to short fades (spec 10.4) */
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-property:opacity,background-color,color,border-color,visibility!important;transition-duration:.15s!important;transition-delay:0s!important}.split .ch i{transform:none}}
+body.locked #nav{transform:translateY(-140%);opacity:0}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+/* shared 3D mascot: one fixed canvas below the nav (z 90); dialogs sit in the top layer */
+#mascot3d{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:89;
+  /* sticker look: thin ink line + hard toy shadow (no white die-cut, the user disliked it) */
+  filter:drop-shadow(1.5px 0 0 #1a0410) drop-shadow(-1.5px 0 0 #1a0410) drop-shadow(0 1.5px 0 #1a0410) drop-shadow(0 -1.5px 0 #1a0410) drop-shadow(9px 11px 0 rgb(12 0 16 / .45))}
+#mascot3d.intro{z-index:450}
+.m>#mascot3d{position:absolute;inset:auto;width:auto;height:auto;z-index:1}
+/* the twin (stage.ts drawTwin): same sticker line, always inside her gag slot */
+#mascot3d-twin{position:absolute;pointer-events:none;z-index:1;filter:drop-shadow(1.5px 0 0 #1a0410) drop-shadow(-1.5px 0 0 #1a0410) drop-shadow(0 1.5px 0 #1a0410) drop-shadow(0 -1.5px 0 #1a0410) drop-shadow(9px 11px 0 rgb(12 0 16 / .45))}
+/* the canvas bleeds 0.6 of the slot on each side (stage.ts BLEED): the slot edge sits at (1+.6)/(1+1.2)=72.7% of it, so the fade ends there and starts a quarter of the slot above */
+.m[data-fade=bottom]>#mascot3d{mask-image:linear-gradient(to bottom,#000 61.6%,transparent 72.7%)}
+.m[data-fade=top]>#mascot3d{mask-image:linear-gradient(to top,#000 61.6%,transparent 72.7%)}
+.m[data-fade=left]>#mascot3d{mask-image:linear-gradient(to left,#000 61.6%,transparent 72.7%)}
+.m[data-fade=right]>#mascot3d{mask-image:linear-gradient(to right,#000 61.6%,transparent 72.7%)}
+.m.has-3d .body{visibility:hidden}
+/* gag overlay slot: the idle knock (RhythmBreakers) */
+#kn{position:fixed;left:50%;bottom:3vh;translate:-50% 0;z-index:180}
+/* nav swing: hangs just under the nav, hands at its lower edge */
+#nv{position:fixed;left:50%;top:60px;translate:-50% 0;z-index:88;pointer-events:none}
+@media (max-width:767px),(prefers-reduced-motion:reduce){#kn,#nv{display:none}}
+.m:not([data-mock]) .body{visibility:hidden}
+body.locked:has(#mascot3d) .m:not([data-intro]) .body{visibility:hidden}
+@media (prefers-reduced-motion:reduce){#mascot3d{transition:none!important}}

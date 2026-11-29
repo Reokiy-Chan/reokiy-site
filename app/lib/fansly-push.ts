@@ -10,8 +10,8 @@ export interface PushSub {
 }
 
 const KV_KEY = 'reokiy:fansly-push'
-const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(process.cwd(), 'data')
-const FILE = path.join(DATA_DIR, 'fansly-push.json')
+const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
+const FILE = path.join(/* turbopackIgnore: true */ DATA_DIR, 'fansly-push.json')
 
 export const MAX_SUBS = 5000
 
@@ -47,13 +47,16 @@ export async function countSubs(): Promise<number> {
   return Object.keys(fsRead()).length
 }
 
+// only the real browser push services: the server posts to this URL, so an open endpoint would be a blind SSRF
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|web\.push\.apple\.com|([a-z0-9-]+\.)+(push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com))$/i
+
 export function validSub(raw: unknown): PushSub | null {
   const s = raw as Partial<PushSub> | null
   if (!s || typeof s.endpoint !== 'string' || !s.keys) return null
   if (typeof s.keys.p256dh !== 'string' || typeof s.keys.auth !== 'string') return null
   try {
     const u = new URL(s.endpoint)
-    if (u.protocol !== 'https:') return null
+    if (u.protocol !== 'https:' || u.port || u.username || u.password || !PUSH_HOSTS.test(u.hostname)) return null
   } catch { return null }
   if (s.endpoint.length > 600) return null
   return { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }

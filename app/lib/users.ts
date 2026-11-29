@@ -6,7 +6,7 @@ import { hashPassword, verifyPassword } from './auth'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export const PERMISSIONS = ['admin', 'owner'] as const
+export const PERMISSIONS = ['admin', 'owner', 'commissions'] as const
 export type Permission = typeof PERMISSIONS[number]
 
 // Kept for import compatibility — points to the new list
@@ -48,6 +48,7 @@ export interface AdminUser {
   createdBy?: string
   lastLogin?: string
   lastActive?: string
+  sessionsValidAfter?: number   // sessions issued before this (ms) are dead
   webauthnCredentials?: WebAuthnCredential[]
   pronouns?: string
   bio?: string
@@ -100,8 +101,8 @@ export function toSafeUser(u: AdminUser): SafeUser {
 // ─── Storage ──────────────────────────────────────────────────────────────────
 
 const KV_KEY = 'reokiy:users'
-const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(process.cwd(), 'data')
-const USERS_FILE = path.join(DATA_DIR, 'users.json')
+const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
+const USERS_FILE = path.join(/* turbopackIgnore: true */ DATA_DIR, 'users.json')
 const ROOT_ID = 'root'
 
 function safeParse<T>(v: unknown): T | null {
@@ -162,12 +163,16 @@ async function removeOne(id: string): Promise<void> {
 // metadata (name, avatar, optional security key) — the password is never stored.
 let cachedRootBcrypt: string | null = null
 
-async function getRootBcryptHash(): Promise<string> {
+// No default password: without ROOT_PASSWORD/ADMIN_PASSWORD root can only log in with a key or passkey.
+async function getRootBcryptHash(): Promise<string | null> {
   if (cachedRootBcrypt) return cachedRootBcrypt
-  const plain = process.env.ROOT_PASSWORD ?? process.env.ADMIN_PASSWORD ?? 'reokiy_admin'
+  const plain = process.env.ROOT_PASSWORD ?? process.env.ADMIN_PASSWORD
+  if (!plain || plain.length < MIN_PASSWORD_LENGTH) return null
   cachedRootBcrypt = await hashPassword(plain)
   return cachedRootBcrypt
 }
+
+export const MIN_PASSWORD_LENGTH = 12
 
 export async function ensureRoot(): Promise<AdminUser> {
   const all = await readAll()
@@ -181,10 +186,6 @@ export async function ensureRoot(): Promise<AdminUser> {
     await writeOne(root)
   }
   return root
-}
-
-function rootPassword(): string {
-  return process.env.ROOT_PASSWORD ?? process.env.ADMIN_PASSWORD ?? 'reokiy_admin'
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
@@ -251,6 +252,8 @@ export async function updateUser(id: string, patch: Partial<AdminUser>): Promise
   if (!user) return null
   const { id: _id, isRoot: _r, createdAt: _c, ...safe } = patch
   const updated = { ...user, ...safe }
+  // Losing access or permissions ends every open session of that user
+  if ('permissions' in safe || safe.suspended === true) updated.sessionsValidAfter = Date.now()
   await writeOne(updated)
   return updated
 }
@@ -268,7 +271,7 @@ export async function resetOtp(id: string): Promise<{ ok: boolean; otp?: string;
   const user = await getUser(id)
   if (!user || user.isRoot) return { ok: false, error: 'User not found' }
   const otp = genCode(2, 4)
-  await writeOne({ ...user, otpHash: await hashPassword(otp), pendingSetup: true })
+  await writeOne({ ...user, otpHash: await hashPassword(otp), pendingSetup: true, sessionsValidAfter: Date.now() })
   return { ok: true, otp }
 }
 
@@ -298,8 +301,7 @@ export async function resolveLogin(
     const root = await ensureRoot()
     if (method === 'password') {
       const rootHash = await getRootBcryptHash()
-      const { ok, needsUpgrade } = await verifyPassword(credential, rootHash)
-      if (ok) return { ok: true, kind: 'session', user: root }
+      if (rootHash && (await verifyPassword(credential, rootHash)).ok) return { ok: true, kind: 'session', user: root }
     } else if (root.securityKeyHash) {
       const { ok, needsUpgrade } = await verifyPassword(credential, root.securityKeyHash)
       if (ok) {
@@ -355,10 +357,11 @@ export async function completeSetup(
 ): Promise<{ ok: boolean; user?: AdminUser; error?: string }> {
   const user = await getUser(id)
   if (!user) return { ok: false, error: 'User not found' }
+  if (!user.pendingSetup) return { ok: false, error: 'Setup already finished' }
 
   if (choice.type === 'password') {
-    if (!choice.password || choice.password.length < 6) {
-      return { ok: false, error: 'Password must be at least 6 characters' }
+    if (!choice.password || choice.password.length < MIN_PASSWORD_LENGTH) {
+      return { ok: false, error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` }
     }
     const updated: AdminUser = {
       ...user,
@@ -366,6 +369,7 @@ export async function completeSetup(
       authMethod: 'password',
       pendingSetup: false,
       otpHash: undefined,
+      sessionsValidAfter: Date.now(),
     }
     await writeOne(updated)
     return { ok: true, user: updated }
@@ -381,6 +385,7 @@ export async function completeSetup(
     authMethod: 'key',
     pendingSetup: false,
     otpHash: undefined,
+    sessionsValidAfter: Date.now(),
   }
   await writeOne(updated)
   return { ok: true, user: updated }

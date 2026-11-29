@@ -1,0 +1,106 @@
+   339 LT  277ms
+   712 LT  67ms
+   923 LT  66ms
+  1207 MARK body.class=locked 
+  1209 LT  780ms
+  1943 MARK glctx#? 
+  1983 MARK glctx#? 
+  1989 MARK body.class=locked 
+  1989 MARK body.class=locked 
+  2010 LT  116ms
+  2127 MARK +#mascot-layer 
+  2283 MARK -#cd 
+  2296 LT  76ms
+  2542 MARK glctx#mascot3d 
+  2571 LT  140ms
+  2715 LT  123ms
+  2859 LT  83ms
+  2949 LT  587ms
+  3546 LT  289ms
+  3865 LT  111ms
+  4350 LT  92ms
+  4442 LT  3653ms
+  8679 LT  83ms
+ 11806 MARK CLICK yes 
+ 12591 MARK +#gglass 
+ 12591 MARK +#gglass-hit 
+ 12591 MARK +#gate-fx 
+ 15849 MARK CUE launch her 
+ 16616 MARK CLICK launch 
+ 17316 LT  99ms
+ 17415 MARK +#lsheet 
+ 17415 MARK +#loader 
+ 17431 MARK +#lgm 
+ 18432 MARK -#gate-fx 
+ 18432 MARK -#gate 
+ 21793 MARK body.class= 
+ 21804 MARK -#mascot3d 
+ 21804 MARK +#mascot3d 
+ 21807 LT  92ms
+ 21900 MARK -#lsheet 
+ 21900 MARK -#loader 
+ 21937 MARK UNLOCKED 
+ 29451 LT  56ms
+ 29459 MARK glctx#mascot3d-twin 
+ 30124 LT  943ms
+SUMMARY {"longtasks":19,"lt50":19,"ltWorst":3653,"ltTotal":7733,"frames":2832,"f32":33,"f100":17,"f250":9,"fWorst":3745,"loaf":24,"loafWorst":3745} canvases mascot3d:528x1034,viz:640x260 ctx 4 []
+GLcalls {}
+PROF self ms:
+  7710 (program) @:-1:-1
+  3141 tick @:10:15
+  3101 onFirstUse @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:13957:23
+  1332 (idle) @:-1:-1
+  1084 multiplyMatrices @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:4968:20
+  745 upload @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:13362:17
+  732 setValueV1fArray @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:13102:25
+  717 getContext @:-1:-1
+  614 updateMatrixWorld @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:5857:21
+  588 texSubImage3D @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:16037:26
+  572 texSubImage2D @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:16030:26
+  567 exports.jsxDEV @chunks/node_modules_next_1i591lvtmfve6._.js:205:29
+  494 getParameters @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:14145:26
+  477 bindTexture @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:15982:24
+  448 compose @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:5153:11
+  439 setValueV1f @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:12790:20
+  415 setValueV4f @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:12833:20
+  393 update @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:9546:19
+PROF inclusive:
+  17305 frame @chunks/app_(site)_mascot_0b03vq_rofgad._.js:646:22
+  16736 WebGLRenderer.render @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:19665:30
+  12226 WebGLRenderer.renderBufferDirect @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:19454:42
+  11182 setProgram @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:20039:27
+  7444 WebGLShadowMap.render @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:15251:26
+  7270 renderObject @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:15400:25
+  7148 renderScene @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:19821:28
+  7139 renderObjects @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:19913:30
+  7091 renderObject @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:19926:29
+  3203 tick @:10:15
+  3124 WebGLProgram.getUniforms @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:14006:31
+  3112 onFirstUse @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:13957:23
+  3032 setValue @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:13354:12
+  2696 upload @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:13362:17
+  2204 update @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:12519:19
+  1995 performWorkUntilDeadline @chunks/node_modules_next_dist_compiled_1amofcmz--cdp._.js:2626:37
+  1899 runWithFiberInDEV @chunks/1daa_next_dist_compiled_react-dom_cjs_react-dom-client_development_0mp0cp_t-ezj9.js:772:30
+  1860 update @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:12613:19
+  1522 uploadTexture @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:16805:26
+  1478 updateMatrixWorld @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:5857:21
+  1438 setTexture2D @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:16672:25
+  1395 setValueT1 @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:12999:19
+  1177 performWorkOnRootViaSchedulerTask @chunks/1daa_next_dist_compiled_react-dom_cjs_react-dom-client_development_0mp0cp_t-ezj9.js:10129:46
+  1176 performWorkOnRoot @chunks/1daa_next_dist_compiled_react-dom_cjs_react-dom-client_development_0mp0cp_t-ezj9.js:8928:30
+  1151 update @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:21508:10
+  1132 getProgram @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:19944:27
+  1084 multiplyMatrices @chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js:4968:20
+  1039 performUnitOfWork @chunks/1daa_next_dist_compiled_react-dom_cjs_react-dom-client_development_0mp0cp_t-ezj9.js:9437:30
+  1005 buildTwin @chunks/app_(site)_mascot_0b03vq_rofgad._.js:484:26
+  980 beginWork @chunks/1daa_next_dist_compiled_react-dom_cjs_react-dom-client_development_0mp0cp_t-ezj9.js:6482:22
+LOAF top:
+  4350 3745 bd 3695 [{"d":3649.89999999851,"inv":"FrameRequestCallback","it":"user-callback","fn":"frame","url":"static/chunks/app_(site)_mascot_0b03vq_rofgad._.js","cl":31680,"fd":0.3},{"d":92.5,"inv":"TimerHandler:setTimeout","it":"user-callback","fn":"","url":"","cl":-1,"fd":0}]
+  30124 961 bd 911 [{"d":943.8999999985099,"inv":"TimerHandler:setTimeout","it":"user-callback","fn":"","url":"","cl":-1,"fd":0},{"d":6.799999997019768,"inv":"FrameRequestCallback","it":"user-callback","fn":"frame","url":"static/chunks/app_(site)_mascot_0b03vq_rofgad._.js","cl":31680,"fd":0},{"d":6,"inv":"FrameRequestCallback","it":"user-callback","fn":"frame","url":"static/chunks/app_(site)_mascot_0b03vq_rofgad._.js","cl":31680,"fd":0}]
+  1090 911 bd 739 [{"d":780,"inv":"MessagePort.onmessage","it":"event-listener","fn":"performWorkUntilDeadline","url":"static/chunks/node_modules_next_dist_compiled_1amofcmz--cdp._.js","cl":130811,"fd":19.8},{"d":29.299999997019768,"inv":"MessagePort.onmessage","it":"event-listener","fn":"performWorkUntilDeadline","url":"static/chunks/node_modules_next_dist_compiled_1amofcmz--cdp._.js","cl":130811,"fd":0},{"d":13.299999997019768,"inv":"MessagePort.onmessage","it":"event-listener","fn":"performWorkUntilDeadline","url":"static/chunks/node_modules_next_dist_compiled_1amofcmz--cdp._.js","cl":130811,"fd":0}]
+  2845 690 bd 619 [{"d":382.6000000014901,"inv":"FrameRequestCallback","it":"user-callback","fn":"","url":"","cl":-1,"fd":382.4},{"d":11.099999994039536,"inv":"FrameRequestCallback","it":"user-callback","fn":"Hero.useEffect.loop","url":"static/chunks/app_048f8dhrado_v._.js","cl":250158,"fd":0},{"d":5.399999998509884,"inv":"Window.fetch.then","it":"resolve-promise","fn":"","url":"static/chunks/node_modules_three_build_three_module_1_wgwg8fdd16a.js","cl":1363809,"fd":0}]
+  282 355 bd 237 []
+  3536 315 bd 254 [{"d":289.1000000014901,"inv":"MessagePort.onmessage","it":"event-listener","fn":"performWorkUntilDeadline","url":"static/chunks/node_modules_next_dist_compiled_1amofcmz--cdp._.js","cl":130811,"fd":0},{"d":12.299999997019768,"inv":"FrameRequestCallback","it":"user-callback","fn":"","url":"","cl":-1,"fd":12.1}]
+  803 281 bd 29 [{"d":20.100000001490116,"inv":"MessagePort.onmessage","it":"event-listener","fn":"N","url":"static/chunks/node_modules_next_dist_compiled_next-devtools_index_090k2jmam7qwg.js","cl":301843,"fd":0},{"d":13.5,"inv":"MessagePort.onmessage","it":"event-listener","fn":"performWorkUntilDeadline","url":"static/chunks/node_modules_next_dist_compiled_1amofcmz--cdp._.js","cl":130811,"fd":0},{"d":13,"inv":"MessagePort.onmessage","it":"event-listener","fn":"performWorkUntilDeadline","url":"static/chunks/node_modules_next_dist_compiled_1amofcmz--cdp._.js","cl":130811,"fd":0}]
+  14170 257 bd 0 []

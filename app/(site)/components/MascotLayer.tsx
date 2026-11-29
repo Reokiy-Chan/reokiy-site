@@ -1,0 +1,88 @@
+'use client'
+import { useEffect, useRef, useState } from 'react'
+import { getLoad, setLoad } from '../mascot/progress'
+import MascotBubble from './MascotBubble'
+
+// Chrome's failIfMajorPerformanceCaveat does not flag ANGLE+SwiftShader, so the renderer string is checked too.
+const SOFTWARE_GL = /swiftshader|llvmpipe|softpipe|software|basic render|warp/i
+
+function hasWebGL() {
+  try {
+    const c = document.createElement('canvas')
+    const gl = (c.getContext('webgl2', { failIfMajorPerformanceCaveat: true }) || c.getContext('webgl', { failIfMajorPerformanceCaveat: true })) as WebGLRenderingContext | null
+    if (!gl) return false
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return !SOFTWARE_GL.test(name)
+  } catch {
+    return false
+  }
+}
+
+/** One fixed canvas that draws 3D Airi over the most visible MascotSlot. Desktop + WebGL only; fails silently. */
+export default function MascotLayer({ ready, lite }: { ready: boolean; lite?: boolean }) {
+  const [show, setShow] = useState(false)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const failed = useRef(false)
+
+  useEffect(() => {
+    if (!ready) return
+    if (process.env.NEXT_PUBLIC_MASCOT === '0') return setLoad({ state: 'off' }) // NEXT_PUBLIC_MASCOT=0 is the kill switch
+    // 3D only on desktops: wide screen AND a real mouse. Tablets and landscape phones keep the capsules.
+    const mq = window.matchMedia('(min-width:768px) and (hover:hover) and (pointer:fine)')
+    const rm = window.matchMedia('(prefers-reduced-motion: reduce)')
+    // Reduced motion still gets the (calm) 3D; the intro reads `reduced` and falls back. Mobile, no WebGL and a failed load are 'off'.
+    const evaluate = () => {
+      setLoad({ reduced: rm.matches })
+      const on = !failed.current && mq.matches && hasWebGL()
+      if (!on) setLoad({ state: 'off' })
+      setShow(on)
+    }
+    evaluate()
+    mq.addEventListener('change', evaluate)
+    return () => mq.removeEventListener('change', evaluate)
+  }, [ready])
+
+  useEffect(() => {
+    if (!show || !canvas.current) return
+    const el = canvas.current
+    let cancelled = false
+    let dispose: (() => void) | undefined
+    const run = () => {
+      if (cancelled) return
+      import('../mascot/stage')
+        .then((m) => m.startStage(el, { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, lite }))
+        .then((d) => (cancelled ? d() : (dispose = d)))
+        .catch(() => {
+          failed.current = true
+          setLoad({ state: 'off' })
+          if (!cancelled) setShow(false)
+        })
+    }
+    // After first paint, in an idle moment (800 ms cap: the gate waits for her, but hydration and the gate's own entrance
+    // go first so the page never freezes while three.js parses and compiles).
+    let t = 0
+    let idle = 0
+    const ric = window.requestIdleCallback as typeof window.requestIdleCallback | undefined
+    const raf = requestAnimationFrame(() => { t = window.setTimeout(() => { if (ric) idle = ric(run, { timeout: 800 }); else run() }, 120) })
+    const stop = () => { cancelAnimationFrame(raf); clearTimeout(t); if (ric && idle) cancelIdleCallback(idle) }
+    return () => {
+      cancelled = true
+      stop()
+      dispose?.()
+      if (getLoad().state !== 'off') setLoad({ state: 'pending', pct: 0 })
+    }
+  }, [show, lite])
+
+  return (
+    <>
+      {show ? (
+        <div id="mascot-layer">
+          <canvas id="mascot3d" ref={canvas} aria-hidden="true" />
+        </div>
+      ) : null}
+      <MascotBubble />
+    </>
+  )
+}

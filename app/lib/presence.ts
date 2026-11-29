@@ -9,6 +9,7 @@ export interface PresenceEntry {
   lastSeen: number       // epoch ms
   connectedAt: number    // epoch ms
   page: string
+  section?: string
   country?: string
   countryCode?: string
   city?: string
@@ -25,8 +26,8 @@ const PRUNE_TTL = 10 * 60_000
 // ─── Storage ──────────────────────────────────────────────────────────────────
 
 const KV_KEY = 'reokiy:presence'
-const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(process.cwd(), 'data')
-const PRESENCE_FILE = path.join(DATA_DIR, 'presence.json')
+const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
+const PRESENCE_FILE = path.join(/* turbopackIgnore: true */ DATA_DIR, 'presence.json')
 
 function fsRead(): Record<string, PresenceEntry> {
   try {
@@ -64,7 +65,7 @@ async function readMap(): Promise<Record<string, PresenceEntry>> {
 
 export async function touchPresence(
   sessionId: string,
-  info: { page?: string; country?: string; countryCode?: string; city?: string; lat?: number; lon?: number },
+  info: { page?: string; section?: string; country?: string; countryCode?: string; city?: string; lat?: number; lon?: number },
 ): Promise<void> {
   const now = Date.now()
   if (USE_KV) {
@@ -75,6 +76,7 @@ export async function touchPresence(
       connectedAt: existing && now - existing.lastSeen < ONLINE_TTL ? existing.connectedAt : now,
       lastSeen: now,
       page: info.page ?? existing?.page ?? '/',
+      section: info.section ?? existing?.section,
       country: info.country ?? existing?.country,
       countryCode: info.countryCode ?? existing?.countryCode,
       city: info.city ?? existing?.city,
@@ -82,6 +84,13 @@ export async function touchPresence(
       lon: info.lon ?? existing?.lon,
     }
     await kv.hset(KV_KEY, { [sessionId]: entry })
+    if (Math.random() < 0.05) {
+      try {
+        const all = await kv.hgetall<Record<string, PresenceEntry>>(KV_KEY)
+        const stale = Object.entries(all ?? {}).filter(([, v]) => now - v.lastSeen > PRUNE_TTL).map(([k]) => k)
+        if (stale.length) await kv.hdel(KV_KEY, ...stale)
+      } catch {}
+    }
     return
   }
   const map = prune(fsRead())
@@ -91,6 +100,7 @@ export async function touchPresence(
     connectedAt: existing && now - existing.lastSeen < ONLINE_TTL ? existing.connectedAt : now,
     lastSeen: now,
     page: info.page ?? existing?.page ?? '/',
+    section: info.section ?? existing?.section,
     country: info.country ?? existing?.country,
     countryCode: info.countryCode ?? existing?.countryCode,
     city: info.city ?? existing?.city,

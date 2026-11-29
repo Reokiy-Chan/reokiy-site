@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airi outfits viewer</title>
+<style>
+  html,body{margin:0;height:100%;background:#16131a;display:grid;place-items:center}
+  canvas{display:block;width:360px;height:520px}
+  body{grid-auto-flow:column;gap:16px;place-content:center;font:13px system-ui,sans-serif;color:#e8e2f0}
+  #panel{width:260px;max-height:520px;overflow:auto;background:#1f1a27;border:1px solid #3a3147;border-radius:10px;padding:10px}
+  #panel select{width:100%;margin-bottom:8px;background:#16131a;color:inherit;border:1px solid #3a3147;border-radius:6px;padding:4px}
+  #panel h4{margin:8px 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#a99bc0}
+  #panel label{display:block;padding:1px 0;cursor:pointer}
+  #panel small{color:#8f84a3;display:block;margin-top:6px}
+  body.nopanel #panel{display:none}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const qs = new URLSearchParams(location.search);
+const INSPECT = qs.has("inspect");
+let still = qs.has("still");
+if (qs.has("nopanel")) document.body.classList.add("nopanel");
+const W = INSPECT ? Math.max(320, innerWidth - 320) : 360, H = INSPECT ? Math.max(480, innerHeight - 40) : 520;
+const cam = await (await fetch("camera.json")).json();
+const outfitsDef = await (await fetch("outfits.json")).json();
+let mats = {};
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(W, H, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.BasicShadowMap; // depth packed in RGBA; the fragment shader does the PCSS itself
+document.body.appendChild(renderer.domElement);
+if (INSPECT) Object.assign(renderer.domElement.style, { width: W + "px", height: H + "px" });
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color().setStyle(cam.clearColor, THREE.SRGBColorSpace);
+const camera = new THREE.PerspectiveCamera(cam.verticalFovDeg, W / H, cam.near, cam.far);
+camera.position.set(...cam.position);
+if (qs.get("cam") === "hair") { camera.fov = 26; camera.aspect = 720 / 1040; camera.updateProjectionMatrix(); camera.position.set(0.55, 1.28, -0.8); camera.lookAt(0, 1.1, 0); }
+else { const dy = parseFloat(qs.get("ty") || "0"); camera.position.y += dy; camera.lookAt(cam.lookAt[0], cam.lookAt[1] + dy, cam.lookAt[2]); }
+let controls = null; window.__camera = camera;
+if (INSPECT) { controls = new OrbitControls(camera, renderer.domElement); controls.target.set(...cam.lookAt); controls.enableDamping = true; controls.minDistance = 0.3; controls.maxDistance = 6; controls.update(); window.__controls = controls; }
+
+// Key light: same direction as the Unity spike (x mirrored for glTF). Ambient flat 0.55 sRGB -> linear.
+const LIGHT_DIR = (qs.get("light") === "back" ? new THREE.Vector3(-0.8, -0.32, 0.5) : new THREE.Vector3(0.4, -0.72, -0.5)).normalize();
+const key = new THREE.DirectionalLight(0xffffff, 1);
+const HAIRCAM = qs.get("cam") === "hair"; // close-up: tight 1.2 m shadow frustum around the head; outfit shots: whole body
+const TY = HAIRCAM ? 1.1 : 0.65, EXT = HAIRCAM ? 0.6 : 0.85;
+key.position.copy(new THREE.Vector3(0, TY, 0).addScaledVector(LIGHT_DIR, -5));
+key.target.position.set(0, TY, 0);
+key.castShadow = true;
+key.shadow.mapSize.set(4096, 4096);
+Object.assign(key.shadow.camera, { left: -EXT, right: EXT, top: EXT, bottom: -EXT, near: 3.5, far: 6.5 });
+key.shadow.bias = -0.0005; key.shadow.normalBias = 0.006; key.shadow.radius = 3;
+scene.add(key, key.target);
+scene.add(new THREE.AmbientLight(new THREE.Color().setRGB(0.55, 0.55, 0.58, THREE.SRGBColorSpace), 1));
+
+const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
+const manager = new THREE.LoadingManager();
+const texLoader = new THREE.TextureLoader(manager);
+const texCache = new Map();
+function tex(entry, srgb) {
+  if (!entry || !entry.tex) return white;
+  const k = entry.tex + srgb;
+  if (!texCache.has(k)) {
+    const t = texLoader.load(entry.tex);
+    t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    texCache.set(k, t);
+  }
+  return texCache.get(k);
+}
+const col = (a, d = [1, 1, 1, 1]) => { a = a || d; const c = new THREE.Color().setRGB(a[0], a[1], a[2], THREE.SRGBColorSpace); return new THREE.Vector4(c.r, c.g, c.b, a[3] ?? 1); };
+const st = (e) => e && e.tex ? new THREE.Vector4(e.scale[0], e.scale[1], e.offset[0], 1 - e.scale[1] - e.offset[1]) : new THREE.Vector4(1, 1, 0, 0);
+
+const VERT = /* glsl */`
+#include <common>
+#include <shadowmap_pars_vertex>
+uniform float outlineWidth;
+uniform sampler2D tOutlineMask;
+varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+void main(){
+  vUv = uv;
+  vec3 objectNormal = normal;
+  vec3 transformedNormal = normalMatrix * objectNormal;
+  vec3 transformed = position;
+  #ifdef OUTLINE
+    float m = textureLod(tOutlineMask, uv, 0.0).r;
+    transformed += normalize(normal) * outlineWidth * m;
+  #endif
+  vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  vN = transformedNormal; vV = -mvPosition.xyz;
+  #include <worldpos_vertex>
+  #include <shadowmap_vertex>
+}`;
+
+const FRAG = /* glsl */`
+#include <common>
+#include <packing>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+uniform sampler2D tMain, tShadowStrength, tShadowBorder, tMatCap, tRimColor, tOutline, tEmission, tMain2, tMask2, tMain3, tMask3, tBump, tBump2;
+uniform vec4 mainST, main2ST, main3ST, bumpST, bump2ST, color, color2, color3, shadowColor, shadow2Color, rimColor, matCapColor, emissionColor, outlineColor;
+uniform float useShadow, shadowStrength, shadowBorder, shadowBlur, shadow2Border, shadow2Blur, useShadowMask;
+uniform float useRim, rimBorder, rimBlur, rimFresnel, useMatCap, matCapBlend, matCapMain, useEmission, useMain2, useMain3;
+uniform float lightMin, lightMax, cutoff, transparentMode;
+uniform float useBump, bumpScale, useBump2, bump2Scale, useSpec, smoothness, metallic, specStrength;
+uniform float shBias, penK, searchR;
+varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+
+float toon(float v, float border, float blur){ return clamp((v - border) / max(blur, 0.001) + 0.5, 0.0, 1.0); }
+float luma(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
+float hash12(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+
+const vec2 PD[16] = vec2[16](
+  vec2(-0.94201624, -0.39906216), vec2(0.94558609, -0.76890725), vec2(-0.094184101, -0.92938870), vec2(0.34495938, 0.29387760),
+  vec2(-0.91588581, 0.45771432), vec2(-0.81544232, -0.87912464), vec2(-0.38277543, 0.27676845), vec2(0.97484398, 0.75648379),
+  vec2(0.44323325, -0.97511554), vec2(0.53742981, -0.47373420), vec2(-0.26496911, -0.41893023), vec2(0.79197514, 0.19090188),
+  vec2(-0.24188840, 0.99706507), vec2(-0.81409955, 0.91437590), vec2(0.19984126, 0.78641367), vec2(0.14383161, -0.14100790));
+
+// PCSS: blocker search, penumbra from the blocker distance, then a rotated Poisson PCF (the soft hair shadow on face and neck).
+float pcss(sampler2D map, vec4 coord){
+  vec3 sc = coord.xyz / coord.w;
+  if (sc.x < 0.0 || sc.x > 1.0 || sc.y < 0.0 || sc.y > 1.0 || sc.z > 1.0) return 1.0;
+  float rcv = sc.z - shBias;
+  float ang = hash12(gl_FragCoord.xy) * 6.2831853;
+  mat2 R = mat2(cos(ang), sin(ang), -sin(ang), cos(ang));
+  float blk = 0.0, n = 0.0;
+  for (int i = 0; i < 16; i++) {
+    float d = unpackRGBAToDepth(textureLod(map, sc.xy + R * PD[i] * searchR, 0.0));
+    if (d < rcv) { blk += d; n += 1.0; }
+  }
+  if (n < 0.5) return 1.0;
+  float pen = clamp((rcv - blk / n) * penK, 0.0006, 0.02);
+  float lit = 0.0;
+  for (int i = 0; i < 16; i++) {
+    lit += step(rcv, unpackRGBAToDepth(textureLod(map, sc.xy + R * PD[i] * pen, 0.0)));
+    lit += step(rcv, unpackRGBAToDepth(textureLod(map, sc.xy - R * PD[i].yx * pen * 0.6, 0.0)));
+  }
+  return lit / 32.0;
+}
+
+vec3 decodeN(vec4 t, float s){
+  vec2 xy = (t.r > 0.98 ? vec2(t.a, t.g) : vec2(t.r, t.g)) * 2.0 - 1.0; // DXT5nm keeps x in alpha
+  xy *= s;
+  return vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
+}
+
+void main(){
+  vec3 N = normalize(vN); vec3 V = normalize(vV);
+  #ifndef OUTLINE
+    if (!gl_FrontFacing) N = -N;
+  #endif
+  vec2 uvM = vUv * mainST.xy + mainST.zw;
+  vec4 mainC = texture2D(tMain, uvM);
+  vec3 albedo = mainC.rgb * color.rgb;
+  float alpha = mainC.a * color.a;
+  if (useMain2 > 0.5) { vec4 t = texture2D(tMain2, vUv * main2ST.xy + main2ST.zw); float a = t.a * color2.a * texture2D(tMask2, vUv).r; albedo = mix(albedo, t.rgb * color2.rgb, a); }
+  if (useMain3 > 0.5) { vec4 t = texture2D(tMain3, vUv * main3ST.xy + main3ST.zw); float a = t.a * color3.a * texture2D(tMask3, vUv).r; albedo = mix(albedo, t.rgb * color3.rgb, a); }
+  #ifdef CUTOUT
+    if (alpha < cutoff) discard;
+  #endif
+  #ifdef SKIN
+    albedo = mix(albedo, vec3(luma(albedo)), 0.12); // pale, slightly desaturated skin
+  #endif
+
+  // tangent frame from screen-space derivatives (the GLB has no tangents): normal maps and the hair strand direction
+  vec3 P = -vV;
+  vec3 dp1 = dFdx(P), dp2 = dFdy(P); vec2 du1 = dFdx(vUv), du2 = dFdy(vUv);
+  vec3 dp2p = cross(dp2, N), dp1p = cross(N, dp1);
+  vec3 T = dp2p * du1.x + dp1p * du2.x; vec3 B = dp2p * du1.y + dp1p * du2.y;
+  float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
+  T *= im; B *= im;
+  vec3 Nbase = N;
+  #ifndef OUTLINE
+  if (useBump > 0.5) { vec3 ts = decodeN(texture2D(tBump, vUv * bumpST.xy + bumpST.zw), bumpScale); N = normalize(T * ts.x - B * ts.y + N * ts.z); }
+  if (useBump2 > 0.5) { vec3 ts = decodeN(texture2D(tBump2, vUv * bump2ST.xy + bump2ST.zw), bump2Scale); N = normalize(T * ts.x - B * ts.y + N * ts.z); }
+  #endif
+
+  vec3 L = normalize(directionalLights[0].direction);
+  // PCSS4lilToon treats a light with intensity <= 0.01 as the avatar's own key light and multiplies it by 100 => colour 1.0 here.
+  vec3 lightCol = clamp(directionalLights[0].color + ambientLightColor, vec3(lightMin), vec3(lightMax));
+  float shadow = 1.0;
+  #if NUM_DIR_LIGHT_SHADOWS > 0
+    shadow = pcss(directionalShadowMap[0], vDirectionalShadowCoord[0]);
+  #endif
+
+  vec3 col = albedo;
+  #ifdef OUTLINE
+    col = outlineColor.rgb * texture2D(tOutline, uvM).rgb * lightCol;
+    #ifdef HAIR
+      col = vec3(0.035, 0.004, 0.004) * texture2D(tOutline, uvM).rgb * lightCol; // linear: reads dark red-brown after sRGB
+    #endif
+  #else
+  if (useShadow > 0.5) {
+    float lns = dot(N, L) * 0.5 + 0.5;
+    #ifdef HAIR
+      lns = min(lns, smoothstep(0.3, 0.7, shadow)); // shadowed strand drops fully to the toon shadow colour
+    #endif
+    if (useShadowMask > 0.5) lns *= texture2D(tShadowBorder, vUv).r;
+    float s1 = toon(lns, shadowBorder, shadowBlur);
+    float sStr = shadowStrength;
+    vec3 sc1 = shadowColor.rgb;
+    #ifdef HAIR
+      sStr = 0.85; sc1 = vec3(0.26, 0.15, 0.17); albedo *= 1.35; // toon step into a darker red-brown (reference), instead of the material grey 0.38
+    #endif
+    float str = sStr * texture2D(tShadowStrength, vUv).r;
+    vec3 indirect = albedo * sc1;
+    if (shadow2Color.a > 0.0) {
+      float s2 = toon(lns, shadow2Border, shadow2Blur);
+      indirect = mix(albedo * shadow2Color.rgb * 1.0, indirect, s2);
+    }
+    vec3 shaded = mix(indirect, albedo, s1);
+    col = mix(albedo, shaded, str);
+  }
+  col *= lightCol;
+  // soft cast shadow (hair on face and neck, cloth on skin): its own warm-grey tint, because skin shadow colours are almost white
+  #ifdef HAIR
+    col = mix(col, col * vec3(0.30, 0.16, 0.18), (1.0 - smoothstep(0.3, 0.7, shadow))); // crisp dark bands cast by horns and upper strands
+    {
+      // matte satin: only a broad, soft lift of the base colour (no specular streak)
+      vec3 H = normalize(L + V);
+      col += albedo * lightCol * 0.22 * pow(max(dot(N, H), 0.0), 3.0) * max(dot(N, L), 0.0) * shadow;
+    }
+  #else
+    col = mix(col, col * vec3(0.40, 0.33, 0.40), (1.0 - shadow));
+  #endif
+
+  float lum = luma(albedo);
+  if (useMatCap > 0.5) {
+    vec2 muv = vec2(N.x * 0.5 + 0.5, 1.0 - (N.y * 0.5 + 0.5));
+    vec3 mc = texture2D(tMatCap, muv).rgb * matCapColor.rgb;
+    mc = mix(mc, mc * albedo, matCapMain);
+    col += mc * matCapBlend * matCapColor.a * lightCol * shadow * (1.0 - 0.55 * smoothstep(0.4, 1.0, lum));
+  }
+  #ifdef SKIN
+    col *= 0.9;
+  #endif
+  #ifdef HAIR
+  if (false) {
+  #else
+  if (useSpec > 0.5) {
+  #endif
+    vec3 H = normalize(L + V);
+    float nl = max(dot(N, L), 0.0);
+    float ex = mix(6.0, 600.0, smoothness * smoothness);
+    float sp = pow(max(dot(N, H), 0.0), ex) * (ex + 8.0) / 60.0 * nl * shadow;
+    sp = min(sp, 1.5);
+    #ifdef SKIN
+    sp *= 0.3;
+    #endif
+    col += sp * specStrength * mix(vec3(1.0), albedo * 3.0, metallic) * lightCol * (0.25 + 0.75 * smoothness);
+  }
+  if (useRim > 0.5) {
+    float rim = pow(clamp(1.0 - dot(N, V), 0.0, 1.0), rimFresnel);
+    rim = toon(rim, rimBorder, rimBlur);
+    vec3 rc = min(rimColor.rgb, vec3(1.0)) * texture2D(tRimColor, vUv).rgb;
+    rim *= clamp(lum * 4.0 + 0.12, 0.12, 1.0); // dark cloth gets little rim
+    #ifdef SKIN
+      rim *= 0.35;
+    #endif
+    col = mix(col, col + rc * lightCol, rim * min(rimColor.a, 0.6));
+  }
+  if (useEmission > 0.5) col += texture2D(tEmission, vUv).rgb * emissionColor.rgb * emissionColor.a;
+  // soft knee instead of a hard clip: keeps white stockings from blowing out
+  vec3 over = max(col - 0.8, 0.0);
+  col = min(col, vec3(0.8)) + over / (1.0 + over * 4.0) * 0.5;
+  #endif
+  #ifdef DBGSHADOW
+  col = vec3(shadow);
+  #endif
+  #ifdef FORCE_OPAQUE
+  alpha = 1.0;
+  #endif
+  gl_FragColor = vec4(col, alpha);
+  #include <colorspace_fragment>
+}
+`;
+
+function makeMaterial(name, outline, nodeId = "") {
+  const m = mats[name];
+  const P = m ? m.props : {};
+  const sh = m ? (m.origShader || m.shader) : "";
+  const defines = {};
+  if (outline) defines.OUTLINE = "";
+  if (sh.includes("Cutout") || (P._Cutoff > 0.4 && !sh.includes("Transparent") && sh.includes("lilToonMulti"))) defines.CUTOUT = "";
+  if (name.includes("crimson_galaxy")) defines.HAIR = "";
+  if (/Body/.test(name)) defines.SKIN = "";
+  if (qs.has("dbgshadow")) defines.DBGSHADOW = "";
+  // lilToon "Transparent" with ZWrite on and a 0/255 alpha texture (Santa boots) is really a cutout: blending it unsorted gives faceted patches.
+  const zCutout = /Boots1$/.test(nodeId) && sh.includes("Transparent") && !sh.includes("TwoPass") && (P._ZWrite ?? 0) > 0.5;
+  if (zCutout) { defines.CUTOUT = ""; P._Cutoff = 0.5; }
+  // Santa Stocking1 uses the shared UV3 atlas whose alpha is 0 outside the boots' UVs; in VRChat it reads solid, so its alpha is ignored (opaque).
+  const forceOpaque = /Stocking1$/.test(nodeId);
+  if (forceOpaque) defines.FORCE_OPAQUE = "";
+  const transparent = sh.includes("Transparent") && !zCutout && !forceOpaque;
+  const u = THREE.UniformsUtils.merge([THREE.UniformsLib.lights, {
+    tMain: { value: tex(P._MainTex, true) }, tShadowStrength: { value: tex(P._ShadowStrengthMask, false) },
+    tShadowBorder: { value: tex(P._ShadowBorderMask, false) }, tMatCap: { value: tex(P._MatCapTex, true) },
+    tRimColor: { value: tex(P._RimColorTex, true) }, tOutline: { value: tex(P._OutlineTex, true) },
+    tOutlineMask: { value: tex(P._OutlineWidthMask, false) }, tEmission: { value: tex(P._EmissionMap, true) },
+    tMain2: { value: tex(P._Main2ndTex, true) }, tMask2: { value: tex(P._Main2ndBlendMask, false) },
+    tMain3: { value: tex(P._Main3rdTex, true) }, tMask3: { value: tex(P._Main3rdBlendMask, false) },
+    mainST: { value: st(P._MainTex) }, main2ST: { value: st(P._Main2ndTex) }, main3ST: { value: st(P._Main3rdTex) },
+    color: { value: col(P._Color) }, color2: { value: col(P._Color2nd) }, color3: { value: col(P._Color3rd) },
+    shadowColor: { value: col(P._ShadowColor) }, shadow2Color: { value: new THREE.Vector4(...col(P._Shadow2ndColor).toArray().slice(0, 3), (P._Shadow2ndColor || [0, 0, 0, 0])[3]) },
+    rimColor: { value: col(P._RimColor) }, matCapColor: { value: col(P._MatCapColor) }, emissionColor: { value: col(P._EmissionColor, [0, 0, 0, 1]) },
+    outlineColor: { value: /Dragon/.test(name) ? col([0.48, 0.43, 0.52, 1]) : col(P._OutlineColor) },
+    useShadow: { value: P._UseShadow ?? 0 }, shadowStrength: { value: P._ShadowStrength ?? 1 }, shadowBorder: { value: P._ShadowBorder ?? 0.5 }, shadowBlur: { value: P._ShadowBlur ?? 0.1 },
+    shadow2Border: { value: P._Shadow2ndBorder ?? 0.5 }, shadow2Blur: { value: P._Shadow2ndBlur ?? 0.3 }, useShadowMask: { value: P._ShadowBorderMask ? 1 : 0 },
+    useRim: { value: P._UseRim ?? 0 }, rimBorder: { value: P._RimBorder ?? 0.5 }, rimBlur: { value: P._RimBlur ?? 0.1 }, rimFresnel: { value: P._RimFresnelPower ?? 3 },
+    useMatCap: { value: P._UseMatCap ?? 0 }, matCapBlend: { value: P._MatCapBlend ?? 1 }, matCapMain: { value: P._MatCapMainStrength ?? 0 },
+    useEmission: { value: P._UseEmission ?? 0 }, useMain2: { value: P._UseMain2ndTex ?? 0 }, useMain3: { value: P._UseMain3rdTex ?? 0 },
+    lightMin: { value: P._LightMinLimit ?? 0.05 }, lightMax: { value: P._LightMaxLimit ?? 1 }, cutoff: { value: P._Cutoff ?? 0.5 }, transparentMode: { value: transparent ? 1 : 0 },
+    outlineWidth: { value: (name.includes("crimson_galaxy") ? 0.08 : /Dragon/.test(name) ? 0.05 : (P._OutlineWidth ?? 0)) * 0.01 },
+    tBump: { value: tex(P._BumpMap, false) }, tBump2: { value: tex(P._Bump2ndMap, false) }, bumpST: { value: st(P._BumpMap) }, bump2ST: { value: st(P._Bump2ndMap) },
+    useBump: { value: P._UseBumpMap && P._BumpMap ? 1 : 0 }, bumpScale: { value: (P._BumpScale ?? 1) * 0.6 }, useBump2: { value: P._UseBump2ndMap && P._Bump2ndMap ? 1 : 0 }, bump2Scale: { value: P._Bump2ndScale ?? 1 },
+    useSpec: { value: (P._UseReflection ?? 0) && (P._ApplySpecular ?? 1) ? 1 : 0 }, smoothness: { value: P._Smoothness ?? 0.5 }, metallic: { value: P._Metallic ?? 0 },
+    specStrength: { value: /Dragon/.test(name) ? 0 : 0.1 }, shBias: { value: /crimson_galaxy|Dragon/.test(name) ? 0.0003 : 0.0005 }, penK: { value: /crimson_galaxy|Dragon/.test(name) ? 1.5 : 8 }, searchR: { value: /crimson_galaxy|Dragon/.test(name) ? 0.008 : 0.02 },
+  }]);
+  u.directionalLights; // from lights lib
+  const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, lights: true, defines, transparent });
+  const cull = P._Cull ?? 2;
+  mat.side = outline ? THREE.BackSide : cull === 0 ? THREE.DoubleSide : cull === 1 ? THREE.BackSide : THREE.FrontSide;
+  if (forceOpaque) { mat.polygonOffset = true; mat.polygonOffsetFactor = -6; mat.polygonOffsetUnits = -6; } // stocking wins against leftover Body-all triangles
+  mat.shadowSide = THREE.DoubleSide; // thin single-sided strand cards otherwise cast nothing
+  if (defines.CUTOUT !== undefined && P._MainTex && P._MainTex.tex && !outline) {
+    mat.customDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex(P._MainTex, true), alphaTest: P._Cutoff ?? 0.5, side: THREE.DoubleSide });
+  }
+  mat.depthWrite = !transparent;
+  if (transparent) mat.alphaToCoverage = false;
+  return mat;
+}
+
+const turntable = new THREE.Group(); scene.add(turntable);
+let outlines = [], nodes = new Map(), current = null;
+const ownerId = (o) => { for (; o; o = o.parent) if (o.userData.id) return o.userData.id; return null; };
+const setVisible = (id, v) => { const o = nodes.get(id); if (!o) return; o.visible = v; for (const ol of outlines) if (ownerId(ol.userData.src) === id) ol.visible = v; };
+const panel = document.createElement("div"); panel.id = "panel"; document.body.appendChild(panel);
+const sel = document.createElement("select");
+const entries = [["base", "(solo base)"], ...Object.entries(outfitsDef.outfits).map(([n, o]) => [o.slug, n])];
+sel.innerHTML = entries.map(([s, n]) => `<option value="${s}">${n}</option>`).join("");
+panel.appendChild(sel);
+const lists = document.createElement("div"); panel.appendChild(lists);
+const info = document.createElement("small"); panel.appendChild(info);
+if (INSPECT) { const l = document.createElement("label"); const c = document.createElement("input"); c.type = "checkbox"; c.checked = !still; c.onchange = () => { still = !c.checked; }; l.append(c, " Girar (arrastra para orbitar, rueda para zoom)"); panel.insertBefore(l, lists); }
+
+async function load(slug) {
+  window.__ready = false;
+  if (current) { turntable.remove(current); current.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
+  mats = Object.fromEntries((await (await fetch(`mats-${slug}.json`)).json()).map((m) => [m.name, m]));
+  const gltf = await new GLTFLoader().loadAsync(`airi-${slug}.glb`);
+  const root = current = gltf.scene; turntable.add(root);
+  outlines = []; nodes = new Map();
+  root.traverse((o) => {
+    if (o.userData.id) nodes.set(o.userData.id, o);
+    if (!o.isMesh) return;
+    const name = o.material.name;
+    o.material = makeMaterial(name, false, o.userData.id || (o.parent && o.parent.userData.id) || "");
+    o.castShadow = true; o.receiveShadow = true;
+    if (o.material.customDepth) o.customDepthMaterial = o.material.customDepth;
+    const sh = (mats[name] || {}).origShader || (mats[name] || {}).shader || "";
+    const w = name.includes("crimson_galaxy") ? 0.08 : ((mats[name] || { props: {} }).props._OutlineWidth || 0);
+    if ((sh.includes("Outline") || name.includes("crimson_galaxy")) && w > 0) { // inverted hull
+      const ol = new THREE.Mesh(o.geometry, makeMaterial(name, true, o.userData.id || (o.parent && o.parent.userData.id) || ""));
+      ol.castShadow = false; ol.receiveShadow = false; o.parent.add(ol); outlines.push(ol); ol.userData.src = o;
+    }
+  });
+  scene.updateMatrixWorld(true);
+  lists.innerHTML = "";
+  for (const id of nodes.keys()) {
+    const l = document.createElement("label"); const c = document.createElement("input"); c.type = "checkbox"; c.checked = true;
+    c.onchange = () => setVisible(id, c.checked);
+    l.append(c, " " + id.replace("|", " / ")); lists.appendChild(l);
+  }
+  const def = Object.values(outfitsDef.outfits).find((o) => o.slug === slug);
+  info.textContent = def ? `${def.source}${def.wornInVRChat ? " - worn in VRChat (candidate)" : ""}` : "";
+  for (const h of (qs.get("hide") || "").split(",").filter(Boolean)) for (const id of nodes.keys()) if (id.endsWith("|" + h)) setVisible(id, false);
+  sel.value = slug;
+  if (manager.itemEnd && texCache.size === 0) done();
+}
+const done = () => { window.__ready = true; window.__readyAt = performance.now(); };
+manager.onLoad = done;
+sel.onchange = () => load(sel.value);
+const want = (qs.get("outfit") || "base").toLowerCase();
+await load(entries.some(([s]) => s === want) ? want : "base");
+let last = performance.now();
+function frame(t) {
+  if (!still) turntable.rotation.y += THREE.MathUtils.degToRad(20) * (t - last) / 1000;
+  last = t;
+  if (controls) controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

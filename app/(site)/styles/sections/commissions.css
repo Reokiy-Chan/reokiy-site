@@ -1,0 +1,76 @@
+/* ================= #commissions: the shop counter ================= */
+#commissions{min-height:760px;height:100vh;overflow:hidden;background:var(--amber)}
+#commissions .head{position:absolute;left:4vw;top:11vh;z-index:3}
+#commissions .head p{max-width:34ch;font:500 17px/1.5 var(--fb);margin-top:18px}
+#commissions .sign{position:absolute;right:calc(5vw + 320px);top:0;z-index:2;width:220px;perspective:700px;transform-origin:50% 0;animation:commissions-signsway 4s ease-in-out infinite}
+@keyframes commissions-signsway{50%{transform:rotate(2.5deg)}}
+#commissions .sign:before,#commissions .sign:after{content:'';position:absolute;top:0;width:2px;height:calc(11vh + 10vw);background:var(--ink);opacity:.6}
+#commissions .sign:before{left:30px}#commissions .sign:after{right:30px}
+#commissions .sign .card{margin-top:calc(11vh + 10vw);height:120px;position:relative;transform-style:preserve-3d;transition:transform 1s var(--back);cursor:pointer}
+#commissions .sign.closed .card{transform:rotateY(180deg)}
+#commissions .sign .face{position:absolute;inset:0;border-radius:20px;display:grid;place-items:center;align-content:center;gap:8px;backface-visibility:hidden;background:var(--pink);color:var(--night)}
+#commissions .sign .face.bk{transform:rotateY(180deg);background:var(--night);color:var(--pink);border:2px solid var(--pink)}
+#commissions .sign .face b{font:900 44px/.8 var(--fd);letter-spacing:-.05em}
+#commissions .sign .face small{font:600 13px var(--fb)}
+#commissions .slots{display:flex;gap:6px}#commissions .slots i{width:14px;height:14px;border-radius:50%;border:2px solid currentColor}#commissions .slots i.f{background:currentColor}
+#commissions .rail{position:absolute;left:4vw;right:44vw;top:44vh;height:4px;border-radius:4px;background:var(--ink);opacity:.8;z-index:4}
+#commissions .tags{position:absolute;left:6vw;right:46vw;top:44vh;z-index:5;display:flex;justify-content:space-around}
+#commissions .ptag{position:relative;width:200px;transform-origin:50% 0;cursor:pointer;animation:commissions-tagidle 3s ease-in-out infinite}
+#commissions .ptag:nth-child(2){animation-delay:-1s}#commissions .ptag:nth-child(3){animation-delay:-2s}
+@keyframes commissions-tagidle{50%{transform:rotate(2deg)}}
+#commissions .ptag .str{display:block;margin:0 auto;width:2px;height:40px;background:var(--ink)}
+#commissions .ptag .bx{position:relative;padding:20px 18px 18px;border-radius:14px 14px 18px 18px;background:#fbf6f0;color:#2b0613;clip-path:polygon(18% 0,82% 0,100% 16%,100% 100%,0 100%,0 16%)}
+#commissions .ptag .bx:before{content:'';position:absolute;left:50%;top:9px;width:12px;height:12px;border-radius:50%;background:var(--amber);translate:-50% 0}
+#commissions .ptag h4{font:900 26px/1 var(--fd);letter-spacing:-.03em;margin-top:12px}
+#commissions .ptag .pr{font:900 46px/.9 var(--fd);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--cherry);margin-top:8px}
+#commissions .ptag .pr small{font:600 12px var(--fb);color:#2b0613;opacity:.6;letter-spacing:0}
+#commissions .ptag p{font:500 13px/1.4 var(--fb);opacity:.7;margin-top:6px}
+#commissions .ptag.sw{animation:commissions-tagswing 1.2s var(--back)}
+@keyframes commissions-tagswing{0%{transform:rotate(0)}20%{transform:rotate(14deg)}45%{transform:rotate(-9deg)}70%{transform:rotate(4deg)}100%{transform:none}}
+#commissions .ptag.sel .bx{background:var(--pink)}
+#commissions .counter{position:absolute;left:0;right:0;bottom:0;height:22vh;z-index:7;background:var(--wine);border-top:10px solid var(--rose)}
+#commissions .counter:before{content:'';position:absolute;left:0;right:0;top:0;bottom:0;background:repeating-linear-gradient(90deg,transparent 0 60px,rgba(0,0,0,.15) 60px 62px)}
+#commissions .counter:after{content:'';position:absolute;left:3vw;right:3vw;top:34px;bottom:18px;border:2px solid rgba(0,0,0,.2);border-radius:10px;box-shadow:inset 0 2px 0 rgba(255,255,255,.06)}
+#commissions .rail:before,#commissions .rail:after{content:'';position:absolute;top:-4px;width:12px;height:12px;border-radius:50%;background:var(--ink)}
+#commissions .rail:before{left:-4px}#commissions .rail:after{right:-4px}
+#commissions .bell{position:absolute;left:50vw;bottom:calc(22vh + 6px);z-index:8;width:70px;cursor:pointer;transform-origin:50% 100%}
+#commissions .bell svg{width:70px;height:56px;fill:#e9c46a}
+#commissions .bell.ding{animation:commissions-ding .4s var(--back)}
+@keyframes commissions-ding{30%{transform:scale(1.2,.8)}60%{transform:rotate(-12deg)}}
+#commissions .bell.gone{transition:transform .9s cubic-bezier(.3,1.5,.6,1);transform:translate(30vw,-80vh) rotate(720deg)}
+#commissions .bell.stuck{transition:none;transform:translate(30vw,-80vh) rotate(170deg)}
+#commissions #shm{left:calc(50vw + 74px);bottom:7.5vh;z-index:6;flex-direction:column-reverse}
+#commissions #shm .act{max-width:200px}
+/* bust slot: wide enough at 1440, narrows so it never covers the bell or the receipt button at 1280 */
+#commissions #shm .body{width:min(310px,calc(45vw - 344px))}
+#commissions[data-on][data-v="1"] #shm:not([data-down]){bottom:auto;top:min(calc(42.5vh + 6px),calc(76.5vh - 250px))} /* the bust's cut edge always stays under the counter (no fade mask), also on tall screens */
+#commissions .reg{position:absolute;right:5vw;bottom:calc(22vh - 4px);z-index:8;width:min(300px,24vw)}
+#commissions .reg .box{height:110px;border-radius:18px 18px 6px 6px;background:var(--night);border:2px solid var(--rose);padding:14px;display:flex;justify-content:space-between;align-items:flex-end;color:var(--pink)}
+#commissions .reg .box b{font:900 38px/.8 var(--fd)}#commissions .reg .box small{display:block;font:600 11px var(--fb);opacity:.7;margin-top:4px}
+#commissions .reg .slot{position:absolute;left:14px;right:14px;top:-4px;height:8px;border-radius:4px;background:#000}
+#commissions .receipt{position:absolute;left:24px;right:24px;bottom:100%;margin-bottom:-6px;background:#fbf6f0;color:#2b0613;padding:16px 16px 22px;font:500 13px/1.5 'Courier New',monospace;transform-origin:50% 100%;clip-path:inset(100% 0 0 0);transition:clip-path 1.6s steps(14);border-radius:2px;box-shadow:0 -10px 30px rgba(0,0,0,.25)}
+#commissions .receipt.on{clip-path:inset(0 0 0 0)}
+#commissions .receipt b{font-weight:700}
+#commissions .receipt hr{border:0;border-top:1px dashed #2b0613;margin:8px 0}
+#commissions .receipt .go{display:block;margin-top:10px;text-align:center;font:900 18px var(--fd);background:#2b0613;color:#fbf6f0;padding:10px;border-radius:8px;text-decoration:none}
+/* no mascot below 768px: hide her (the bell gag needs her too) */
+/* mobile: no mascot; the shop stacks in one column and the counter sits at the bottom */
+@media (max-width:767px){
+#commissions #shm{display:none}
+#commissions{min-height:0;height:auto;overflow:hidden;display:flex;flex-direction:column;padding-top:120px;scroll-margin-top:0}
+#commissions .head{position:static;order:1;padding:0 16px}
+#commissions .head .sh2{font-size:14vw}
+#commissions .head p{font-size:16px}
+#commissions .sign{position:relative;right:auto;top:auto;order:2;align-self:center;margin:24px 0 8px;animation:none}
+#commissions .sign:before,#commissions .sign:after{display:none}
+#commissions .sign .card{margin-top:0}
+#commissions .rail{display:none}
+#commissions .tags{position:static;order:3;flex-direction:column;align-items:center;gap:14px;padding:12px 16px 0}
+#commissions .ptag{width:min(100%,320px);animation:none}
+#commissions .ptag .str{display:none}
+#commissions .reg{position:relative;right:auto;bottom:auto;order:4;width:min(100% - 32px,340px);margin:32px auto 0}
+#commissions .receipt{position:static;margin:0 24px -2px}
+#commissions .reg .slot{display:none}
+#commissions .bell{position:relative;left:auto;bottom:auto;order:5;align-self:flex-end;margin:12px 20px -62px}
+#commissions .counter{position:relative;order:6;height:96px;margin-top:0}
+}
