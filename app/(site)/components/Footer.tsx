@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { clampToFooter } from '../lib/footerClamp'
 import { trackLiveClick } from '../../components/FanslyLiveBanner'
 import { FANSLY_LIVE_URL, ICONS, SOCIALS } from '../content/links'
 import { say } from '../mascot/bubble'
@@ -48,6 +49,9 @@ export default function Footer({ live }: { live: HeroLive }) {
     setLie(true)
     gagPose('night:sleep', 'sleepTurntable')
   }
+
+  // the page ends here: no scrolling past the footer
+  useEffect(() => (root.current ? clampToFooter(root.current) : undefined), [])
 
   const tug = () => bead.current?.animate([{ translate: '0 0' }, { translate: '0 26px', offset: 0.35 }, { translate: '0 -6px', offset: 0.7 }, { translate: '0 0' }], { duration: 620, easing: 'cubic-bezier(.34,1.56,.64,1)' })
 

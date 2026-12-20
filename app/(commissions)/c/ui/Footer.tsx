@@ -5,6 +5,7 @@
 // ck:request the product cards do. Her slot is data-away until she arrives, and an overlay slot wins the stage's pick while she is in bed.
 import { openTerms } from './TermsSheet'
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { clampToFooter } from '../../../(site)/lib/footerClamp'
 import { ICONS } from '../../../(site)/content/links'
 import { glideTo, isGliding, reducedMotion, wait } from '../../../(site)/lib/motion'
 import { say } from '../../../(site)/mascot/bubble'
@@ -60,6 +61,8 @@ export default function Footer({ type }: { type?: string }) {
 
   const tug = () => bead.current?.animate([{ translate: '0 0' }, { translate: '0 22px', offset: 0.35 }, { translate: '0 -5px', offset: 0.7 }, { translate: '0 0' }], { duration: 620, easing: 'cubic-bezier(.34,1.56,.64,1)' })
 
+  // the page ends here: no scrolling past the footer
+  useEffect(() => (root.current ? clampToFooter(root.current) : undefined), [])
   // With her: she arrives when the strip is half on screen (yawns, lies down, the light goes off) and leaves when it scrolls away.
   // Without her: the light goes off when the strip is mostly on screen and comes back on when you leave (unless you pulled the cord yourself).
   useEffect(() => {
