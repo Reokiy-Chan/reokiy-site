@@ -46,6 +46,10 @@ const nextConfig = {
       { source: '/mascot/:outfit/:file', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' }] },
     ]
   },
+  // lab routes are dev tools that touch public/ via fs at runtime; without this the tracer bundles the whole project (1.65 GB) into each function
+  outputFileTracingExcludes: {
+    '/lab/**': ['./public/**', './data/**', './.anim-trash/**', './services/**', './.crew/**', './docs/**'],
+  },
   experimental: {
     globalNotFound: true,
     optimizePackageImports: ['recharts', 'd3-geo', 'topojson-client'],
