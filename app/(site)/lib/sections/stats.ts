@@ -1,7 +1,7 @@
 // #stats · "mega digits over the dimmed wall" (docs/mockups/next2/stats). Ported from the mockup's stats.js.
 // Which step is on screen and how far its odometers have rolled come ONLY from the scroll position of the pinned section.
 // Her choreography is one-shot juice fired when a step is entered; a newer step cancels it cleanly.
-import { STAT_GONE, STAT_STEPS, type StatItem } from '../../content/stats'
+import { STAT_GONE, STAT_STEPS, type StatItem, type StatStep } from '../../content/stats'
 import { THUMB, bag, clamp, eBack, eIn, eInOut, eOut, freeKey, lerp, loop, pilot, pinProgress, q, qa, rnd, scrollToProgress, sleep } from '../stageKit'
 
 type Shop = { slotsTotal: number; slotsLeft: number } | null
@@ -16,8 +16,8 @@ const fmtN = (v: number, d: number) => (d ? v.toFixed(d) : Math.round(v).toLocal
 const fmt = (it: It) => fmtN(it.value, it.d) + it.sfx
 const dtext = (it: It) => it.dt || (it.dp > 0 ? `▲ ${it.dp}%` : it.dp < 0 ? `▼ ${-it.dp}%` : '')
 
-function steps(shop: Shop) {
-  return STAT_STEPS.map((s, si) => ({
+function steps(shop: Shop, base: StatStep[]) {
+  return base.map((s, si) => ({
     name: s.name,
     big: !!s.big,
     items: s.items.map((x: StatItem, k): It => {
@@ -37,11 +37,11 @@ function steps(shop: Shop) {
   }))
 }
 
-export function mountStats(sec: HTMLElement, shop: Shop): () => void {
+export function mountStats(sec: HTMLElement, shop: Shop, base: StatStep[] = STAT_STEPS): () => void {
   const B = bag()
   let dead = false
   const later = (fn: () => void, ms: number) => B.later(() => !dead && fn(), ms)
-  const STEPS = steps(shop)
+  const STEPS = steps(shop, base)
   const NSTEP = STEPS.length
   const $ = <T extends Element = HTMLElement>(s: string) => q<T>(sec, s)
   const scene = $('.scene'), stage = $('.stage'), shakeEl = $('.shake'), board = $('.board'), fx = $('.fx'), pops = $('.pops')

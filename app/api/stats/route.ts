@@ -1,0 +1,53 @@
+import { NextResponse } from 'next/server'
+import { maybeCapture, readHistory, type Platform } from '@/app/lib/socials'
+import { readStoredCollabs } from '@/app/lib/collabs'
+import { listOrders } from '@/app/lib/commissions/orders'
+import { getConfig } from '@/app/lib/commissions/config'
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+type Live = { value: number; decimals?: number; suffix?: string; deltaPct?: number; deltaText?: string; history?: number[] }
+
+// content label (app/(site)/content/stats.ts) -> where the number really lives
+const SOCIAL: Record<string, Platform> = { X: 'x', Fansly: 'fansly', Discord: 'discord', 'YouTube subs': 'youtube' }
+
+const DAY = 86_400_000
+const keyOf = (t: number) => new Date(t).toISOString().slice(0, 10)
+
+/** Followers: latest captured day, change against ~30 days back, last value of each month for the sparkline. A platform with no capture is left out (the page keeps its content value). */
+async function social(p: Platform): Promise<Live | null> {
+  const h = await readHistory(p)
+  const days = Object.keys(h).sort()
+  if (!days.length) return null
+  const now = h[days[days.length - 1]]
+  if (!(now > 0)) return null
+  const ago = keyOf(new Date(days[days.length - 1]).getTime() - 30 * DAY)
+  const prevDay = [...days].reverse().find((d) => d <= ago)
+  const prev = prevDay ? h[prevDay] : 0
+  const byMonth = new Map<string, number>()
+  for (const d of days) byMonth.set(d.slice(0, 7), h[d])
+  const history = [...byMonth.values()].slice(-12).map((v) => Math.round(v) / 1000)
+  return { value: Math.round(now / 100) / 10, decimals: 1, suffix: 'k', deltaPct: prev > 0 ? Math.round(((now - prev) / prev) * 100) : 0, history: history.length > 1 ? history : undefined }
+}
+
+/** Public, read-only: the real numbers behind #stats. Cached for 5 minutes. */
+export async function GET() {
+  await maybeCapture(6 * 3600_000) // the automatic platforms refresh themselves at most every 6 h (cron does the same)
+  const items: Record<string, Live> = {}
+  await Promise.all(Object.entries(SOCIAL).map(async ([label, p]) => { try { const v = await social(p); if (v) items[label] = v } catch {} }))
+  try {
+    const [cfg, orders] = await Promise.all([getConfig(), listOrders()])
+    const fin = new Set(cfg.statuses.filter((s) => s.finished).map((s) => s.id))
+    const done = orders.filter((o) => fin.has(o.status))
+    if (done.length) {
+      const recent = done.filter((o) => Date.now() - (o.events.at(-1)?.at ?? o.createdAt) < 30 * DAY).length
+      items.commissions = { value: done.length, deltaPct: recent, deltaText: recent ? `▲ ${recent}` : undefined }
+    }
+  } catch {}
+  try {
+    const c = await readStoredCollabs()
+    if (c?.items.length) items.collabs = { value: c.items.length }
+  } catch {}
+  return NextResponse.json({ items }, { headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=900' } })
+}

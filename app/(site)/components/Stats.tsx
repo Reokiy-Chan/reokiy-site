@@ -1,6 +1,6 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
-import { STAT_GONE, STAT_STEPS, STAT_TITLE, type StatItem } from '../content/stats'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { STAT_GONE, STAT_STEPS as CONTENT_STEPS, STAT_TITLE, type StatItem } from '../content/stats'
 import { backend } from '../lib/backend'
 import { mountStats } from '../lib/sections/stats'
 import { useMockupMode } from '../lib/useMockupMode'
@@ -10,6 +10,7 @@ import MascotSlot from './MascotSlot'
 import '../styles/sections/stats.css'
 
 type Shop = { slotsTotal: number; slotsLeft: number } | null
+type Live = Partial<Pick<StatItem, 'value' | 'decimals' | 'suffix' | 'deltaPct' | 'deltaText' | 'history'>>
 
 const fmt = (it: StatItem) => (it.decimals ? it.value.toFixed(it.decimals) : it.value.toLocaleString('en-US'))
 const dtext = (it: StatItem) => it.deltaText || (it.deltaPct > 0 ? `▲ ${it.deltaPct}%` : it.deltaPct < 0 ? `▼ ${-it.deltaPct}%` : '')
@@ -20,7 +21,17 @@ export default function Stats() {
   const unpinned = useUnpinned()
   const mockup = useMockupMode()
   const [shop, setShop] = useState<Shop>(null)
+  // the real numbers (/api/stats: followers, finished commissions, collabs); anything it does not know keeps its content value
+  const [live, setLive] = useState<Record<string, Live> | null>(null)
+  const [ready, setReady] = useState(false)
+  const STAT_STEPS = useMemo(() => (live ? CONTENT_STEPS.map((s) => ({ ...s, items: s.items.map((it) => (live[it.label] ? { ...it, ...live[it.label] } : it)) })) : CONTENT_STEPS), [live])
   useSectionIn(root)
+  useEffect(() => {
+    let on = true
+    const t = setTimeout(() => on && setReady(true), 4000)
+    fetch('/api/stats').then((r) => (r.ok ? r.json() : null)).then((j) => { if (on && j?.items) setLive(j.items) }, () => {}).finally(() => { if (on) { clearTimeout(t); setReady(true) } })
+    return () => { on = false; clearTimeout(t) }
+  }, [])
 
   // "slots open" is live from the shop (same source as #commissions); the content value is only the fallback
   useEffect(() => {
@@ -33,9 +44,9 @@ export default function Stats() {
 
   useEffect(() => {
     const el = root.current
-    if (!el || unpinned) return
-    return mountStats(el, shop)
-  }, [unpinned, shop])
+    if (!el || unpinned || !ready) return
+    return mountStats(el, shop, STAT_STEPS)
+  }, [unpinned, shop, ready, STAT_STEPS])
 
   const shown = (it: StatItem) => (/slots/i.test(it.label) && shop ? { ...it, value: shop.slotsLeft, suffix: '/' + shop.slotsTotal } : it)
 
