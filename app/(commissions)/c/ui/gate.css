@@ -1,4 +1,4 @@
-.ck .gate{min-height:100vh;display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:4vw;padding:120px 6vw 80px;position:relative;overflow:hidden;background:radial-gradient(55% 60% at 72% 40%,color-mix(in oklch,var(--rose) 40%,transparent),transparent 72%)}
+.ck .gate{min-height:100vh;min-height:100svh;display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:4vw;padding:120px 6vw 80px;position:relative;overflow:hidden;background:radial-gradient(55% 60% at 72% 40%,color-mix(in oklch,var(--rose) 40%,transparent),transparent 72%)}
 .ck .gtext{display:grid;justify-items:start;gap:18px;max-width:560px}
 .ck .gtext .sh2{font-size:clamp(84px,12vw,200px);margin:0;animation:ck-g-drop .7s var(--back) both}
 .ck .gtext p{font:500 19px/1.5 var(--fb);max-width:40ch;margin:0;animation:ck-g-rise .6s .1s var(--expo) both}

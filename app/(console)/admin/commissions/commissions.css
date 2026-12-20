@@ -187,3 +187,40 @@
   .cmr .srow{flex-wrap:wrap}
 }
 .cmr .tedit>.open{justify-self:start;color:#ff8a8c;font:600 12px var(--fb)}
+
+/* the receipt shows every line (it scrolls) and its sum; what to do next sits on the wall */
+.console .cmr .receipt{max-height:none;display:flex;flex-direction:column}
+.console .cmr .receipt .lns{max-height:150px;overflow:auto;scrollbar-width:thin}
+.console .cmr .receipt .ln.tot{font-weight:800;border-bottom:0;border-top:1.5px solid #2b0613;margin-top:2px;animation:none}
+.cmr .adj .use{background:transparent;color:var(--pink);box-shadow:inset 0 0 0 1px var(--glass-line);white-space:nowrap}
+.cmr .nextstep{grid-column:1/-1;margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(240,160,184,.12);box-shadow:inset 0 0 0 1px var(--glass-line);font:600 13px/1.4 var(--fb)}
+.cmr .nextstep b{display:block;font:700 10px var(--fb);letter-spacing:.16em;text-transform:uppercase;color:var(--pink);margin-bottom:2px}
+
+.cmr .boothrow{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;margin:3px 0;text-decoration:none;color:inherit}
+.cmr .boothrow i{width:34px;height:34px;border-radius:7px;background:#2a0b1b center/cover}
+.cmr .boothrow b{display:block;font:700 12px/1.25 var(--fb);overflow-wrap:anywhere}
+.cmr .boothrow small{display:block;opacity:.6;font:500 10px var(--fb)}
+.cmr .boothrow em{font:800 12px var(--fd);color:var(--pink);font-style:normal}
+
+.cmr .od section>p{white-space:pre-line}
+
+/* reorder: the handle is the only thing that drags; the row it will land beside shows a line */
+.cmr .grip{width:14px;height:22px;background-size:5px 5px;flex:none}
+.cmr .srow.lifted{opacity:.4}
+.cmr .srow.into-before{box-shadow:0 -2px 0 var(--pink)}
+.cmr .srow.into-after{box-shadow:0 2px 0 var(--pink)}
+/* the preview drop zone answers: highlight while a file is over it, a moving stripe while it uploads */
+.cmr .dz{transition:background .15s,border-color .15s,transform .15s}
+.cmr .dz.hot{border-color:var(--pink);background:rgba(240,160,184,.14);transform:scale(1.02);box-shadow:0 0 0 4px rgba(240,160,184,.15)}
+.cmr .dz.busy{border-style:solid;border-color:var(--pink);background:repeating-linear-gradient(-45deg,rgba(240,160,184,.1) 0 10px,rgba(240,160,184,.2) 10px 20px);background-size:28px 28px;animation:cm-dz 1s linear infinite;pointer-events:none}
+.cmr .dz.off{opacity:.45;cursor:not-allowed}
+@keyframes cm-dz{to{background-position:28px 0}}
+
+/* the guide: numbered boxes that match the "next · n of 6" line, and a one-line purpose under each header */
+.cmr .helpbar{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font:500 11px/1.4 var(--fb);opacity:.9}
+.cmr .helpbar button{padding:5px 11px;border-radius:999px;background:rgba(240,160,184,.14);color:var(--pink);font:700 11px var(--fb)}
+.cmr .helpbar button.on{background:var(--pink);color:#2b0613}
+.cmr .helpbar b{color:var(--pink)}
+.cmr .stepn{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-right:6px;border-radius:9px;background:var(--pink);color:#2b0613;font:800 10px var(--fb);font-style:normal}
+.cmr .tip{margin:2px 0 8px;padding:7px 9px;border-radius:9px;background:rgba(245,195,91,.1);border-left:2px solid #f5c35b;font:500 11px/1.45 var(--fb);color:#f7dca0}
+.cmr .tip b{display:block;font:800 11px var(--fb);color:#f5c35b;margin-bottom:1px}

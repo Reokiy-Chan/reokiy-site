@@ -4,14 +4,15 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import MascotLayer from '../../../(site)/components/MascotLayer'
 import { setPose, type Pose } from '../../../(site)/mascot/director'
 import { say } from '../../../(site)/mascot/bubble'
+import { onScrollSpeed } from '../../../(site)/lib/scrollSpeed'
 import './kit.css'
 
 export { setPose, say, type Pose }
 
 export const STEPS = [
   { k: 'request', t: 'you ask', d: 'sign in with discord, pick a type, answer its questions, drop your references.' },
-  { k: 'queue', t: 'you take a number', d: 'a live spot in line and an eta. the bot dms you when it moves.' },
-  { k: 'deposit', t: 'half up front', d: 'paypal or ko-fi. i mark it paid and you see it on your order.' },
+  { k: 'queue', t: 'you take a number', d: 'pick your number and the bot will write you' },
+  { k: 'deposit', t: 'half up front', d: 'paypal or ko-fi. We check all is correct and done' },
   { k: 'work', t: 'i make it', d: 'we talk through the bot, right in your dms. replies land on your order.' },
   { k: 'preview', t: 'you approve', d: 'a preview to say yes or ask for changes. two rounds included.' },
   { k: 'deliver', t: 'it’s yours ♡', d: 'pay the rest and get a redeem code with your files.' },
@@ -38,6 +39,20 @@ export function usePin<T extends HTMLElement>(): [React.RefObject<T | null>, num
     return () => { removeEventListener('scroll', on); removeEventListener('resize', on); cancelAnimationFrame(raf) }
   }, [])
   return [ref, p]
+}
+
+/** True while the page is in the light theme (follows <html data-theme>, which the Shell sets). */
+export function useLight(): boolean {
+  const [light, setLight] = useState(false)
+  useEffect(() => {
+    const el = document.documentElement
+    const read = () => setLight(el.dataset.theme === 'light')
+    read()
+    const mo = new MutationObserver(read)
+    mo.observe(el, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => mo.disconnect()
+  }, [])
+  return light
 }
 
 /** Fires once when the element is half in view. */
@@ -82,17 +97,24 @@ export function Split({ text, className, as = 'h2' }: { text: string; className?
 
 /** Page shell: theme state, the nav passed as `bar`, the real 3D mascot layer. */
 export function Shell({ name, children, bar }: { name: string; children: ReactNode; bar: (flip: (e: React.MouseEvent) => void, light: boolean) => ReactNode }) {
-  const [light, setLight] = useState(false)
-  useEffect(() => {
-    try { setLight(localStorage.getItem('rk-theme') === 'light') } catch {}
-  }, [])
-  useEffect(() => { document.documentElement.dataset.theme = light ? 'light' : 'dark' }, [light])
+  // null until mounted: the layout's head script already set <html data-theme> before paint, so the first effect reads it
+  // instead of writing a default over it (which flashed the dark theme, loader included, for a frame in light mode)
+  const [mode, setMode] = useState<boolean | null>(null)
+  const light = mode ?? false
+  useEffect(() => { setMode(document.documentElement.dataset.theme === 'light') }, [])
+  useEffect(() => { if (mode !== null) document.documentElement.dataset.theme = mode ? 'light' : 'dark' }, [mode])
+  const setLight = (f: (v: boolean) => boolean) => setMode((v) => f(v ?? document.documentElement.dataset.theme === 'light'))
+  // <html data-fast> while flying through the page (base.css then drops staggers and caps transition times, so time-based entrances never trail behind half drawn)
+  useEffect(() => onScrollSpeed(() => {}), [])
   const flip = (e: React.MouseEvent) => {
     const go = () => { setLight((v) => { try { localStorage.setItem('rk-theme', v ? 'dark' : 'light') } catch {} return !v }) }
-    const d = document as Document & { startViewTransition?: (f: () => void) => { ready: Promise<void> } }
+    const d = document as Document & { startViewTransition?: (f: () => void) => { ready: Promise<void>; finished?: Promise<void> } }
     if (!d.startViewTransition) return go()
     const x = e.clientX, y = e.clientY, r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
-    d.startViewTransition(go).ready.then(() => document.documentElement.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] }, { duration: 700, easing: 'cubic-bezier(.76,0,.24,1)', pseudoElement: '::view-transition-new(root)' }))
+    document.documentElement.dataset.vt = 'theme'
+    const t = d.startViewTransition(go)
+    t.finished?.finally(() => { delete document.documentElement.dataset.vt })
+    t.ready.then(() => document.documentElement.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] }, { duration: 700, easing: 'cubic-bezier(.76,0,.24,1)', pseudoElement: '::view-transition-new(root)' }))
   }
   return (
     <div className="ck" data-dir={name}>

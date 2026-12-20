@@ -1,0 +1,303 @@
+/* The order form's richer steps: extras picker, idea checklist, references, calendar, terms gate.
+   The configurator panel has its own palette (--cf-* in kit.css: night panel in dark, paper sheet in light), so these use its ink, not the page tokens.
+   Scoped under .ck .cfg, keyframes prefixed ck-of- */
+
+/* ---------- step flow: progress, height, slide between steps ---------- */
+.ck .cfg{position:relative}
+.ck .cfg .cfgprog{position:absolute;left:0;right:0;top:0;height:3px;z-index:3;background:rgb(var(--cf-i,253 232 239) /.06);pointer-events:none}
+.ck .cfg .cfgprog i{position:absolute;inset:0;background:var(--pink);transform-origin:left;transition:transform .7s var(--expo)}
+.ck .cfg .rail li{transition:opacity .4s,color .4s}
+.ck .cfg .rail li i{transition:background .35s,border-color .35s,color .35s,transform .45s var(--back)}
+.ck .cfg .rail li.now i{transform:scale(1.12)}
+.ck .cfg .pane{transition:height .45s var(--expo);animation:none}
+.ck .cfg .pin{display:grid;align-content:start;gap:18px;min-width:0}
+.ck .cfg .pin.in.fwd{animation:ck-of-enter-f .42s var(--expo) both}
+.ck .cfg .pin.in.back{animation:ck-of-enter-b .42s var(--expo) both}
+.ck .cfg .pin.out{transition:opacity .17s ease-in,transform .17s ease-in;opacity:0;pointer-events:none}
+.ck .cfg .pin.out.fwd{transform:translateX(-26px)}
+.ck .cfg .pin.out.back{transform:translateX(26px)}
+@keyframes ck-of-enter-f{from{opacity:0;transform:translateX(34px)}}
+@keyframes ck-of-enter-b{from{opacity:0;transform:translateX(-34px)}}
+.ck .minenav{align-items:center;gap:14px}
+.ck .minenav .why{flex:1;text-align:right;font:600 13px var(--fb);color:var(--cf-bad2,#ffb3c0);animation:ck-of-why .5s var(--back) both}
+.ck .minenav .btnp.wait{opacity:.5;cursor:not-allowed;filter:saturate(.6)}
+@keyframes ck-of-why{0%{opacity:0;transform:translateX(8px)}40%{opacity:1;transform:translateX(-4px)}70%{transform:translateX(2px)}100%{transform:none}}
+
+/* ---------- extras: compact tiles ---------- */
+.ck .cfg .xpick{display:grid;gap:12px}
+.ck .cfg .xptot{position:sticky;top:-28px;z-index:2;display:flex;align-items:center;gap:10px;padding:12px 14px;margin:0 -4px;border-radius:14px;background:color-mix(in srgb,var(--cf-sheet,#1e0816) 96%,transparent);border:1px solid rgba(240,160,184,.18);box-shadow:0 10px 24px -14px rgb(var(--cf-sh,0 0 0) /.8)}
+.ck .cfg .xptot .kick{opacity:.7}
+.ck .cfg .xpchips{display:flex;gap:5px;flex-wrap:wrap;min-width:0}
+.ck .cfg .xpchips small{font:700 11px var(--fb);padding:3px 8px;border-radius:999px;background:rgba(240,160,184,.14);color:var(--pink);animation:ck-of-in .35s var(--back) both}
+.ck .cfg .xpchips small.g-nsfw{background:rgba(196,20,40,.22);color:var(--cf-bad,#ff8fa3)}
+.ck .cfg .xpchips small:only-child:not([class]){background:none;color:inherit;opacity:.5;padding:0}
+.ck .cfg .xptot b{margin-left:auto;font:900 26px/1 var(--fd);letter-spacing:-.05em;color:var(--pink);animation:ck-of-tick .45s var(--back)}
+.ck .cfg .xpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:6px}
+.ck .cfg .xp{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;text-align:left;padding:8px 10px 8px 8px;border-radius:12px;border:1.5px solid rgb(var(--cf-i,253 232 239) /.1);background:rgb(var(--cf-i,253 232 239) /.025);cursor:pointer;min-height:54px;transition:border-color .2s,background .2s,transform .3s var(--back);animation:ck-of-in .45s var(--expo) both;animation-delay:calc(var(--i,0) * 18ms)}
+.ck .cfg .xp:not(:disabled):hover{border-color:rgba(240,160,184,.5);transform:translateY(-1px)}
+.ck .cfg .xp:not(:disabled):active{transform:scale(.96);transition-duration:.08s}
+.ck .cfg .xp:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.ck .cfg .xpi{position:relative;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:19px;color:var(--pink);background:rgba(240,160,184,.1);transition:background .2s,color .2s}
+.ck .cfg .xpt{display:grid;gap:1px;min-width:0}
+.ck .cfg .xpt b{font:800 14px/1.15 var(--fd);letter-spacing:-.02em}
+.ck .cfg .xpt small{font:500 11px/1.25 var(--fb);opacity:.55;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ck .cfg .xp em{font:800 13px var(--fd);font-style:normal;opacity:.7;white-space:nowrap}
+.ck .cfg .xp em.free{color:var(--cf-ok,#9be3a8);opacity:1}
+.ck .cfg .xpc{position:absolute;right:-5px;top:-5px;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:9px;background:var(--cf-bg,#14040f);color:var(--cf-bg,#14040f);border:1.5px solid var(--cf-bg,#14040f);opacity:0;transform:scale(.3);transition:opacity .2s,transform .35s var(--back)}
+.ck .cfg .xp.on{border-color:var(--pink);background:rgba(240,160,184,.11);animation:ck-of-pick .4s var(--back)}
+.ck .cfg .xp.on .xpi{background:var(--pink);color:#14040f}
+.ck .cfg .xp.on .xpi > svg{animation:ck-of-wiggle .5s var(--back)}
+.ck .cfg .xp.on .xpc{opacity:1;transform:none;background:rgb(var(--cf-i,253 232 239))}
+.ck .cfg .xp.on em{opacity:1;color:var(--pink)}
+.ck .cfg .xpgrid .xp.skip{grid-column:1 / -1;border-style:dashed}
+.ck .cfg .xp.skip.on{border-style:solid}
+/* groups: one clear header each */
+.ck .cfg .xpgroup{display:grid;gap:8px;padding:10px;border-radius:16px;border:1px solid rgb(var(--cf-i,253 232 239) /.08);background:rgb(var(--cf-i,253 232 239) /.015)}
+.ck .cfg .xpgroup header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 2px}
+.ck .cfg .xpfold{display:flex;align-items:baseline;gap:8px;background:none;border:0;padding:0;cursor:pointer}
+.ck .cfg .xpfold svg{align-self:center;transition:rotate .35s var(--back);opacity:.6}
+.ck .cfg .xpfold b{font:900 18px var(--fd);letter-spacing:-.04em}
+.ck .cfg .xpfold small{font:500 12px var(--fb);opacity:.5}
+.ck .cfg .xpcount{font:700 12px var(--fb);opacity:.7;font-variant-numeric:tabular-nums;animation:ck-of-tick .35s var(--back)}
+.ck .cfg .xpbulk{margin-left:auto;display:flex;gap:4px}
+.ck .cfg .xpbulk button{font:700 11.5px var(--fb);padding:5px 10px;border-radius:999px;border:1.5px solid rgb(var(--cf-i,253 232 239) /.16);background:none;cursor:pointer;transition:border-color .2s,opacity .2s,transform .3s var(--back)}
+.ck .cfg .xpbulk button:not(:disabled):hover{border-color:var(--pink);transform:translateY(-1px)}
+.ck .cfg .xpbulk button:disabled{opacity:.3}
+.ck .cfg .xpgroup.g-opts{border-color:rgba(240,160,184,.22);background:rgba(240,160,184,.04)}
+.ck .cfg .xpgroup.g-nsfw{background:repeating-linear-gradient(135deg,rgba(196,20,40,.07) 0 10px,transparent 10px 20px),rgba(107,0,16,.22);border-color:rgba(196,20,40,.35)}
+.ck .cfg .xpgroup.g-nsfw .xpfold b{color:var(--cf-bad,#ff8fa3)}
+.ck .cfg .xpgroup.g-nsfw .xp.on{border-color:#ff5f7a;background:rgba(196,20,40,.2)}
+.ck .cfg .xpgroup.g-nsfw .xp.on .xpi{background:#ff5f7a}
+.ck .cfg .xpgroup.g-nsfw .xp.on em{color:var(--cf-bad,#ff8fa3)}
+.ck .cfg .xpgroup.g-nsfw .xpi{color:var(--cf-bad,#ff8fa3);background:rgba(196,20,40,.18)}
+/* folded: chips, prices still showing */
+.ck .cfg .xpgroup.folded .xpfold svg{rotate:-90deg}
+.ck .cfg .xpgroup.folded .xpgrid{display:flex;flex-wrap:wrap;gap:6px}
+.ck .cfg .xpgroup.folded .xp{display:flex;gap:7px;min-height:0;padding:5px 11px 5px 5px;border-radius:999px}
+.ck .cfg .xpgroup.folded .xpi{width:24px;height:24px;border-radius:50%;font-size:14px}
+.ck .cfg .xpgroup.folded .xpt small{display:none}
+.ck .cfg .xpgroup.folded .xpt b{font-size:13px}
+@keyframes ck-of-in{from{opacity:0;transform:translateY(8px) scale(.98)}}
+@keyframes ck-of-pick{0%{transform:scale(.94)}55%{transform:scale(1.03)}100%{transform:none}}
+@keyframes ck-of-wiggle{0%{rotate:-25deg;scale:.6}60%{rotate:10deg;scale:1.2}100%{rotate:0deg;scale:1}}
+@keyframes ck-of-stamp{from{scale:2.2;opacity:0}}
+@keyframes ck-of-tick{from{transform:translateY(-30%);opacity:.2}}
+
+/* ---------- when: the date button and its popover calendar ---------- */
+.ck .cfg .when{position:relative;display:grid;gap:12px;justify-items:start}
+.ck .cfg .whennote{margin:-8px 0 0;font-size:13px;opacity:.6;max-width:52ch}
+.ck .cfg .whenrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.ck .cfg .pickbtn{display:flex;align-items:center;gap:14px;text-align:left;padding:12px 18px 12px 14px;min-width:260px;border-radius:16px;border:1.5px solid rgb(var(--cf-i,253 232 239) /.16);background:rgb(var(--cf-i,253 232 239) /.04);cursor:pointer;box-shadow:0 5px 0 rgb(var(--cf-sh,0 0 0) /.35);transition:border-color .2s,transform .2s,box-shadow .2s}
+.ck .cfg .pickbtn:not(:disabled):hover{border-color:var(--pink)}
+.ck .cfg .pickbtn:not(:disabled):active{transform:translateY(4px);box-shadow:0 1px 0 rgb(var(--cf-sh,0 0 0) /.35)}
+.ck .cfg .pickbtn:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
+.ck .cfg .pickbtn .pbi{font-size:30px;color:var(--pink);flex:none}
+.ck .cfg .pickbtn span{display:grid;gap:1px}
+.ck .cfg .pickbtn small{font:700 10px var(--fb);letter-spacing:.14em;text-transform:uppercase;opacity:.55}
+.ck .cfg .pickbtn b{font:900 22px/1.1 var(--fd);letter-spacing:-.04em;animation:ck-of-tick .4s var(--back)}
+.ck .cfg .pickbtn em{font:600 12px var(--fb);font-style:normal;opacity:.65}
+.ck .cfg .pickbtn .pbc{margin-left:auto;opacity:.6;transition:rotate .35s var(--back)}
+.ck .cfg .pickbtn.open{border-color:var(--pink)}
+.ck .cfg .pickbtn.open .pbc{rotate:180deg}
+.ck .cfg .pickbtn.has{border-color:rgba(240,160,184,.5);background:rgba(240,160,184,.08)}
+.ck .cfg .pickbtn.rush em{color:var(--cf-bad,#ff8fa3);opacity:1}
+.ck .cfg .pickwrap{position:relative}
+.ck .cfg .quick{display:flex;gap:6px;flex-wrap:wrap}
+.ck .cfg .quick button{font:700 12px var(--fb);padding:7px 12px;border-radius:999px;border:1.5px solid rgb(var(--cf-i,253 232 239) /.14);background:none;cursor:pointer;transition:border-color .2s,background .2s,color .2s,transform .3s var(--back)}
+.ck .cfg .quick button:hover{border-color:var(--pink);transform:translateY(-1px)}
+.ck .cfg .quick button.on{background:var(--pink);border-color:var(--pink);color:#14040f}
+.ck .cfg .calpop{position:absolute;left:0;top:calc(100% + 14px);z-index:6;width:340px;padding:12px;border-radius:20px;background:var(--cf-sheet,#1e0816);border:1.5px solid rgba(240,160,184,.35);box-shadow:0 30px 60px -20px rgb(var(--cf-sh,0 0 0) /.9),0 0 0 1px rgb(var(--cf-sh,0 0 0) /.4);transform-origin:40px -10px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(240,160,184,.4) transparent;transition:width .5s var(--expo),padding .5s var(--expo);animation:ck-of-popin .38s var(--back) both}
+.ck .cfg .calpop::before{display:none;content:"";position:absolute;left:34px;top:-8px;width:14px;height:14px;rotate:45deg;background:var(--cf-sheet,#1e0816);border-left:1.5px solid rgba(240,160,184,.35);border-top:1.5px solid rgba(240,160,184,.35)}
+
+.ck .cfg .calpop.closing{animation:ck-of-popout .2s ease-in forwards}
+.ck .cfg .calpop.big{width:560px;max-width:calc(100vw - 64px);padding:18px}
+.ck .cfg .calpophead{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.ck .cfg .calpophead .kick{margin-right:auto;opacity:.6}
+.ck .cfg .calpophead button{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;border:1.5px solid rgb(var(--cf-i,253 232 239) /.14);background:none;cursor:pointer;font-size:14px;transition:border-color .2s,transform .3s var(--back)}
+.ck .cfg .calpophead button:hover{border-color:var(--pink);transform:scale(1.08)}
+.ck .cfg .calpop .cal{width:100%;border:0;padding:0;background:none}
+.ck .cfg .calpop .calrow button{transition:background .2s,border-color .2s,transform .3s var(--back),font-size .5s var(--expo),border-radius .5s var(--expo)}
+.ck .cfg .calpop.big .calrow button{font-size:18px;border-radius:14px;aspect-ratio:1.35}
+.ck .cfg .calpop.big .calhead b{font-size:26px}
+@keyframes ck-of-popin{from{opacity:0;transform:translateY(-8px) scale(.85)}}
+@keyframes ck-of-popout{to{opacity:0;transform:translateY(-6px) scale(.92)}}
+
+/* ---------- calendar ---------- */
+.ck .cfg .cal{width:min(100%,360px);padding:14px;border-radius:16px;border:1.5px solid rgb(var(--cf-i,253 232 239) /.12);background:rgb(var(--cf-i,253 232 239) /.03);display:grid;gap:8px;overflow:hidden}
+.ck .cfg .calhead{display:flex;align-items:center;justify-content:space-between}
+.ck .cfg .calhead b{font:900 20px var(--fd);letter-spacing:-.04em;animation:ck-of-slide .45s var(--expo) both}
+.ck .cfg .calhead b.back{animation-name:ck-of-slideb}
+.ck .cfg .calhead b small{font:600 12px var(--fb);opacity:.5;letter-spacing:0}
+.ck .cfg .calnav{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;border:1.5px solid rgb(var(--cf-i,253 232 239) /.14);background:none;cursor:pointer;font-size:14px;transition:border-color .25s,transform .3s var(--back)}
+.ck .cfg .calnav:not(:disabled):hover{border-color:var(--pink);transform:scale(1.08)}
+.ck .cfg .calnav:disabled{opacity:.25}
+.ck .cfg .calweek,.ck .cfg .calrow{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.ck .cfg .calweek span{text-align:center;font:700 10px var(--fb);letter-spacing:.12em;text-transform:uppercase;opacity:.4}
+.ck .cfg .calgrid{display:grid;gap:4px;animation:ck-of-slide .45s var(--expo) both}
+.ck .cfg .calgrid.back{animation-name:ck-of-slideb}
+.ck .cfg .calrow > span{display:grid}
+.ck .cfg .calrow button{aspect-ratio:1;border-radius:10px;border:1.5px solid transparent;background:none;cursor:pointer;font:700 14px var(--fd);font-variant-numeric:tabular-nums;position:relative;transition:background .2s,border-color .2s,transform .3s var(--back)}
+.ck .cfg .calrow button:not(:disabled):hover{border-color:rgba(240,160,184,.5);transform:translateY(-1px)}
+.ck .cfg .calrow button:focus-visible{outline:2px solid var(--pink);outline-offset:1px}
+.ck .cfg .calrow button:disabled{opacity:.2;cursor:default}
+.ck .cfg .calrow button.soon{background:repeating-linear-gradient(135deg,rgba(255,95,122,.16) 0 4px,transparent 4px 8px)}
+.ck .cfg .calrow button.today::after{content:"";position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--pink)}
+.ck .cfg .calrow button.sel{background:var(--pink);color:#14040f;border-color:var(--pink);animation:ck-of-pick .4s var(--back);box-shadow:0 4px 0 #b86c84}
+.ck .cfg .calrow button.sel.soon{background:#ff5f7a;border-color:#ff5f7a;box-shadow:0 4px 0 #a3243a}
+.ck .cfg .calrow button.sel.today::after{background:#14040f}
+.ck .cfg .cal.ro .calrow button:disabled:not(.sel){opacity:.35}
+.ck .cfg .cal.ro .calrow button.sel{opacity:1}
+.ck .cfg .calfoot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px dashed rgb(var(--cf-i,253 232 239) /.12)}
+.ck .cfg .calpick{display:grid;gap:1px;animation:ck-of-in .35s var(--expo) both}
+.ck .cfg .calpick b{font:800 14px var(--fd)}
+.ck .cfg .calpick small{font:500 12px var(--fb);opacity:.6}
+.ck .cfg .calpick.rush small{color:var(--cf-bad,#ff8fa3);opacity:1}
+.ck .cfg .callegend{display:flex;align-items:center;gap:6px;font:500 11px var(--fb);opacity:.55;flex-basis:100%;order:3}
+.ck .cfg .callegend i{width:12px;height:12px;border-radius:3px;background:repeating-linear-gradient(135deg,rgba(255,95,122,.5) 0 2px,transparent 2px 4px)}
+.ck .cfg .calclear{margin-left:auto;display:flex;align-items:center;gap:4px;font:700 12px var(--fb);background:none;border:0;cursor:pointer;opacity:.6}
+.ck .cfg .calclear:hover{opacity:1}
+@keyframes ck-of-slide{from{opacity:0;transform:translateX(24px)}}
+@keyframes ck-of-slideb{from{opacity:0;transform:translateX(-24px)}}
+.ck .cfg .rushnote{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:600 13px var(--fb);padding:10px 12px;border-radius:12px;background:rgba(196,20,40,.14);border:1px solid rgba(255,95,122,.3);color:var(--cf-bad2,#ffb3c0);animation:ck-of-in .4s var(--expo) both}
+.ck .cfg .rushnote button{font:800 13px var(--fd);padding:7px 12px;border-radius:999px;border:0;background:#ff5f7a;color:#14040f;cursor:pointer;box-shadow:0 3px 0 #a3243a;transition:transform .2s}
+.ck .cfg .rushnote button:active{transform:translateY(3px);box-shadow:none}
+.ck .cfg .rushnote small{opacity:.8}
+
+/* ---------- your idea ---------- */
+.ck .cfg .reqs{display:grid;gap:10px;padding:14px;border-radius:16px;border:1px solid rgb(var(--cf-i,253 232 239) /.1);background:rgb(var(--cf-i,253 232 239) /.025)}
+.ck .cfg .reqhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ck .cfg .reqhead .kick{opacity:.7}
+.ck .cfg .reqbar{flex:1;min-width:60px;height:6px;border-radius:999px;background:rgb(var(--cf-i,253 232 239) /.08);overflow:hidden}
+.ck .cfg .reqbar i{display:block;height:100%;border-radius:inherit;background:var(--pink);transition:width .6s var(--back)}
+.ck .cfg .reqhead small{font:600 12px var(--fb);opacity:.65;font-variant-numeric:tabular-nums}
+.ck .cfg .reqtpl{display:flex;align-items:center;gap:6px;font:800 13px var(--fd);padding:7px 12px;border-radius:999px;border:0;background:var(--pink);color:#14040f;cursor:pointer;box-shadow:0 3px 0 #b86c84;transition:transform .2s,opacity .3s}
+.ck .cfg .reqtpl:not(:disabled):active{transform:translateY(3px);box-shadow:none}
+.ck .cfg .reqtpl:disabled{opacity:.3;box-shadow:none}
+.ck .cfg .reqlist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ck .cfg .reqlist li{animation:ck-of-in .45s var(--expo) both;animation-delay:calc(var(--i) * 30ms)}
+.ck .cfg .reqlist button{width:100%;height:100%;display:grid;grid-template-columns:auto auto 1fr;align-items:start;gap:10px;text-align:left;padding:8px 10px;border-radius:12px;border:1.5px solid transparent;background:none;cursor:pointer;transition:background .2s,border-color .2s}
+.ck .cfg .reqlist button:not(:disabled):hover{background:rgb(var(--cf-i,253 232 239) /.05);border-color:rgb(var(--cf-i,253 232 239) /.1)}
+.ck .cfg .reqlist button:focus-visible{outline:2px solid var(--pink);outline-offset:1px}
+.ck .cfg .reqn{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:800 11px var(--fd);border:1.5px solid rgb(var(--cf-i,253 232 239) /.3);font-size:11px}
+.ck .cfg .reqi{font-size:20px;color:var(--pink);margin-top:1px}
+.ck .cfg .reqt{display:grid;gap:2px}
+.ck .cfg .reqt b{font:800 14px/1.2 var(--fd);display:flex;align-items:center;gap:6px}
+.ck .cfg .reqt b em{font:700 9px var(--fb);font-style:normal;letter-spacing:.1em;text-transform:uppercase;padding:2px 6px;border-radius:5px;background:rgb(var(--cf-i,253 232 239) /.08);opacity:.75}
+.ck .cfg .reqt small{font:500 12px/1.35 var(--fb);opacity:.55}
+.ck .cfg .reqslots{display:flex;gap:4px;margin-top:4px}
+.ck .cfg .reqslots i{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font:800 10px var(--fd);font-style:normal;border:1.5px dashed rgb(var(--cf-i,253 232 239) /.25)}
+.ck .cfg .reqslots i.on{background:var(--pink);border:1.5px solid var(--pink);color:#14040f;animation:ck-of-pick .4s var(--back)}
+.ck .cfg .reqlist li.ok .reqn{background:var(--pink);border-color:var(--pink);color:#14040f;animation:ck-of-stamp .35s var(--back)}
+.ck .cfg .reqlist li.ok .reqt b{opacity:.75}
+.ck .cfg .fld.idea{position:relative}
+.ck .cfg .fld.idea textarea{font-variant-ligatures:none;line-height:1.6}
+.ck .cfg .fld.idea .count{font:500 11px var(--fb);opacity:.45;justify-self:end}
+.ck .cfg .fld.idea .count.near{color:var(--cf-bad,#ff8fa3);opacity:1}
+.ck .cfg .prompts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ck .cfg .prompts .kick{margin-right:4px;opacity:.55}
+.ck .cfg .prompts button{font:600 12px var(--fb);padding:6px 11px;border-radius:999px;border:1.5px dashed rgb(var(--cf-i,253 232 239) /.2);background:none;cursor:pointer;transition:border-color .2s,transform .3s var(--back)}
+.ck .cfg .prompts button:hover{border-color:var(--pink);transform:translateY(-1px)}
+.ck .cfg .prompts button.on{border-style:solid;border-color:var(--pink);color:var(--pink)}
+
+.ck .cfg .reqlist li.must .reqt b em.needed{background:rgba(240,160,184,.18);color:var(--pink);opacity:1}
+.ck .cfg .reqlist li.must.ok .reqt b em.needed{background:rgba(155,227,168,.16);color:var(--cf-ok,#9be3a8)}
+.ck .cfg .reqlist li.need button{border:1.5px dashed rgba(240,160,184,.45);background:rgba(240,160,184,.05)}
+.ck .cfg .reqlist li.need .reqn{border-color:var(--pink);color:var(--pink)}
+.ck .cfg .reqhead small.miss{color:var(--cf-bad2,#ffb3c0);opacity:1;animation:ck-of-in .35s var(--expo) both}
+.ck .cfg .reqhead small.good{color:var(--cf-ok,#9be3a8);opacity:1;animation:ck-of-in .35s var(--back) both}
+.ck .cfg .reqbase{display:flex;align-items:center;gap:10px;margin:2px 0 0;padding:8px 10px;border-radius:12px;font:500 12px/1.35 var(--fb);background:rgb(var(--cf-i,253 232 239) /.03)}
+.ck .cfg .reqbase svg{font-size:20px;color:var(--pink);flex:none}
+.ck .cfg .reqbase b{font:800 13px var(--fd)}
+.ck .cfg .reqbase.ok{color:var(--cf-ok,#9be3a8)}
+
+/* ---------- references ---------- */
+.ck .cfg .refs2{display:grid;gap:10px}
+.ck .cfg .refhead{display:flex;align-items:center;gap:12px}
+.ck .cfg .refslots{display:flex;gap:4px;flex:1}
+.ck .cfg .refslots i{flex:1;max-width:28px;height:6px;border-radius:999px;background:rgb(var(--cf-i,253 232 239) /.1);transition:background .3s}
+.ck .cfg .refslots i.on{background:var(--pink)}
+.ck .cfg .refslots i.up{background:repeating-linear-gradient(90deg,var(--pink) 0 4px,transparent 4px 8px);animation:ck-of-march .6s linear infinite;background-size:16px 100%}
+.ck .cfg .refhead b{font:900 24px/1 var(--fd);letter-spacing:-.04em;color:var(--pink);animation:ck-of-tick .4s var(--back)}
+.ck .cfg .refhead b small{font:700 13px var(--fb);opacity:.5;color:rgb(var(--cf-i,253 232 239))}
+.ck .cfg .rdrop{position:relative;min-height:220px;border-radius:14px;border:2px dashed rgb(var(--cf-i,253 232 239) /.2);display:flex;flex-wrap:wrap;gap:14px;padding:18px;justify-content:flex-start;align-content:flex-start;cursor:default;transition:border-color .25s,background .25s,transform .35s var(--back)}
+.ck .cfg .rdrop:not(.off):not(.has){cursor:pointer;justify-content:center;align-content:center}
+.ck .cfg .rdrop:not(.off):not(.has):hover{border-color:rgba(240,160,184,.5);background:rgba(240,160,184,.04)}
+.ck .cfg .rdrop:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
+.ck .cfg .rdrop.has{border-color:rgba(240,160,184,.45);background:rgba(240,160,184,.04)}
+.ck .cfg .rdrop.over{border-style:solid;border-color:var(--pink);background:rgba(240,160,184,.12);transform:scale(1.015)}
+.ck .cfg .rdrop.full{border-style:solid}
+.ck .cfg .rdrop.off{opacity:.75}
+.ck .cfg .refs2 .empty{display:grid;justify-items:center;gap:4px;text-align:center;margin:auto;pointer-events:none}
+.ck .cfg .refs2 .empty svg{font-size:40px;color:var(--pink);opacity:.8;animation:ck-of-bob 2.4s ease-in-out infinite}
+.ck .cfg .refs2 .empty b{font:800 16px var(--fd)}
+.ck .cfg .refs2 .empty small{font:500 12px var(--fb);opacity:.55}
+.ck .cfg .refs2 .overlay{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;border-radius:12px;background:rgb(var(--cf-glass,20 4 15) /.72);pointer-events:none;animation:ck-of-in .25s var(--expo) both}
+.ck .cfg .refs2 .overlay svg{font-size:36px;color:var(--pink);animation:ck-of-bob .9s ease-in-out infinite}
+.ck .cfg .refs2 .overlay b{font:900 22px var(--fd);letter-spacing:-.03em}
+.ck .cfg .rt{position:relative;margin:0;width:110px;height:130px;rotate:var(--r);animation:ck-land .5s var(--back) both;transition:rotate .3s var(--back),transform .3s var(--back),opacity .3s;cursor:grab}
+.ck .cfg .rt > i{position:absolute;inset:0;border-radius:10px;background:center/cover;border:3px solid #fde8ef;box-shadow:0 10px 20px -8px rgb(var(--cf-sh,0 0 0) /.6)}
+.ck .cfg .rt:hover,.ck .cfg .rt:focus-within{rotate:0deg;transform:translateY(-4px) scale(1.03);z-index:2}
+.ck .cfg .rt.lift{opacity:.4;transform:scale(.92)}
+.ck .cfg .rt.bye{animation:ck-of-bye .3s var(--inout) forwards;pointer-events:none}
+.ck .cfg .rtn{position:absolute;left:-6px;top:-6px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:800 11px var(--fd);background:var(--pink);color:#14040f;box-shadow:0 2px 0 #b86c84}
+.ck .cfg .rtact{position:absolute;left:50%;bottom:6px;translate:-50% 0;display:flex;gap:3px;padding:3px;border-radius:999px;background:rgb(var(--cf-glass,20 4 15) /.85);opacity:0;transform:translateY(6px);transition:opacity .2s,transform .3s var(--back)}
+.ck .cfg .rt:hover .rtact,.ck .cfg .rt:focus-within .rtact{opacity:1;transform:none}
+.ck .cfg .rtact button{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:0;background:none;cursor:pointer;font-size:12px}
+.ck .cfg .rtact button:hover:not(:disabled){background:rgb(var(--cf-i,253 232 239) /.15)}
+.ck .cfg .rtact button:disabled{opacity:.25}
+.ck .cfg .rtact .rm:hover{background:#ff5f7a;color:#14040f}
+.ck .cfg .rt.up{cursor:default}
+.ck .cfg .rt.up > i{filter:saturate(.4) brightness(.7)}
+.ck .cfg .rtbar{position:absolute;left:12px;right:12px;bottom:14px;height:5px;border-radius:999px;background:rgb(var(--cf-i,253 232 239) /.25);overflow:hidden}
+.ck .cfg .rtbar em{position:absolute;inset:0;width:40%;border-radius:inherit;background:var(--pink);animation:ck-of-load 1s var(--inout) infinite}
+.ck .cfg .rt.err > i{border-color:#ff5f7a;filter:grayscale(1) brightness(.5)}
+.ck .cfg .rterr{position:absolute;inset:8px;display:grid;place-content:center;justify-items:center;gap:4px;text-align:center;font:700 11px/1.25 var(--fb);color:var(--cf-bad2,#ffb3c0)}
+.ck .cfg .rterr svg{font-size:20px;color:#ff5f7a}
+.ck .cfg .rt.err{animation:ck-shake .4s}
+.ck .cfg .refs2 .more{width:110px;height:130px;border-radius:10px;border:2px dashed rgb(var(--cf-i,253 232 239) /.25);background:none;cursor:pointer;display:grid;place-content:center;justify-items:center;gap:4px;font-size:22px;transition:border-color .25s,transform .3s var(--back)}
+.ck .cfg .refs2 .more small{font:700 12px var(--fb)}
+.ck .cfg .refs2 .more:hover{border-color:var(--pink);transform:translateY(-3px) rotate(-2deg)}
+.ck .cfg .refbar{display:flex;gap:8px;flex-wrap:wrap}
+.ck .cfg .refbar > button{display:flex;align-items:center;gap:6px;font:700 13px var(--fb);padding:9px 14px;border-radius:12px;border:1.5px solid rgb(var(--cf-i,253 232 239) /.14);background:none;cursor:pointer;transition:border-color .2s}
+.ck .cfg .refbar > button:not(:disabled):hover{border-color:var(--pink)}
+.ck .cfg .refbar > button:disabled{opacity:.35}
+.ck .cfg .reflink{flex:1;min-width:220px;display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;border-radius:12px;border:1.5px solid rgb(var(--cf-i,253 232 239) /.12);background:rgb(var(--cf-i,253 232 239) /.05)}
+.ck .cfg .reflink:focus-within{border-color:var(--pink)}
+.ck .cfg .reflink svg{opacity:.5;flex:none}
+.ck .cfg .reflink input{flex:1;min-width:0;border:0;background:none;padding:10px 0;font-size:13px}
+.ck .cfg .reflink button{font:800 12px var(--fd);padding:6px 12px;border-radius:999px;border:0;background:var(--pink);color:#14040f;cursor:pointer}
+.ck .cfg .reflink button:disabled{opacity:.3}
+.ck .cfg .refs2 .err{animation:ck-of-in .3s var(--expo) both}
+@keyframes ck-of-bye{to{transform:translateY(30px) rotate(14deg) scale(.6);opacity:0}}
+@keyframes ck-of-load{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@keyframes ck-of-bob{50%{transform:translateY(-5px)}}
+@keyframes ck-of-march{to{background-position:16px 0}}
+
+/* ---------- terms gate ---------- */
+.ck .cfg .tosgate{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center;padding:14px 16px;border-radius:16px;border:1.5px dashed var(--pink);background:rgba(240,160,184,.07);animation:ck-of-in .45s var(--expo) both}
+.ck .cfg .tosgate .tgi{font-size:34px;color:var(--pink);grid-row:span 2;animation:ck-of-bob 2.4s ease-in-out infinite}
+.ck .cfg .tosgate b{font:900 18px var(--fd);letter-spacing:-.03em}
+.ck .cfg .tosgate p{margin:2px 0 0;font:500 13px/1.45 var(--fb);opacity:.7;max-width:44ch}
+.ck .cfg .tosgate .btnp{grid-column:2;justify-self:start;font-size:15px;padding:10px 16px;text-decoration:none}
+.ck .cfg .checks .locked{opacity:.45;cursor:not-allowed}
+.ck .cfg .checks .locked i{display:grid;place-items:center;font-size:11px;border-style:dashed}
+.ck .cfg .checks .unlocked:not(.on) i{animation:ck-unlock .55s var(--back)}
+.ck .cfg .tosl.ok{display:inline-flex;align-items:center;gap:6px;font:600 12px var(--fb);color:var(--cf-ok,#9be3a8);text-decoration:none;opacity:.85}
+.ck .cfg .tosl.ok:hover{opacity:1;text-decoration:underline}
+
+@media (max-width:767px){
+  .ck .cfg .reqlist{grid-template-columns:1fr}
+  .ck .cfg .xpgrid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+  .ck .cfg .xpbulk{margin-left:0;flex-basis:100%}
+  .ck .cfg .cal{width:100%}
+}
+@media (prefers-reduced-motion:reduce){
+  .ck .cfg .pin.in.fwd,.ck .cfg .pin.in.back,.ck .cfg .calpop,.ck .cfg .calpop.closing,.ck .minenav .why,.ck .cfg .xpchips small,.ck .cfg .xpcount,.ck .cfg .pickbtn b{animation:none}
+  .ck .cfg .pane,.ck .cfg .cfgprog i,.ck .cfg .calpop,.ck .cfg .pin.out{transition:none}
+  .ck .cfg .xp,.ck .cfg .xp.on,.ck .cfg .xp.on .xpi svg,.ck .cfg .xp.on .xpc,.ck .cfg .calgrid,.ck .cfg .calhead b,.ck .cfg .calrow button.sel,
+  .ck .cfg .reqlist li,.ck .cfg .rt,.ck .cfg .refs2 .empty svg,.ck .cfg .refs2 .overlay svg,.ck .cfg .tosgate .tgi,.ck .cfg .refslots i.up{animation:none}
+  .ck .cfg .rt.bye{animation:none;opacity:0}
+}
+
+.ck .cfg .codechk{opacity:.6}
+.ck .cfg .codeok{color:#7fe3a0;font-weight:700}

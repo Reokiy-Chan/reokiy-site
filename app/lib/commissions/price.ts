@@ -101,12 +101,29 @@ export function pricedBoothIds(cfg: ShopConfig, d: Draft): string[] {
   return [...ids]
 }
 
+/** the custom avatar checklist writes "key: answer" lines into the idea; these keys need a real answer */
+export const IDEA_REQUIRED = ['eye color', 'hair']
+const lineRe = (k: string) => new RegExp(`^[ \\t]*${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[ \\t]*:[ \\t]*(.*)$`, 'im')
+/** the answer after "key:" in the idea, '' when the line is empty, null when there is no such line */
+export function ideaAnswer(idea: string, key: string): string | null {
+  const m = lineRe(key).exec(idea)
+  return m ? m[1].trim() : null
+}
+/** required checklist keys still unanswered. Only once the checklist is in use (a line of it is there), so free-text ideas stay valid */
+export function ideaMissing(t: { key: string } | undefined, idea: string): string[] {
+  if (t?.key !== 'edit') return []
+  return IDEA_REQUIRED.filter((k) => !ideaAnswer(idea, k))
+}
+
 export const LIMITS = { idea: 4000, links: 20, booth: 20, refs: 8, short: 80 }
 
 export function validateDraft(cfg: ShopConfig, d: Draft): { ok: true } | { ok: false; error: string; field?: string } {
   const t = typeOf(cfg, d)
   if (!t) return { ok: false, error: 'pick what you want first', field: 'type' }
   if (!d.idea.trim()) return { ok: false, error: 'tell her about it', field: 'idea' }
+  const usesList = IDEA_REQUIRED.some((k) => ideaAnswer(d.idea, k) !== null)
+  const missing = usesList ? ideaMissing(t, d.idea) : []
+  if (missing.length) return { ok: false, error: `tell her the ${missing.join(' and ')}`, field: 'idea' }
   if (d.idea.length > LIMITS.idea) return { ok: false, error: `the idea is too long (${LIMITS.idea} characters at most)`, field: 'idea' }
   if ((d.idea.match(URL_RE) ?? []).length > LIMITS.links) return { ok: false, error: `at most ${LIMITS.links} links in the idea`, field: 'idea' }
   if (pricedBoothIds(cfg, d).length > LIMITS.booth) return { ok: false, error: `at most ${LIMITS.booth} booth items`, field: 'idea' }

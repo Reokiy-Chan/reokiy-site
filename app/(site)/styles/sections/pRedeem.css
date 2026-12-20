@@ -18,4 +18,7 @@
 @media (prefers-reduced-motion:reduce){#pRedeem .confetti{display:none}}
 #pRedeem .rdm{right:-170px;bottom:6px;z-index:3} /* beside the dialog: her canvas is not cropped by the slot */
 #pRedeem .rdm[data-away]{display:none}
+/* entering the code: she leans over the top edge of the dialog (the dashed capsule is only the mobile fallback now) */
+#pRedeem:not(:has(.rgm)) .rdm{right:auto;left:22px;bottom:100%;margin-bottom:6px}
+@media (min-width:768px){#pRedeem .pm{display:none}}
 @media (max-width:767px){#pRedeem .rdm{display:none}}

@@ -1,17 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyRegistrationResponse } from '@simplewebauthn/server'
 import type { RegistrationResponseJSON } from '@simplewebauthn/types'
-import { getSession } from '@/app/lib/auth'
+import { gate } from '@/app/lib/admin-guard'
 import { addWebAuthnCredential } from '@/app/lib/users'
 import { getRpConfig, consumeChallenge } from '@/app/lib/webauthn'
 
 export const runtime = 'nodejs'
 
 export async function POST(req: NextRequest) {
-  const session = await getSession(req)
-  if (!session || session.setup) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const session = await gate(req, 'staff')
+  if (session instanceof NextResponse) return session
 
   const body = await req.json() as RegistrationResponseJSON & { _token: string; name?: string }
   const { _token, name, ...response } = body

@@ -5,7 +5,9 @@ import { anim, dust, reducedMotion, wait } from '../lib/motion'
 import { bindBall, jelly, kickSprings, makeBall, measureSprings, paintBall, stepBall, stepSprings, type Ball, type Spring } from '../lib/physics'
 import MascotSlot from './MascotSlot'
 import { useMockupMode } from '../lib/useMockupMode'
-import { setPose } from '../mascot/director'
+import { useHeroIris } from '../lib/useHeroIris'
+import { gagPose } from '../mascot/flags'
+import type { Pose } from '../mascot/director'
 import { pickVariant } from '../mascot/variant'
 import '../styles/sections/home.css'
 
@@ -35,6 +37,7 @@ const LAST_CAPTION = 'Pops up, dusts herself off, pretends nothing happened. (cl
 
 export default function Hero({ images, live, discord, revealed, titleRef, panelRef, ref }: Props) {
   const home = useRef<HTMLElement>(null)
+  useHeroIris(home)
   const kb = useRef<HTMLDivElement>(null)
   /** Pushes the trampoline letters near x (px in #home) down by v. Set by the sticker physics. */
   const bounce = useRef<(x: number, v: number) => void>(() => {})
@@ -152,11 +155,16 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
     const pr = P.getBoundingClientRect(), hr = H.getBoundingClientRect(), W = b.offsetWidth, Hh = b.offsetHeight
     // her slot is 240x470: she stands on the glass below the nav, then slips to the floor left of the live chip
     const chip = H.querySelector('.chip')?.getBoundingClientRect()
-    const top = Math.max(pr.top - hr.top - Hh + 6, 76), x = pr.left - hr.left + pr.width * 0.6, ex = pr.right - hr.left - W * 0.55, fy = hr.height - Hh - 34
+    const top = Math.max(pr.top - hr.top - Hh + 6, 76 + 30), x = pr.left - hr.left + pr.width * 0.5 - W / 2, // centred on the panel: she lands right on top of it
+       ex = pr.right - hr.left - W * 0.55, fy = hr.height - Hh - 34
     const lx = chip ? chip.left - hr.left - W - 6 : Math.min(ex + 150, hr.width * 0.5 - W / 2)
     const st = [...(story.current?.children ?? [])]
+    let landed = false
+    // her gag poses only while she is really in this slot: once she has travelled on (fast scroll) the script stops instead of posing her in the next section
+    const here = () => run === heroRun.current && m.classList.contains('has-3d')
+    const hp = (id: string, p: Pose) => { if (here()) gagPose(id, p) }
     const cap = (i: number, t: string) => {
-      if (run !== heroRun.current) throw 0
+      if (run !== heroRun.current || (landed && !m.classList.contains('has-3d'))) throw 0
       st.forEach((s, k) => s.classList.toggle('on', k === i))
       if (hmCap.current) hmCap.current.textContent = t
     }
@@ -167,6 +175,7 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
       cap(6, LAST_CAPTION)
       return
     }
+    document.body.dataset.heroRun = '' // the idle knock (RhythmBreakers) waits until her hero script is over
     try {
       cap(0, 'Falls from the sky, stretched like taffy!')
       if (arriving) {
@@ -174,54 +183,65 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
         await Promise.all([anim(m, [{ transform: at(x, top) }, { transform: at(x, top) }], { duration: 1 }), new Promise<void>((r) => { m.addEventListener('mascot:landed', () => r(), { once: true }); setTimeout(r, 4000) })])
         if (run !== heroRun.current) throw 0
       } else await Promise.all([anim(m, [{ transform: at(x, -500) }, { transform: at(x, top) }], { duration: 700, easing: 'cubic-bezier(.55,0,1,.45)' }), anim(b, [{ transform: 'scale(.75,1.45)' }, { transform: 'scale(.75,1.45)' }], { duration: 700 })])
+      landed = true
       cap(1, 'SPLAT onto the glass.'); dust(H, x + W / 2, top + Hh)
+      hp('gag:herofall', 'dropSquash') // the landing plays her fall clip
       bounce.current(x + W / 2, 16) // the title takes the hit like a trampoline
       await anim(b, [{ transform: 'scale(1.5,.5)' }, { transform: 'scale(.85,1.18)' }, { transform: 'scale(1.06,.95)' }, { transform: 'none' }], { duration: 650, easing: 'ease-out' })
-      cap(2, 'Sits on the edge, swinging her legs.')
-      await anim(b, [{ transform: 'none' }, { transform: 'scale(1.05,.68)' }], { duration: 320, easing: 'cubic-bezier(.34,1.56,.64,1)' })
+      cap(2, 'Settles on the title, leaning on it.')
+      hp('gag:herofall', 'sitLogo')
+      await anim(b, [{ transform: 'none' }, { transform: 'scale(1.03,.93)' }], { duration: 320, easing: 'cubic-bezier(.34,1.56,.64,1)' })
       if (pickVariant('hero', 2) === 1) {
         // variant: she rubs the bump on her head, then waves, before the play bit
-        setPose('rubHead')
+        hp('gag:herofall', 'rubHead')
         await wait(1500)
         cap(2, 'Ow. Waves it off.')
-        setPose('waveHero')
+        hp('gag:herofall', 'waveHero')
         await wait(1700)
-        setPose('idle')
+        hp('gag:herofall', 'idle')
       } else await wait(1500)
       cap(3, 'Plays: kicks the letters under her.')
+      hp('gag:herofall', 'footFlick')
       const L = [...(titleRef.current?.querySelectorAll('.jl') ?? [])]
       for (let i = 0; i < 4; i++) {
-        await anim(b, [{ transform: 'scale(1.05,.68) rotate(0)' }, { transform: 'scale(1.05,.68) rotate(-14deg)' }, { transform: 'scale(1.05,.68) rotate(10deg)' }, { transform: 'scale(1.05,.68)' }], { duration: 420 })
+        await anim(b, [{ transform: 'scale(1.03,.93) rotate(0)' }, { transform: 'scale(1.03,.93) rotate(-14deg)' }, { transform: 'scale(1.03,.93) rotate(10deg)' }, { transform: 'scale(1.03,.93)' }], { duration: 420 })
         jelly(L[2 + (i % 4)])
         const kr = L[2 + (i % 4)]?.getBoundingClientRect()
         if (kr) bounce.current(kr.left + kr.width / 2 - H.getBoundingClientRect().left, 9)
       }
-      cap(4, 'Tries to climb down… very carefully…')
-      await anim(b, [{ transform: 'scale(1.05,.68)' }, { transform: 'none' }], { duration: 250 })
+      cap(4, 'Gets up and strolls along the glass edge.')
+      await anim(b, [{ transform: 'scale(1.03,.93)' }, { transform: 'none' }], { duration: 250 })
+      hp('gag:herofall', 'idle')
+      await wait(450)
       bounce.current(x + W / 2, 8) // she pushes off the glass
-      await anim(m, [{ transform: at(x, top) }, { transform: at(ex, top) }], { duration: 1200, easing: 'ease-in-out' })
-      await anim(b, [{ transform: 'none' }, { transform: 'rotate(16deg)' }, { transform: 'rotate(-8deg)' }, { transform: 'rotate(26deg)' }], { duration: 800 })
-      cap(5, '…slips! Cartoon flip, face-plant.')
-      await Promise.all([anim(m, [{ transform: at(ex, top) }, { transform: at(ex + 80, top - 90), offset: 0.3 }, { transform: at(lx, fy) }], { duration: 850, easing: 'cubic-bezier(.45,0,.9,.55)' }), anim(b, [{ transform: 'rotate(26deg)' }, { transform: 'rotate(250deg)' }], { duration: 850 })])
-      dust(H, lx + W / 2, fy + Hh)
-      bounce.current(lx + W / 2, 14) // the floor lands her next to the title: the letters jolt
-      await anim(b, [{ transform: 'rotate(270deg) scale(1.25,.75)' }, { transform: 'rotate(270deg)' }], { duration: 280 })
-      await wait(1000)
-      // she jumps back up: the letters get knocked as she leaves the floor and again when she lands
-      bounce.current(lx + W / 2, -10)
-      const hop = anim(b, [{ transform: 'rotate(270deg)' }, { transform: 'rotate(0) translateY(-50px) scale(.9,1.15)' }, { transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.34,1.56,.64,1)' })
-      wait(420).then(() => run === heroRun.current && bounce.current(lx + W / 2, 12))
-      await hop
+      hp('gag:herofall', 'walkOff') // she really walks (a looping walk clip) at a walking pace, no sliding
+      await anim(m, [{ transform: at(x, top) }, { transform: at(ex, top) }], { duration: Math.max(1600, Math.abs(ex - x) / 0.12), easing: 'linear' })
+      hp('gag:herofall', 'idle')
+      cap(5, 'Peeks over the edge… and hops down.')
+      await wait(700)
+      const hx = Math.max(ex - 140, Math.min(lx, ex + 140))
+      hp('gag:herohop', 'idle') // the hop clip (jump to front)
+      bounce.current(ex + W / 2, -8)
+      await Promise.all([
+        anim(m, [{ transform: at(ex, top) }, { transform: at((ex + hx) / 2, top - 60), offset: 0.4 }, { transform: at(hx, fy) }], { duration: 760, easing: 'cubic-bezier(.3,0,.7,1)' }),
+        anim(b, [{ transform: 'scale(1.04,.9)' }, { transform: 'scale(.94,1.1)', offset: 0.35 }, { transform: 'none' }], { duration: 760 }),
+      ])
+      dust(H, hx + W / 2, fy + Hh)
+      bounce.current(hx + W / 2, 14) // the floor lands her: the letters jolt
+      await anim(b, [{ transform: 'scale(1.14,.84)' }, { transform: 'none' }], { duration: 300, easing: 'ease-out' })
       cap(6, LAST_CAPTION)
+      hp('gag:herofall', 'idle')
     } catch {
-      /* superseded by a newer run */
-      setPose('idle')
+      /* superseded by a newer run, or she left the slot */
+      if (m.classList.contains('has-3d')) gagPose('gag:herofall', 'idle')
+    } finally {
+      if (run === heroRun.current) delete document.body.dataset.heroRun
     }
   }, [panelRef, titleRef])
 
   useImperativeHandle(ref, () => ({ start }), [start])
   useEffect(() => { if (revealed) void start() }, [revealed, start])
-  useEffect(() => () => { heroRun.current++ }, [])
+  useEffect(() => () => { heroRun.current++; delete document.body.dataset.heroRun }, [])
 
   // headpats on the pfp: hand cursor, rub side to side (or click) to pat
   useEffect(() => {
@@ -294,7 +314,7 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
           ))}
         </h1>
         <div className={revealed ? 'hero-meta show' : 'hero-meta'} id="hmeta">
-          <span><b>VRChat creator.</b><br />Photos, videos, collabs and a family of six.</span>
+          <span><b>VRChat Content Creator.</b><br />Your favourite elf :3</span>
           <span className="chip glass"><i className="dot" />{live.isLive ? 'live now' : 'offline · next stream soon'}</span>
         </div>
       </div>

@@ -27,6 +27,12 @@ export default function OrderMods({ o, cfg, refresh }: { o: BoardOrder; cfg: Sho
   const [banning, setBanning] = useState(false), [days, setDays] = useState('')
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [hot, setHot] = useState(false)
+  // the how-it-works help: on the first visit, then remembered
+  const [help, setHelp] = useState(false)
+  useEffect(() => { setHelp(localStorage.getItem('cm-help') !== 'off') }, [])
+  const toggleHelp = () => setHelp((h) => { localStorage.setItem('cm-help', h ? 'off' : 'on'); return !h })
+  const tip = (n: string, text: string) => help && <p className="tip"><b>{n}</b>{text}</p>
   const thread = useRef<HTMLDivElement>(null)
 
   useEffect(() => { setTarget(''); setWhy(''); setQuote(''); setMsg(''); setLink(''); setFile(null); setBanning(false); setSure(false) }, [o.id])
@@ -89,30 +95,38 @@ export default function OrderMods({ o, cfg, refresh }: { o: BoardOrder; cfg: Sho
   const restOpen = rest.cents <= 0 || rest.paid
   const prices = quoteWait ? 'quote' : t?.pricing ?? 'fixed'
   const dis = busy || closed
+  const sum = lines.reduce((a, l) => a + l.cents, 0)
 
   return (
     <div className="cmr cmmodsc">
+      <div className="helpbar">
+        <button type="button" className={help ? 'on' : ''} onClick={toggleHelp}>{help ? 'hide the guide' : '? how this panel works'}</button>
+        {help && <span>work left to right: <b>1</b> price · <b>2</b> deposit · <b>3</b> preview · <b>4</b> rest · <b>5</b> deliver. the yellow line above the order says which one is next. the thread is always open.</span>}
+      </div>
       <div className="mod">
-        <span className="kick"><span>price · {tag(o.number)}</span><span>{prices}</span></span>
+        <span className="kick"><span>{help && <i className="stepn">1</i>}price · {tag(o.number)}</span><span>{prices}</span></span>
+        {tip('what you charge', quoteWait ? 'this is what the options add up to. type your own price below and send it: they accept or decline on their page. the deposit (half) opens after they accept.' : 'fixed price from the options they picked. nothing to do here unless you want to adjust it.')}
         <div className="receipt">
           <h4>{quoteWait && !o.quote ? 'no price yet' : eur(quoteWait && o.quote ? o.quote.cents : o.totalCents)}</h4>
-          {lines.map((l, i) => <div key={i} className="ln"><span>{l.label}{l.flag ? ' · ?' : ''}</span><span>{eur(l.cents)}</span></div>)}
+          <div className="lns">{lines.map((l, i) => <div key={i} className="ln"><span>{l.label}{l.flag ? ' · ?' : ''}</span><span>{eur(l.cents)}</span></div>)}</div>
+          <div className="ln tot"><span>lines add up to</span><span>{eur(sum)}</span></div>
         </div>
         {quoteWait
-          ? <form className="adj" onSubmit={sendQuote}><input value={quote} onChange={(e) => setQuote(e.target.value)} placeholder={o.quote ? `sent ${eur(o.quote.cents)} · ${o.quote.state}` : 'quote €…'} inputMode="decimal" /><button disabled={dis}>{o.quote ? 'resend' : 'send quote'}</button></form>
+          ? <form className="adj" onSubmit={sendQuote}>{!quote && sum > 0 && <button type="button" className="use" onClick={() => setQuote(String(sum / 100))}>use {eur(sum)}</button>}<input value={quote} onChange={(e) => setQuote(e.target.value)} placeholder={o.quote ? `sent ${eur(o.quote.cents)} · ${o.quote.state}` : 'quote €…'} inputMode="decimal" /><button disabled={dis}>{o.quote ? 'resend' : 'send quote'}</button></form>
           : <form className="adj" onSubmit={adjust}><input value={target} onChange={(e) => setTarget(e.target.value)} placeholder="adjust to €…" inputMode="decimal" disabled={dis || finished} /><input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="why" maxLength={80} disabled={dis || finished} /><button disabled={dis || finished || !why.trim()}>set</button></form>}
       </div>
 
       <div className="mod">
-        <span className="kick"><span>payments</span><span>{eur(paidCents(o))} paid</span></span>
+        <span className="kick"><span>{help && <i className="stepn">2 · 4</i>}payments</span><span>{eur(paidCents(o))} paid</span></span>
+        {tip('did the money arrive?', 'they pay you outside the site. when you see it in your account press "mark paid". the deposit comes first (it starts the work), the rest comes after they have seen the preview.')}
         {([['deposit', dep], ['rest', rest]] as const).map(([k, p]) => (
           <div key={k} className={`pay ${p.paid ? 'ok' : ''}`}>
             <div>
               <b>{k === 'deposit' ? 'deposit' : 'the rest'}</b>
-              <small>{p.paid ? `${p.method ?? 'paid'}${p.paidAt ? ` · ${day(p.paidAt)}` : ''}` : p.claimed ? 'they said they paid' : k === 'deposit' ? 'not yet' : 'after the preview'}</small>
+              <small>{p.paid ? `${p.method ?? 'paid'}${p.paidAt ? ` · ${day(p.paidAt)}` : ''}` : p.claimed ? 'they said they paid' : quoteWait ? (o.quote?.state === 'sent' ? 'waiting for them to accept the quote' : 'send the quote first') : k === 'deposit' ? 'not yet' : 'after the preview'}</small>
             </div>
             <span>{eur(p.cents)}</span>
-            {p.paid ? <span className={`stamp ${stamp === k ? 'hit' : ''}`}>paid</span> : <button onClick={() => pay(k)} disabled={dis || quoteWait || (k === 'rest' && !dep.paid)}>mark paid</button>}
+            {p.paid ? <span className={`stamp ${stamp === k ? 'hit' : ''}`}>paid</span> : <button onClick={() => pay(k)} disabled={dis || quoteWait || (k === 'rest' && !dep.paid)} title={quoteWait ? 'send the quote and wait for them to accept it' : k === 'rest' && !dep.paid ? 'the deposit comes first' : undefined}>mark paid</button>}
           </div>
         ))}
         {!!cfg?.payMethods.length && <select className="via" value={method} onChange={(e) => setMethod(e.target.value)} aria-label="paid with"><option value="">paid with…</option>{cfg.payMethods.map((m) => <option key={m.name}>{m.name}</option>)}</select>}
@@ -120,6 +134,7 @@ export default function OrderMods({ o, cfg, refresh }: { o: BoardOrder; cfg: Sho
 
       <div className="mod">
         <span className="kick"><span>thread</span><span>{o.thread.length} message{o.thread.length === 1 ? '' : 's'}</span></span>
+        {tip('talk to them', 'this is the chat with the client. what you write here also reaches them as a Discord DM. what they answer in Discord shows up here.')}
         <div className="thread" ref={thread}>
           {o.thread.length === 0 && <p className="you"><b>{o.client.name}</b>nothing yet</p>}
           {o.thread.map((m, i) => (
@@ -130,9 +145,13 @@ export default function OrderMods({ o, cfg, refresh }: { o: BoardOrder; cfg: Sho
       </div>
 
       <div className="mod">
-        <span className="kick"><span>preview</span><span>round {o.rounds + 1} of {ROUNDS_INCLUDED}</span></span>
-        <label className="dz" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!dis && !finished) preview(e.dataTransfer.files) }}>
-          <span>drop photos here</span><small>jpg, png or webp, up to 6 · watermarked and lowered before they see it</small>
+        <span className="kick"><span>{help && <i className="stepn">3</i>}preview</span><span>round {o.rounds + 1} of {ROUNDS_INCLUDED}</span></span>
+        {tip('show your progress', 'drag images onto the box (or click it). they are watermarked and made smaller automatically before the client sees them. two rounds of changes are included.')}
+        <label className={`dz${hot ? ' hot' : ''}${busy ? ' busy' : ''}${dis || finished ? ' off' : ''}`}
+          onDragEnter={(e) => { e.preventDefault(); setHot(true) }} onDragOver={(e) => { e.preventDefault(); setHot(true) }}
+          onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setHot(false) }}
+          onDrop={(e) => { e.preventDefault(); setHot(false); if (!dis && !finished) preview(e.dataTransfer.files) }}>
+          <span>{busy ? 'sending, watermarking…' : hot ? 'let go to send them' : 'drop photos here'}</span><small>jpg, png or webp, up to 6 · watermarked and lowered before they see it</small>
           <input type="file" hidden multiple accept="image/jpeg,image/png,image/webp" disabled={dis || finished} onChange={(e) => { preview(e.target.files); e.target.value = '' }} />
         </label>
         {o.previews.length > 0 && <div className="pv">{o.previews.slice(-6).map((p) => <a key={p.id} href={`/api/c/files/${p.id}`} target="_blank" rel="noreferrer" style={{ backgroundImage: `url(/api/c/files/${p.id})` }} aria-label="open preview" />)}</div>}
@@ -140,7 +159,8 @@ export default function OrderMods({ o, cfg, refresh }: { o: BoardOrder; cfg: Sho
       </div>
 
       <div className="mod">
-        <span className="kick"><span>deliver</span><span>{o.delivery ? 'sent' : 'not yet'}</span></span>
+        <span className="kick"><span>{help && <i className="stepn">5</i>}deliver</span><span>{o.delivery ? 'sent' : 'not yet'}</span></span>
+        {tip('give them the files', 'once everything is paid: paste a link to the full-size files (or attach one) and press "make the code". they get a redeem code that opens the download.')}
         {o.delivery
           ? <div className="lcd"><b>{d?.delivery?.code ?? '…'}</b>bound to {o.client.name} · single use{d?.delivery?.redeemed ? ' · redeemed' : ''}</div>
           : (

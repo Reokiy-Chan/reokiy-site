@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import MascotLayer from './MascotLayer'
 import MascotSlot from './MascotSlot'
-import { setPose } from '../mascot/director'
+import { gagPose } from '../mascot/flags'
 import { say } from '../mascot/bubble'
 import { reducedMotion } from '../lib/motion'
 import '../styles/base.css'
@@ -27,9 +27,9 @@ export default function NotFound() {
   useEffect(() => {
     document.body.classList.remove('locked')
     setPath(decodeURI(location.pathname).slice(0, 40))
-    setPose('magnifier')
+    gagPose('gag:dig', 'magnifier')
     const t = setTimeout(() => say('it was right here…', { ms: 2600 }), 1200)
-    return () => { clearTimeout(t); setPose('idle') }
+    return () => { clearTimeout(t); gagPose('gag:dig', 'idle') }
   }, [])
 
   // dirt clods fly out of the hole and land on the page
@@ -55,14 +55,14 @@ export default function NotFound() {
   const dig = async () => {
     if (dug || digging.current) return
     digging.current = true
-    setPose('digDome')
+    gagPose('gag:dig', 'digDome')
     say('hold on', { ms: 1400 })
     hole.current?.classList.add('shake')
     fling()
     await sleep(1500)
     hole.current?.classList.remove('shake')
     setDug(true)
-    setPose('holdSign')
+    gagPose('gag:dig', 'holdSign')
     say('found it ♡', { ms: 2600 })
   }
 

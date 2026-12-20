@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { confetti, dust, reducedMotion, wait } from '../lib/motion'
 import { bindBall, collideBalls, jelly, kickSprings, makeBall, measureSprings, stepBall, stepSprings, type Ball, type Spring } from '../lib/physics'
 import { useMockupMode } from '../lib/useMockupMode'
-import type { Pose } from '../mascot/director'
+import { inLab, type Pose } from '../mascot/director'
 import type { Kind, ShadowRig } from '../mascot/shadow'
 import '../styles/sections/cd.css'
 
@@ -497,7 +497,7 @@ export default function Countdown({ end, now, onEnter }: Props) {
       void tween('slump', 0, 260).then(() => hop(44)).then(() => { busy = false })
     }
     const idle = setInterval(async () => {
-      if (!alive || opened || !full()) return
+      if (!alive || opened || !full() || inLab()) return
       const quiet = Date.now() - lastInput
       if (quiet > 30000 && knocked && !busy) return void sleep()
       if (quiet < 9000 || knocked || busy) return
@@ -666,6 +666,26 @@ export default function Countdown({ end, now, onEnter }: Props) {
       typed = (typed + e.key.toLowerCase()).slice(-12)
       for (const w in words) if (typed.endsWith(w)) { typed = ''; words[w](); break }
     })
+    // dev only: /lab/anim > Lugares > Gags fires the room's gags by hand (cd:<secret word>, cd:party, cd:knock, cd:door)
+    if (process.env.NODE_ENV !== 'production' && typeof BroadcastChannel !== 'undefined') {
+      const lab: Record<string, () => void> = {
+        ...Object.fromEntries(Object.entries(words).map(([k, f]) => ['cd:' + k, f])),
+        'cd:party': party,
+        'cd:door': () => { if (!opened) void openDoor() },
+        'cd:knock': async () => {
+          if (opened || busy) return
+          busy = true
+          say('knock knock? (she taps the door frame behind you)', 3000)
+          pose('her', 'knockScreen', 2200)
+          for (let i = 0; i < 3; i++) { thump(140, 0.12); shake(0.35); await tween('tilt', 6, 90); await tween('tilt', -3, 90) }
+          await tween('tilt', 0, 200)
+          busy = false
+        },
+      }
+      const ch = new BroadcastChannel('animlab')
+      ch.onmessage = (e) => { const g = (e.data as { gag?: string } | null)?.gag; if (g && lab[g]) { wake(); lab[g]() } }
+      offs.push(() => ch.close())
+    }
 
     // ---------- pointer: torch, lean toward you, letters react to the cursor, balls from the floor ----------
     let px = -1, py = -1, hitEl: HTMLElement | null = null

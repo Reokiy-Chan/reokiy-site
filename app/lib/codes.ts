@@ -8,7 +8,7 @@ import { promoBlocks } from './commissions/promos'
 import type { CodeGame } from './games'
 // ─── Types ─────────────────────────────────────────────────────────────────
 
-export type RewardType = 'link' | 'text' | 'image' | 'fansly' | 'discount'
+export type RewardType = 'link' | 'text' | 'image' | 'fansly' | 'discount' | 'vrcplus'
 
 export type GiftPattern =
   | 'none'
@@ -38,6 +38,8 @@ export interface RedeemCode {
   rewardTitle?: string
   // commission discount: euros or a percent off, optionally for one commission type
   discount?: { cents?: number; percent?: number; type?: string }
+  // vrchat plus gift: how many months it is worth (rewardContent is the gift link or code)
+  plusMonths?: number
   // how the reveal is staged: one of the minigames, 'random', or 'classic' (gift box / scratch wrap below; also what no value means)
   game?: CodeGame
   // Gift box

@@ -3,10 +3,12 @@
 // The page is a conversation with her: the hero asks, the faq answers, everything in between shows.
 import { useEffect, useRef, useState } from 'react'
 import MascotSlot from '../../../(site)/components/MascotSlot'
-import { usePin, useSeen, Split, setPose, say, STEPS, type Pose } from './kit'
+import { usePin, useSeen, useLight, Split, setPose, say, STEPS, type Pose } from './kit'
 import { glideTo } from '../../../(site)/lib/motion'
+import { FAMILY_OUTFITS } from '../../../(site)/mascot/models'
 import { artList } from '../../../(site)/content/art'
 import ProfileMenu from '../../../(site)/components/ProfileMenu'
+import type { Product } from './cine2'
 import './cine.css'
 
 const PICS = artList(7)
@@ -93,26 +95,147 @@ export function Prompt({ onSend, ideas = IDEAS, label }: { onSend: (s: string) =
 /* ------------------------------------------------------------------ */
 /* HERO: her, backlit by an eclipse; the words flank her               */
 /* ------------------------------------------------------------------ */
-export function Hero({ types }: { types: { key: string; name: string; pricing: string; baseCents: number }[] }) {
+/** quick order: pick a type, open the order room with it already chosen (the same ck:request the product cards fire) */
+function QuickOrder({ products, sel, onSel }: { products: Product[]; sel: number; onSel: (i: number) => void }) {
+  const [go, setGo] = useState(0)
+  const t = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(t.current), [])
+  if (!products.length) return null
+  const k = Math.min(sel, products.length - 1)
+  const p = products[k]
+  const pick = (i: number) => {
+    if (i === k) return
+    onSel(i)
+    setPose(products[i].pose)
+    say(products[i].line)
+  }
+  const start = () => {
+    const fire = () => window.dispatchEvent(new CustomEvent('ck:request', { detail: { type: p.key } }))
+    setGo((g) => g + 1)
+    setPose('staple')
+    say('on it ♡')
+    clearTimeout(t.current)
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) fire()
+    else t.current = setTimeout(fire, 520)
+  }
+  const fmt = (n: number) => `€${Number.isInteger(n) ? n : n.toFixed(2)}`
+  return (
+    <div className="qdock" style={{ '--n': products.length, '--i': k } as React.CSSProperties}>
+      <div className="qseg" role="radiogroup" aria-label="what would you like">
+        <i className="qsl" aria-hidden="true" />
+        {products.map((q, i) => (
+          <button key={q.key} type="button" role="radio" aria-checked={i === k} className={i === k ? 'on' : ''} style={{ animationDelay: `${0.75 + i * 0.07}s` }} onClick={() => pick(i)}>
+            <b>{q.name}</b>
+            <small key={i === k ? 'on' : 'off'}>{q.from ? 'from ' : ''}{q.was !== undefined && <s>{fmt(q.was)}</s>}{fmt(q.price)}</small>
+          </button>
+        ))}
+      </div>
+      <button type="button" className={`qgo ${go ? `g${go % 2}` : ''}`} onClick={start}>
+        <span>start my order</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+      </button>
+    </div>
+  )
+}
+
+/** "an avatar" in the title: the product's name with its article ("an avatar", "a photo set", "a video") */
+const phrase = (p?: Product) => {
+  const n = (p?.name ?? 'avatar').replace(/^custom\s+/i, '').toLowerCase()
+  return `${/^[aeiou]/.test(n) ? 'an' : 'a'} ${n}`
+}
+/** The word that changes: the old letters roll up and out, the new ones roll in from below, one after another (an odometer of letters). */
+function Swap({ text }: { text: string }) {
+  const [st, setSt] = useState({ cur: text, prev: '', n: 0 })
+  useEffect(() => { setSt((s) => (s.cur === text ? s : { cur: text, prev: s.cur, n: s.n + 1 })) }, [text])
+  const L = (t: string, out: boolean) => [...t].map((ch, k) => <i key={k} style={{ animationDelay: `${(out ? k : k + 3) * 28}ms` }}>{ch === ' ' ? '\u00a0' : ch}</i>)
+  return (
+    <span className="swap" key={st.n}>
+      {st.prev && <span className="out" aria-hidden="true">{L(st.prev, true)}</span>}
+      <span className={st.prev ? 'in' : 'first'} aria-hidden="true">{st.prev ? L(st.cur, false) : [...st.cur].map((ch, k) => <i key={k} style={{ animationDelay: `${k * 32}ms` }}>{ch === ' ' ? '\u00a0' : ch}</i>)}</span>
+    </span>
+  )
+}
+const HERO_MODELS: (string | undefined)[] = [undefined, ...Object.values(FAMILY_OUTFITS).flat().map((o) => o.slug)]
+
+export function Hero({ products }: { products: Product[] }) {
   const ref = useRef<HTMLElement>(null)
+  const start = Math.max(0, products.findIndex((p) => p.key === 'edit'))
+  const [sel, setSel] = useState(start)
+  const auto = useRef(true)
+  const [model, setModel] = useState<string | undefined>(undefined) // her outfit this visit: random among all the models we have
+  useEffect(() => { setModel(HERO_MODELS[Math.floor(Math.random() * HERO_MODELS.length)]) }, [])
+  const n = products.length
+  useEffect(() => {
+    if (n < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const t = setInterval(() => { if (auto.current && !document.hidden) setSel((i) => (i + 1) % n) }, 3400)
+    return () => clearInterval(t)
+  }, [n])
+  const picked = (i: number) => { auto.current = false; setSel(i) }
+  const word = phrase(products[Math.min(sel, Math.max(0, n - 1))])
   const [seenRef] = useSeen<HTMLDivElement>(() => setPose('leanIn'))
   useEffect(() => {
     const el = ref.current
     if (!el) return
     let tx = 0, ty = 0, x = 0, y = 0, raf = 0, a = 200
+    let clipOn = false, clipT: ReturnType<typeof setTimeout> | undefined, off = 0, resume = 0
     const move = (e: PointerEvent) => { tx = e.clientX / innerWidth * 2 - 1; ty = e.clientY / innerHeight * 2 - 1 }
+    const sl0 = document.getElementById('cs-hero')
+    // she is drawn INSIDE the slot (not on the fixed layer): the canvas rides the compositor's scroll together with the eclipse, so the two never drift apart by a frame
+    sl0?.setAttribute('data-host', '')
+    // she stands INSIDE the eclipse: while the shared canvas is drawing her in this slot (it has .has-3d and no flight is running), the canvas is clipped
+    // to the disc (cine.css holds the default, so there is no unclipped frame ever). Applied from a mutation callback, i.e. in the same frame the stage
+    // adds .has-3d and before it paints, and never dropped for a blip: a tab coming back re-adds .has-3d one frame late, and an opened clip showed her legs.
+    const sync = () => {
+      const cv = document.getElementById('mascot3d'), sl = document.getElementById('cs-hero')
+      if (!cv || !sl) return
+      const want = sl.classList.contains('has-3d') && !cv.dataset.trav
+      if (want) {
+        off = 0
+        const sr = sl.getBoundingClientRect(), cr = cv.getBoundingClientRect()
+        if (sr.width <= 0 || cr.width <= 0) return
+        const R = Math.min(sr.width, sr.height) / 2, at = `${(sr.left + sr.width / 2 - cr.left).toFixed(1)}px ${(sr.top + sr.height / 2 - cr.top).toFixed(1)}px`
+        const circle = (r: number) => `circle(${r.toFixed(1)}px at ${at})`
+        if (!clipOn) {
+          clipOn = true
+          clearTimeout(clipT)
+          // back from another tab: already in place. Or the drop in from the loader (data-arrive): she falls THROUGH the disc, so the clip is tight from the very first frame
+          // (opening at 4R and closing took 0.5 s, long enough to show her legs below and above the eclipse)
+          if (performance.now() - resume < 2000 || cv.dataset.arrive !== undefined) { cv.style.transition = 'none'; cv.style.clipPath = circle(R); return }
+          cv.style.transition = 'none'
+          cv.style.clipPath = circle(R * 4)
+          void cv.offsetWidth
+          cv.style.transition = 'clip-path .5s cubic-bezier(.22,.61,.36,1)'
+          cv.style.clipPath = circle(R)
+          clipT = setTimeout(() => { cv.style.transition = '' }, 520)
+        } else if (!cv.style.transition || cv.style.transition === 'none') cv.style.clipPath = circle(R) // follows the canvas while it flies
+      } else if (clipOn) {
+        // a flight leaves at once; a plain .has-3d blip (tab switch, re-pick) must last a few frames before the clip opens
+        if (!cv.dataset.trav && (document.hidden || performance.now() - resume < 2000 || ++off < 8)) return
+        clipOn = false
+        cv.style.transition = 'clip-path .45s cubic-bezier(.4,0,.6,1)'
+        cv.style.clipPath = cv.style.clipPath.replace(/circle\(([\d.]+)px/, (_, r) => `circle(${(+r * 4).toFixed(1)}px`)
+        clipT = setTimeout(() => { cv.style.clipPath = ''; cv.style.transition = '' }, 480)
+      }
+    }
+    const mo = new MutationObserver(sync)
+    const cv0 = document.getElementById('mascot3d')
+    if (sl0) mo.observe(sl0, { attributes: true, attributeFilter: ['class'], childList: true })
+    if (cv0) mo.observe(cv0, { attributes: true, attributeFilter: ['data-trav'] })
+    const vis = () => { if (!document.hidden) { resume = performance.now(); sync() } }
+    document.addEventListener('visibilitychange', vis)
     const loop = () => {
       x += (tx - x) * 0.06; y += (ty - y) * 0.06
       // the bright edge of the ring turns toward the cursor
       const want = Math.atan2(y, x) * 180 / Math.PI + 90 - 140
       a += (((want - a + 540) % 360) - 180) * 0.04
       el.style.setProperty('--mx', x.toFixed(3)); el.style.setProperty('--my', y.toFixed(3)); el.style.setProperty('--a', `${a.toFixed(1)}deg`)
+      sync()
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
     addEventListener('pointermove', move, { passive: true })
     const b = setTimeout(() => say('psst… want an avatar like mine? ♡'), 1800)
-    return () => { cancelAnimationFrame(raf); removeEventListener('pointermove', move); clearTimeout(b) }
+    return () => { cancelAnimationFrame(raf); mo.disconnect(); document.removeEventListener('visibilitychange', vis); sl0?.removeAttribute('data-host'); removeEventListener('pointermove', move); clearTimeout(b); clearTimeout(clipT); const cv = document.getElementById('mascot3d'); if (cv) { cv.style.clipPath = ''; cv.style.transition = '' } }
   }, [])
   const onSend = (s: string) => {
     setPose('blush')
@@ -130,15 +253,15 @@ export function Hero({ types }: { types: { key: string; name: string; pricing: s
       <div className="eclipse" aria-hidden="true"><i className="flare" /><i className="rim" /></div>
       <div ref={seenRef} className="words">
         <span className="pre">commissions · open</span>
-        <h1 aria-label="do you want an avatar like mine?">
-          <span className="w1" aria-hidden="true"><small>do you want</small>{letters('an avatar', 0)}</span>
+        <h1 aria-label={`do you want ${word} like mine?`}>
+          <span className="w1" aria-hidden="true"><small>do you want</small><Swap text={word} /></span>
           <span className="w2" aria-hidden="true">{letters('like mine?', 9)}</span>
         </h1>
       </div>
-      <MascotSlot id="cs-hero" w={400} h={600} shot="bust" className="chm" />
+      <MascotSlot id="cs-hero" w={400} h={600} shot="bust" className="chm" model={model} />
       <div className="ask">
         <Prompt onSend={onSend} label="tell me your idea" />
-        <div className="chips">{types.map((t) => <a key={t.key} href="#order">{t.name}<small>{t.pricing === 'quote' ? 'from ' : ''}€{t.baseCents / 100}</small></a>)}</div>
+        <QuickOrder products={products} sel={sel} onSel={picked} />
       </div>
       <span className="cue" aria-hidden="true">scroll</span>
     </section>
@@ -149,12 +272,12 @@ export function Hero({ types }: { types: { key: string; name: string; pricing: s
 /* MODEL SLOT: where a collab's animated 3D model will stand.          */
 /* Same capsule as the mascot's mockup slot; `form` 0..1 scans it in.  */
 /* ------------------------------------------------------------------ */
-export function ModelSlot({ name, form = 1, className }: { name: string; form?: number; className?: string }) {
+export function ModelSlot({ name, form = 1, className, model }: { name: string; form?: number; className?: string; model?: string }) {
   return (
-    <div className={`mslot ${form >= 1 ? 'done' : ''} ${className ?? ''}`} style={{ '--f': form } as React.CSSProperties} aria-label={`${name}, animated 3d model`}>
-      <span className="cap" />
+    <div className={`mslot ${form >= 1 ? 'done' : ''} ${model ? 'has-img' : ''} ${className ?? ''}`} style={{ '--f': form } as React.CSSProperties} aria-label={`${name}, animated 3d model`}>
+      {model ? <img className="mimg" src={`/commissions/${model}.webp`} alt="" draggable={false} /> : <span className="cap" />}
       <span className="scan" />
-      <span className="lbl"><b>{name}</b>3d model · animated</span>
+      {!model && <span className="lbl"><b>{name}</b>3d model · animated</span>}
       <i className="turn" />
     </div>
   )
@@ -163,7 +286,7 @@ export function ModelSlot({ name, form = 1, className }: { name: string; form?: 
 /* ------------------------------------------------------------------ */
 /* MODELS: each one a full scene; it assembles as you reach it         */
 /* ------------------------------------------------------------------ */
-export type Avatar = { id: string; name: string; for: string; kind: string; tone: string; pics: number[]; scene: string; pose: Pose; line: string }
+export type Avatar = { id: string; model?: string; name: string; for: string; kind: string; tone: string; pics: number[]; scene: string; pose: Pose; line: string }
 function ModelScene({ a, k, chosen, onChoose }: { a: Avatar; k: number; chosen: boolean; onChoose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [c, setC] = useState(0)
@@ -185,14 +308,14 @@ function ModelScene({ a, k, chosen, onChoose }: { a: Avatar; k: number; chosen: 
       onPointerEnter={() => setNear(true)} onPointerLeave={() => setNear(false)}>
       <span className="ghost" aria-hidden="true">{String(k + 1).padStart(2, '0')}</span>
       <div className="mstage">
-        <ModelSlot name={a.name} form={clamp(c * 1.3 + (near ? 0.3 : 0))} className="mfig" />
+        {a.model ? <MascotSlot id={`cs-m-${a.id}`} w={360} h={640} shot="full" model={a.model} host className="mfig3d" label="" /> : <ModelSlot name={a.name} form={clamp(c * 1.3 + (near ? 0.3 : 0))} className="mfig" />}
         <i className="floor" aria-hidden="true" />
         
       </div>
       <div className="mtext">
         <span className="kick">{String(k + 1).padStart(2, '0')} / 02 · {a.kind}</span>
         <h3>{a.name}</h3>
-        <dl><dt>made for</dt><dd>{a.for}</dd><dt>type</dt><dd>{a.kind}</dd><dt>their scene</dt><dd>{a.scene}</dd><dt>took</dt><dd>[N] days</dd></dl>
+        <dl><dt>made for</dt><dd>{a.for}</dd><dt>type</dt><dd>{a.kind}</dd><dt>took</dt><dd>[N] days</dd></dl>
         <p>[A FEW WORDS ABOUT THIS COLLAB]</p>
         <div className="mpics">{a.pics.map((n) => <i key={n} style={{ backgroundImage: `url(${PICS[n]})` }} />)}</div>
         <button className="mpick" onClick={onChoose} aria-pressed={chosen}>
@@ -203,8 +326,9 @@ function ModelScene({ a, k, chosen, onChoose }: { a: Avatar; k: number; chosen: 
   )
 }
 export function Models({ avatars, chosen, onChoose }: { avatars: Avatar[]; chosen: number; onChoose: (k: number) => void }) {
+  const [seenRef] = useSeen<HTMLElement>(() => { setPose('waveHero'); say('meet my favourites ♡') })
   return (
-    <section id="models" className="cmods">
+    <section id="models" className="cmods" ref={seenRef}>
       <header><span className="kick">made here · 02 avatars</span><Split className="sh2" text="they started as an idea" /><p>two avatars i made for clients. pick one and it comes with you: you&apos;ll see it born at the end of the process.</p></header>
       {avatars.map((a, k) => <ModelScene key={a.id} a={a} k={k} chosen={chosen === k} onChoose={() => onChoose(k)} />)}
     </section>
@@ -224,6 +348,8 @@ const CH: { w: string; pose: Pose; line: string; time: string; status: string }[
 ]
 // sky from midnight to dawn: [top, horizon]
 const SKY = [['#060009', '#16041a'], ['#0a0212', '#24082a'], ['#14041c', '#3d0c2c'], ['#22082c', '#5c1a40'], ['#3d1446', '#b04a6e'], ['#c96a8c', '#fcd2c0']]
+// light theme: the night only dims to a dusky rose (never a black slab on a light page), then the same dawn
+const SKY_L = [['#7a3a5e', '#a8587a'], ['#7f3d60', '#b26180'], ['#8a4566', '#c06d88'], ['#9c5274', '#d48593'], ['#c27894', '#efaeac'], ['#f3c6d4', '#fde6d8']]
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
 const mix = (a: string, b: string, t: number) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})` }
 const rnd = (k: number) => { const v = Math.sin(k * 12.9898) * 43758.5453; return v - Math.floor(v) }
@@ -232,26 +358,31 @@ const STARS = Array.from({ length: 90 }, (_, k) => ({ x: r2(rnd(k) * 100), y: r2
 
 export function Flow({ avatar, onJoin }: { avatar: Avatar; onJoin: () => void }) {
   const [ref, p] = usePin<HTMLElement>()
+  const light = useLight()
   const n = CH.length
   const x = p * n
   const i = Math.min(n - 1, Math.floor(x))
   const lp = clamp(x - i)
   const active = p > 0 && p < 1
   useEffect(() => { if (active) { setPose(CH[i].pose); say(CH[i].line) } }, [i, active])
+  const f = i === n - 1 ? clamp((lp - 0.1) * 2.2) : 0 // how far the collab has scanned in
   const joined = i === n - 1 && lp > 0.45
   useEffect(() => { if (joined) onJoin() }, [joined, onJoin])
 
   // sky between this chapter and the next
   const nx = Math.min(n - 1, i + 1)
-  const sky = { top: mix(SKY[i][0], SKY[nx][0], lp), hor: mix(SKY[i][1], SKY[nx][1], lp) }
+  const S = light ? SKY_L : SKY
+  const sky = { top: mix(S[i][0], S[nx][0], lp), hor: mix(S[i][1], S[nx][1], lp) }
   const dawn = clamp((p - 0.72) / 0.22)
-  const ink = mix('#fde8ef', '#2b0613', dawn)
+  const ink = mix(light ? '#fff3f7' : '#fde8ef', '#2b0613', dawn)
+  // hand-off to the products: in the last stretch a mist of the page colour rises from the ground, so the stage leaves already in the page's colour
+  const mist = clamp((p - 0.9) / 0.1)
   const d = lp - 0.5
   const wx = -Math.sign(d) * Math.pow(Math.abs(d) * 2, 2.4) * 80
   const wo = 1 - Math.pow(Math.abs(d) * 2, 5)
   return (
     <section ref={ref} id="how" className="cflow">
-      <div className="stage" style={{ '--top': sky.top, '--hor': sky.hor, '--ink': ink, '--p': p } as React.CSSProperties}>
+      <div className="stage" style={{ '--top': sky.top, '--hor': sky.hor, '--ink': ink, '--p': p, '--mist': mist } as React.CSSProperties}>
         <div className="stars" style={{ opacity: clamp(1 - p * 1.5) }}>{STARS.map((s, k) => <i key={k} style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.s, height: s.s, animationDelay: `${s.d}s` }} />)}</div>
         <i className="moon" style={{ top: `${12 + p * 95}%`, opacity: clamp(1 - p * 1.4) }} />
         <i className="sun" style={{ top: `${105 - clamp((p - 0.5) * 2) * 78}%`, opacity: clamp((p - 0.45) * 3) }} />
@@ -268,8 +399,8 @@ export function Flow({ avatar, onJoin }: { avatar: Avatar; onJoin: () => void })
 
         <MascotSlot id="cs-flow" w={300} h={520} shot="full" className="flm" />
         <div className={`newbie ${joined ? 'on' : ''}`} style={{ opacity: i === n - 1 ? 1 : 0 }}>
-          <ModelSlot name={avatar.name} form={i === n - 1 ? clamp((lp - 0.1) * 2.2) : 0} />
-          <span>{avatar.name.toLowerCase()} joined ♡</span>
+          <ModelSlot name={avatar.name} form={f} /> {/* no photo crop here: the real model (buddy3d) is what comes to life; the capsule only stands in while it loads */}
+          {avatar.model && <MascotSlot id="cs-flow-buddy" w={170} h={380} shot="full" twin model={avatar.model} away={f <= 0} className="buddy3d" label="" style={{ '--f': f } as React.CSSProperties} />}
         </div>
 
         <aside className="ticket">
@@ -292,25 +423,70 @@ export function Flow({ avatar, onJoin }: { avatar: Avatar; onJoin: () => void })
 /* ------------------------------------------------------------------ */
 const REVIEWS = [
   { who: '[client one]', what: 'photo set', when: '11/18/2026', text: '[REVIEW TEXT FROM A REAL CLIENT, A SENTENCE OR TWO ABOUT HOW IT FELT]', img: 0 },
-  { who: '[client two]', what: 'avatar edit', when: '11/12/2026', text: '[REVIEW TEXT FROM A REAL CLIENT]', img: 7 },
+  { who: '[client two]', what: 'custom avatar', when: '11/12/2026', text: '[REVIEW TEXT FROM A REAL CLIENT]', img: 7 },
   { who: '[client three]', what: 'custom video', when: '11/02/2026', text: '[A LONGER REVIEW FROM A CLIENT WHO HAD A LOT TO SAY ABOUT THE WHOLE THING]', img: 3 },
   { who: '[client four]', what: 'photo set', when: '10/28/2026', text: '[REVIEW TEXT]', img: 9 },
-  { who: '[client five]', what: 'avatar edit', when: '10/21/2026', text: '[REVIEW TEXT FROM A REAL CLIENT]', img: 5 },
+  { who: '[client five]', what: 'custom avatar', when: '10/21/2026', text: '[REVIEW TEXT FROM A REAL CLIENT]', img: 5 },
   { who: '[client six]', what: 'photo set', when: '10/09/2026', text: '[REVIEW TEXT FROM A REAL CLIENT, SHORT AND SWEET]', img: 8 },
   { who: '[client seven]', what: 'custom video', when: '09/30/2026', text: '[REVIEW TEXT FROM A REAL CLIENT]', img: 1 },
   { who: '[client eight]', what: 'photo set', when: '09/14/2026', text: '[REVIEW TEXT]', img: 10 },
-  { who: '[client nine]', what: 'avatar edit', when: '09/02/2026', text: '[REVIEW TEXT FROM A REAL CLIENT]', img: 6 },
+  { who: '[client nine]', what: 'custom avatar', when: '09/02/2026', text: '[REVIEW TEXT FROM A REAL CLIENT]', img: 6 },
 ]
 export function Constellation() {
   const [cur, setCur] = useState(0)
   const [hold, setHold] = useState<number | null>(null)
   const orbs = useRef<(HTMLButtonElement | null)[]>([])
-  const [ref, seen] = useSeen<HTMLElement>(() => { setPose('readTag'); say('they said nice things ♡') })
+  // The wheel walks the reviews only while the pointer is over the stage (and the stage fills the screen). At the first/last review
+  // the wheel passes through, and a hint says how to get out: move the pointer off the stage and the page scrolls as usual.
+  const ref = useRef<HTMLElement>(null)
+  const [seen, setSeen] = useState(false)
+  const [stuck, setStuck] = useState(false)
   const holdRef = useRef(hold)
   holdRef.current = hold
   const spin = useRef({ ang: 0, vel: 0, drag: false, x: 0 })
   const N = REVIEWS.length
-  const go = (k: number) => { setCur((k + N) % N); setPose('blush') }
+  const curRef = useRef(0)
+  curRef.current = cur
+  const go = (k: number, wrap = true) => {
+    const n = wrap ? (k + N) % N : Math.min(N - 1, Math.max(0, k))
+    if (n === curRef.current) return
+    spin.current.vel += (n - curRef.current) * (Math.PI * 2 / N) * 0.06
+    setCur(n); curRef.current = n; setPose('blush')
+  }
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    let raf = 0, was = false, readyAt = 0, acc = 0, lastStep = 0, hintT: ReturnType<typeof setTimeout> | undefined
+    const tick = () => {
+      raf = 0
+      const r = el.getBoundingClientRect()
+      const on = r.top < innerHeight * 0.5 && r.bottom > innerHeight * 0.5
+      if (on !== was) { was = on; setSeen(on); if (on) { setPose('readTag'); say('they said nice things ♡') } }
+      const full = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) >= innerHeight * 0.9
+      if (!full) readyAt = 0
+      else if (!readyAt) readyAt = performance.now() + 450 // let the scroll that brought you here finish before the wheel is captured
+    }
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(tick) }
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || !readyAt || performance.now() < readyAt || document.documentElement.hasAttribute('data-fast')) return
+      if (!(e.target instanceof Node) || !el.contains(e.target)) return
+      const dir = Math.sign(e.deltaY)
+      const c = curRef.current
+      if (!dir || (dir > 0 && c >= N - 1) || (dir < 0 && c <= 0)) { acc = 0; setStuck(false); return } // ends: the page takes over
+      e.preventDefault()
+      acc += e.deltaY
+      const now = performance.now()
+      if (Math.abs(acc) > 60 && now - lastStep > 420) { go(c + dir, false); acc = 0; lastStep = now }
+      setStuck(true)
+      clearTimeout(hintT)
+      hintT = setTimeout(() => setStuck(false), 2600)
+    }
+    tick()
+    addEventListener('scroll', onScroll, { passive: true })
+    addEventListener('resize', onScroll)
+    addEventListener('wheel', onWheel, { passive: false })
+    return () => { removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); removeEventListener('wheel', onWheel); cancelAnimationFrame(raf); clearTimeout(hintT) }
+  }, [N])
   useEffect(() => {
     let raf = 0, last = performance.now()
     const loop = (now: number) => {
@@ -332,11 +508,6 @@ export function Constellation() {
     return () => cancelAnimationFrame(raf)
   }, [N])
   useEffect(() => {
-    if (!seen || hold !== null) return
-    const t = setInterval(() => setCur((c) => (c + 1) % N), 7000)
-    return () => clearInterval(t)
-  }, [seen, hold, cur, N])
-  useEffect(() => {
     if (!seen) return
     const key = (e: KeyboardEvent) => { if (e.key === 'ArrowRight') go(cur + 1); if (e.key === 'ArrowLeft') go(cur - 1) }
     addEventListener('keydown', key)
@@ -348,7 +519,8 @@ export function Constellation() {
   const up = () => { spin.current.drag = false }
   const r = REVIEWS[cur]
   return (
-    <section ref={ref} id="reviews" className="cstars" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up}>
+    <section ref={ref} id="reviews" className="cstars" style={{ '--n': N } as React.CSSProperties}>
+      <div className="cstick" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up}>
       {REVIEWS.map((x, k) => <i key={k} className={`bgph ${k === cur ? 'on' : ''}`} style={{ backgroundImage: `url(${ALL[x.img % ALL.length]})` }} aria-hidden="true" />)}
       <div className="rhead">
         <span className="kick"># reviews · straight from the server</span>
@@ -373,8 +545,10 @@ export function Constellation() {
         <span>{String(cur + 1).padStart(2, '0')} / {String(N).padStart(2, '0')}</span>
         <button onClick={() => go(cur + 1)} aria-label="next review">→</button>
       </div>
-      <span className="drag" aria-hidden="true">drag to spin</span>
+      <span className="drag" aria-hidden="true">wheel to read · drag to spin</span>
       <MascotSlot id="cs-rev" w={240} h={420} shot="full" className="rvm" />
+      <span className={stuck ? 'rhint on' : 'rhint'} aria-live="polite"><i aria-hidden="true">↓</i>move the cursor off the stage to keep scrolling</span>
+      </div>
     </section>
   )
 }
@@ -414,8 +588,9 @@ export function AskMe({ faq }: { faq: { q: string; a: string; keys: string[] }[]
   }
   const last = log[log.length - 1]
   const asked = new Set(log.map((x) => x.q))
+  const [seenRef] = useSeen<HTMLElement>(() => { setPose('leanIn'); say('go on, ask ♡') })
   return (
-    <section id="faq" className="cask">
+    <section id="faq" className="cask" ref={seenRef}>
       <MascotSlot id="cs-faq" w={340} h={480} shot="bust" className="askm" />
       <div className="col">
         <span className="kick">questions</span>

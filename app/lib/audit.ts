@@ -12,6 +12,7 @@ export type AuditAction =
   | 'commission.move' | 'commission.pay' | 'commission.price' | 'commission.quote' | 'commission.message' | 'commission.preview'
   | 'commission.deliver' | 'commission.ban' | 'commission.note' | 'commission.cancel' | 'commission.config' | 'commission.waitlist'
   | 'fansly.update'
+  | 'collabs.update'
   | 'account.update' | 'account.password'
   | 'webauthn.register' | 'webauthn.delete'
   | 'login.success' | 'login.fail' | 'login.locked'

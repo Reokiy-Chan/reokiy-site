@@ -1,21 +1,38 @@
 'use client'
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { HandPalm, HandGrabbing, ArrowFatLinesUp, ArrowUp } from '@phosphor-icons/react'
 import { reducedMotion } from '../lib/motion'
 import { AGE_TTL, ageFresh } from '../lib/age'
 import { getLoad, onLoad } from '../mascot/progress'
-import { setPose } from '../mascot/director'
+import { gagPose } from '../mascot/flags'
+import { holdPose, getClip } from '../mascot/director'
+import { preloadClips } from '../mascot/clips'
 import { pickVariant } from '../mascot/variant'
 import MascotSlot from './MascotSlot'
 import '../styles/sections/gate.css'
 
+const SMOOTH = 'cubic-bezier(.22,.61,.36,1)' // glass act: a continuous ease-out, no overshoot
 const BACK = 'cubic-bezier(.34,1.56,.64,1)'
 /** where the glass slot starts per act variant (knock, press, wave-peek: a double-width slot slid in from the right edge) */
-const GLASS_FROM = ['scale(.35) translateY(30%)', 'scale(.35) translateY(30%)', 'translateX(35%)']
+// she rises from below the glass: at the start only her head and hands show over the bottom edge
+const GLASS_FROM = ['translateY(88%)', 'translateY(88%)', 'translateY(88%)']
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+/** ms left of the one-shot clip the pose just started (0 for a loop / no clip): the glass act waits for the recorded gesture to finish instead of cutting it after a fixed 0.5-2 s. */
+const clipLeft = async (cap = 8000): Promise<number> => {
+  await sleep(250) // the pose picks its clip asynchronously
+  const s = getClip()
+  const c = s?.clips[0]
+  if (!c) return 0 // one full pass even if the variant loops: the side-peek wave plays once, then she centres
+  return Math.min(cap, Math.max(0, ((c.frames - 1) / c.fps) * 1000 - 250 - 300))
+}
+
+/** Debug switch: NEXT_PUBLIC_AGE_ALWAYS_ASK=1 always asks and never remembers. Unset = the normal 30-minute memory. (Inlined at build time.) */
+const ALWAYS_ASK = process.env.NEXT_PUBLIC_AGE_ALWAYS_ASK === '1'
 
 /** True when the gate may be skipped: no ?gate, and the rk-age timestamp (or the rk_age cookie) is under 30 minutes old. */
 export function ageRemembered(): boolean {
+  if (ALWAYS_ASK && !location.search.includes('skipage')) return false // ?skipage: my test scripts, which pre-seed the memory
   if (location.search.includes('gate')) return false
   try {
     const t = +(localStorage.getItem('rk-age') ?? 0)
@@ -31,10 +48,12 @@ export function ageRemembered(): boolean {
 export function setAgeCookie() {
   let left = AGE_TTL
   try { const t = +(localStorage.getItem('rk-age') ?? 0); if (t) left = Math.max(1, AGE_TTL - (Date.now() - t)) } catch {} // restoring: keep the original expiry
-  try { document.cookie = 'rk_age=1; max-age=' + Math.ceil(left / 1000) + '; path=/; SameSite=Lax' + (process.env.NODE_ENV === 'production' ? '; Domain=.reokiy.com' : '') } catch {}
+  try { document.cookie = 'rk_age=1; max-age=' + Math.ceil(left / 1000) + '; path=/; SameSite=Lax' + (process.env.NODE_ENV === 'production' ? '; Secure; Domain=.reokiy.com' : '') } catch {}
 }
 
 function remember() {
+  if (ALWAYS_ASK) return
+  if (typeof window !== 'undefined' && window.name === 'animlab') return // the studio preview must always show the alert: it presses «yes» for the glass poses and must not make the page skip the gate afterwards
   try { localStorage.setItem('rk-age', String(Date.now())) } catch {}
   setAgeCookie()
 }
@@ -44,11 +63,21 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
   const sign = useRef<HTMLDivElement>(null)
   const mascot = useRef<HTMLDivElement>(null)
   const [out, setOut] = useState(false)
+  const [, setVp] = useState(0) // the glass slot is sized from innerWidth/innerHeight at render: re-render when the window changes, or she stays in a stale-sized slot (off to one side, cut at the old height)
+  useEffect(() => {
+    let raf = 0
+    const on = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setVp((n) => n + 1)) }
+    window.addEventListener('resize', on)
+    return () => { window.removeEventListener('resize', on); cancelAnimationFrame(raf) }
+  }, [])
   const [denied, setDenied] = useState(false)
   const [gone, setGone] = useState(false)
   const [glass, setGlass] = useState(false)
   const [cue, setCue] = useState(false)
   const [hurry, setHurry] = useState(false)
+  const [held, setHeld] = useState(false) // she is being held by the pointer (glass act)
+  const bub = useRef<HTMLDivElement>(null)
+  const [flown, setFlown] = useState(false) // the sign card has finished flying away
   const [smudges, setSmudges] = useState<number[]>([])
   const gv = useRef(0) // glass act variant: 0 knock, 1 press, 2 wave-peek
   const alive = useRef(true)
@@ -88,10 +117,9 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
     alive.current = true
     later(() => setSignIn(true), 6000)
     const gm = document.getElementById('gm')
+    // the glass act's clips are fetched while the visitor reads the question
+    later(() => { preloadClips(['holdSign', 'leanSign', 'leanIn', 'tapGlass', 'pressGlass', 'waveGlass', 'flail@gag:agegate', 'rubHead@gag:herofall', 'waveHero@gag:herofall', 'waveHero@hero:iris']).catch(() => {}) }, 1500)
     let settled = false
-    const hop = () => {
-      if (mascot.current) play(mascot.current, [{ transform: 'none' }, { transform: 'translateY(-26px) scale(.96,1.04)' }, { transform: 'none' }], { duration: 420, easing: BACK })
-    }
     const check = (l: ReturnType<typeof getLoad>) => {
       if (used.current || settled || !gm) return
       if (l.state === 'off' || l.reduced) {
@@ -103,13 +131,14 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
         setSignIn(true)
         play(gm, [{ transform: 'translateY(110%)' }, { transform: 'none' }], { duration: 700, easing: BACK })
         gm.style.opacity = '1'
-        setPose(pickVariant('gate', 2) ? 'leanSign' : 'holdSign')
+        const signPose = pickVariant('gate', 2) ? 'leanSign' : 'holdSign'
+        gagPose('gag:agegate', signPose)
         later(() => {
           if (used.current) return
+          if (document.documentElement.dataset.frozen) return // «Pausar web» in the studio: nothing happens on its own
           if (!matchMedia("(min-width:768px)").matches) return
           setHurry(true)
-          hop()
-          idle.current = setInterval(hop, 4000)
+          gagPose('gag:agegate-hurry', signPose) // its own action: it only animates if you give it its own slot (or the pose's is shared)
         }, 8000)
       }
     }
@@ -128,18 +157,48 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
     if (signIn) yesBtn.current?.focus({ preventScroll: true })
   }, [signIn])
 
+  // «hurry up» sits beside her head wherever the pose's framing put her (the slot box is not where she is drawn)
+  useEffect(() => {
+    const b = bub.current
+    if (!hurry || !b) return
+    let raf = 0
+    const tick = () => {
+      const h = (window as unknown as { __mascot?: { headPx?: () => { x: number; y: number } | null } }).__mascot?.headPx?.()
+      if (h) {
+        const x = Math.max(8, Math.min(innerWidth - b.offsetWidth - 8, h.x - b.offsetWidth - 96))
+        const y = Math.max(8, Math.min(innerHeight - b.offsetHeight - 8, h.y - b.offsetHeight - 70))
+        b.style.translate = `${x}px ${y}px`
+        b.style.visibility = 'visible'
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => cancelAnimationFrame(raf)
+  }, [hurry, glass, denied])
+
   const launch = (vx = 0, vy = -1, instant = false) => {
     if (launched.current || !alive.current) return
     launched.current = true
     setCue(false)
-    setPose("flail")
+    if (window.name === 'animlab') holdPose(null) // studio: the pose it forced must not swallow the launch's aspavientos
+    gagPose('gag:agegate', "flail")
     setSmudges([])
     ;(document.activeElement as HTMLElement | null)?.blur?.()
     const g = document.getElementById('gglass')
     if (instant || !g) return pass()
     const dir = Math.sign(vx) || 1
     const x = Math.max(-2, Math.min(2, vx)) * 400
-    play(g, [{ transform: 'none' }, { transform: `translate(${x}px, -140vh) rotate(${dir * 540}deg) scale(.6)` }], { duration: 700, easing: 'cubic-bezier(.3,-0.3,.7,.4)' }).then((ok) => ok && pass())
+    // thrown, not walked off: she plays the launch clip up front without moving (same framing as the glass act); halfway through the throw takes her up, a bit smaller, as if tossed into the air
+    play(
+      g,
+      [
+        { transform: 'none', offset: 0 },
+        { transform: 'none', offset: 0.28, easing: 'cubic-bezier(.45,0,.9,.55)' },
+        { transform: `translate(${x * 0.15}px, -22vh) scale(.92)`, offset: 0.6, easing: 'cubic-bezier(.3,0,.9,.6)' },
+        { transform: `translate(${x}px, -140vh) rotate(${dir * 12}deg) scale(.7)`, offset: 1 },
+      ],
+      { duration: 1100 },
+    ).then((ok) => ok && pass())
   }
 
   // the fourth-wall act: she leans into the glass (knocks, presses her palms, or waves in from the side), then waits to be flicked
@@ -150,45 +209,42 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
     const v = (gv.current = pickVariant('glass', 3))
     // no auto-launch (owner's call): she waits until the visitor flicks her or presses "launch her"
     ;(async () => {
-      setPose('leanIn')
+      gagPose('gag:agegate', 'leanIn')
       for (let i = 0; i < 50 && live && !g.classList.contains('has-3d'); i++) await sleep(20) // let the canvas swap to the glass framing
       if (!live) return
       if (v === 2) {
-        await play(g, [{ transform: GLASS_FROM[2] }, { transform: 'translateX(15%)' }], { duration: 600, easing: BACK })
+        await play(g, [{ transform: GLASS_FROM[2] }, { transform: 'translateX(15%)' }], { duration: 700, easing: SMOOTH })
         if (!live || launched.current) return
-        setPose('waveGlass')
-        await sleep(2000)
+        gagPose('gag:agegate', 'waveGlass')
+        await sleep(Math.max(1500, await clipLeft()))
         if (!live || launched.current) return
-        setPose('leanIn')
-        await play(g, [{ transform: 'translateX(15%)' }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.45,0,.2,1)' })
+        gagPose('gag:agegate', 'leanIn')
+        await play(g, [{ transform: 'translateX(15%)' }, { transform: 'none' }], { duration: 1100, easing: SMOOTH })
         if (!live || launched.current) return
+        gagPose('gag:agegate', 'tapGlass') // centred: she keeps knocking (its loop) like the centre variant, instead of freezing in the lean-in breath
         setCue(true)
         return
       }
-      await play(g, [{ transform: GLASS_FROM[v] }, { transform: 'none' }], { duration: 650, easing: BACK })
+      await play(g, [{ transform: GLASS_FROM[v] }, { transform: 'none' }], { duration: 900, easing: SMOOTH })
       if (!live || launched.current) return
       await sleep(150)
       if (v === 1) {
-        setPose('pressGlass')
+        gagPose('gag:agegate', 'pressGlass')
         await sleep(700)
         if (!live || launched.current) return
-        setSmudges([0, 1])
-        await sleep(1500)
+        await sleep(1500) // (no palm prints: they never landed under her hands)
         if (!live || launched.current) return
         setCue(true) // stays pressed to the glass while the cue shows
         return
       }
-      setPose('tapGlass')
+      gagPose('gag:agegate', 'tapGlass')
       for (let i = 0; i < 2; i++) {
         await sleep(i ? 190 : 60)
         if (!live || launched.current) return
         if (gate.current) play(gate.current, [{ transform: 'none' }, { transform: 'translate(-6px,3px)' }, { transform: 'translate(5px,-3px)' }, { transform: 'none' }], { duration: 120 })
         setSmudges((s) => [...s, i])
       }
-      await sleep(200)
-      if (!live || launched.current) return
-      setPose('leanIn')
-      setCue(true)
+      setCue(true) // the knock keeps looping (its variant is a loop) until she is thrown
     })()
     return () => {
       live = false
@@ -206,17 +262,24 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
     remember()
     clearInterval(idle.current)
     setHurry(false)
-    const l = getLoad()
-    const three = l.state === 'ready' && !l.reduced && !reducedMotion()
+    let l = getLoad()
+    let three = l.state === 'ready' && !l.reduced && !reducedMotion()
     if (!reducedMotion()) {
-      await play(sign.current!, [{ transform: 'none' }, { transform: 'translate(60vw,-60vh) rotate(160deg)' }], { duration: 700, easing: 'cubic-bezier(.5,-0.4,.7,.6)' })
+      // the card flies off while the glass act already starts (no ~0.7 s dead gap between «yes» and her coming forward)
+      const fly = play(sign.current!, [{ transform: 'none' }, { transform: 'translate(60vw,-60vh) rotate(160deg)' }], { duration: 700, easing: 'cubic-bezier(.5,-0.4,.7,.6)' }).then((ok) => { if (alive.current) setFlown(true); return ok })
+      // the models are still preloading: wait for them (the card is already flying) instead of skipping the glass act and the launch (up to 40 s)
+      for (let i = 0; i < 400 && alive.current && getLoad().state === 'loading'; i++) await sleep(100)
       if (!alive.current) return
-      if (three) {
-        if (getLoad().state !== 'ready') return pass()
+      l = getLoad()
+      three = l.state === 'ready' && !l.reduced && !reducedMotion()
+      if (three && getLoad().state === 'ready') {
         yesBtn.current?.blur()
-        setGlass(true) // the gm slot hides in the same render
+        setGlass(true) // the gm slot stays: the stage flies her from the sign to the glass
         return
       }
+      await fly
+      if (!alive.current) return
+      if (three) return pass()
       await play(
         mascot.current!,
         [{ transform: 'none' }, { transform: 'scale(1.15,.85)' }, { transform: 'translateY(-30px) scale(.9,1.1)' }, { transform: 'none' }],
@@ -235,30 +298,80 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
     later(() => (location.href = 'https://www.google.com'), 1600)
   }
 
-  // flick: the last 120 ms of the drag decide the throw
+  // grab and flick: she follows the pointer while held (individual translate/rotate/scale properties, so they never fight the
+  // transform animations of the entrance and the launch), reacts at once, springs back when let go, and the throw starts from where she was held.
+  const glassEl = () => document.getElementById('gglass')
+  const restPose = () => (gv.current === 1 ? 'pressGlass' : gv.current === 2 ? 'tapGlass' : 'tapGlass')
+  const follow = (dx: number, dy: number) => {
+    const g = glassEl()
+    if (!g) return
+    g.style.transition = 'none'
+    g.style.translate = `${dx * 0.7}px ${dy * 0.7}px`
+    g.style.rotate = `${Math.max(-9, Math.min(9, dx * 0.03))}deg`
+    g.style.scale = '1.03'
+  }
+  const settle = () => {
+    const g = glassEl()
+    if (!g) return
+    g.style.transition = 'translate .45s cubic-bezier(.34,1.56,.64,1), rotate .45s cubic-bezier(.34,1.56,.64,1), scale .3s ease'
+    g.style.translate = ''
+    g.style.rotate = ''
+    g.style.scale = ''
+  }
+  const hover = (on: boolean) => {
+    const g = glassEl()
+    if (!g || down.current) return
+    g.style.transition = 'scale .25s ease'
+    g.style.scale = on ? '1.015' : ''
+  }
   const pd = (e: RPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !e.isPrimary) return
     try { e.currentTarget.setPointerCapture(e.pointerId) } catch {}
     down.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
     samples.current = [{ t: e.timeStamp, x: e.clientX, y: e.clientY }]
+    setHeld(true) // hides the cue visuals; the hit area must stay mounted or the pointer capture is lost
+    gagPose('gag:agegate', 'flail') // held: she reacts the instant you touch her
+    follow(0, 0)
   }
   const pm = (e: RPointerEvent<HTMLDivElement>) => {
     if (!down.current || e.pointerId !== down.current.id) return
     const s = samples.current
     s.push({ t: e.timeStamp, x: e.clientX, y: e.clientY })
     while (s.length > 1 && e.timeStamp - s[0].t > 120) s.shift()
+    const dx = e.clientX - down.current.x
+    const dy = e.clientY - down.current.y
+    follow(dx, dy)
+    // dragged most of the way up: no need to wait for the release, she goes
+    if (dy < -innerHeight * 0.32 && window.name !== 'animlab') {
+      down.current = null
+      setHeld(false)
+      const a = s[0]
+      const dt = Math.max(1, e.timeStamp - a.t)
+      launch((e.clientX - a.x) / dt, Math.min(-0.6, (e.clientY - a.y) / dt))
+    }
   }
-  const pc = () => { down.current = null } // a cancelled gesture never launches
+  const letGo = () => {
+    setHeld(false)
+    if (launched.current) return
+    settle()
+    gagPose('gag:agegate', restPose())
+  }
+  const pc = () => { if (down.current) { down.current = null; letGo() } } // a cancelled gesture never launches
   const pu = (e: RPointerEvent<HTMLDivElement>) => {
     const d = down.current
     if (!d || e.pointerId !== d.id) return
     down.current = null
-    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return launch(0, -1)
+    const studio = window.name === 'animlab'
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) { setHeld(false); return studio ? letGo() : launch(0, -1) } // studio: a tap never launches her (only the button or a real upward flick)
     const a = samples.current[0]
     const dt = Math.max(1, e.timeStamp - a.t)
     const vx = (e.clientX - a.x) / dt
     const vy = (e.clientY - a.y) / dt
-    if (vy < -0.5) launch(vx, vy)
+    const up = d.y - e.clientY // how far up she was dragged
+    if ((vy < -0.3 || up > innerHeight * 0.14) && (!studio || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 60)) {
+      setHeld(false)
+      launch(vx, Math.min(vy, -0.6))
+    } else letGo()
   }
 
   if (gone) return null
@@ -274,12 +387,12 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
           w={380}
           h={560}
           className="gm"
+          away={glass} /* out of the stage's pick in the glass phase (it stays mounted, no cut): keeping it pickable made her ping-pong between the two slots */
           label={<>3D mascot<br />holding the sign</>}
           bodyRef={mascot}
-          style={{ position: 'relative', opacity: hidden0.current ? 0 : undefined, display: glass ? 'none' : undefined }}
+          style={{ position: 'relative', opacity: hidden0.current ? 0 : undefined }} /* stays mounted in the glass phase: she flies from here to the glass slot, no cut */
         />
-        {hurry && !glass && !denied && <div className="gbub" role="status">hurry up ♡</div>}
-        <div className={signIn ? 'gsign in' : 'gsign'} id="gsign" ref={sign} style={glass || !signIn ? { visibility: 'hidden' } : undefined}>
+        <div className={signIn ? 'gsign in' : 'gsign'} id="gsign" ref={sign} style={(glass && flown) || !signIn ? { visibility: 'hidden' } : undefined}>
           {denied ? (
             <>
               <h3>bye bye ♡</h3>
@@ -287,14 +400,14 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
             </>
           ) : (
             <>
-              <span className="kick">hold up ✋</span>
+              <span className="kick"><HandPalm weight="fill" size={18} aria-hidden /> hold up</span>
               <h3>This place is<br />18+ only.</h3>
               <p>Lewd elf content ahead. Are you old enough to come in?</p>
               <div className="gbtns">
                 <button className="btnp" id="gyes" ref={yesBtn} onClick={yes}>yes, I’m 18+ ♡</button>
                 <button className="gno" id="gno" onClick={no}>no, get me out</button>
               </div>
-              <small>We’ll remember your answer on this device for 30 minutes.</small>
+              <small>By clicking Yes, you accept our cookie policy [read here]</small>
             </>
           )}
         </div>
@@ -302,14 +415,18 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
       {glass && (
         <MascotSlot id="gglass" intro shot="glass" w={innerWidth * (wide ? 2 : 1)} h={innerHeight} label="" style={{ transform: GLASS_FROM[pickVariant('glass', 3)], left: wide ? -innerWidth / 2 : undefined }} />
       )}
-      {glass && <div id="gglass-hit" onPointerDown={pd} onPointerMove={pm} onPointerUp={pu} onPointerCancel={pc} />}
+      {hurry && !glass && !denied && createPortal(<div className="gbub" ref={bub} role="status">hurry up ♡</div>, document.body) /* body: above her canvas (z 600), which the gate's own stacking context cannot beat */}
+      {glass && cue && <div id="gglass-hit" className={held ? 'held' : undefined} onPointerDown={pd} onPointerMove={pm} onPointerUp={pu} onPointerCancel={pc} onPointerEnter={() => hover(true)} onPointerLeave={() => hover(false)} />}
       {glass &&
         createPortal(
           <div id="gate-fx" role="dialog" aria-modal="true" aria-label="Launch her">
             {smudges.map((k) => <i key={k} className={`smudge ${gv.current === 1 ? 'p' : 's'}${k}`} />)}
-            {cue && (
+            {cue && !held && (
               <>
-                <span className="gcue" role="status" aria-live="polite">flick her away ↑</span>
+                <span className="gcue" role="status" aria-live="polite">grab her and flick her up <ArrowUp weight="bold" size={20} aria-hidden style={{ verticalAlign: '-3px' }} /></span>
+                <span className="gring" aria-hidden="true" />
+                <span className="ghint" aria-hidden="true"><i><HandGrabbing weight="fill" size={34} /></i><b><ArrowFatLinesUp weight="fill" size={30} /></b><u>drag up</u></span>
+
                 <button className="btnp glaunch" ref={launchBtn} onClick={() => launch(0, -1)}>launch her</button>
               </>
             )}

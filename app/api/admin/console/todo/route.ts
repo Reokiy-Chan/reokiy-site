@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { gate } from '@/app/lib/admin-guard'
 import { getSession } from '@/app/lib/auth'
 import { addTodo, deleteTodo, listTodo, setTodoDone } from '@/app/lib/todo'
 
@@ -12,8 +13,8 @@ async function body(req: NextRequest): Promise<any | null> {
 }
 
 export async function POST(req: NextRequest) {
-  const s = await getSession(req)
-  if (!s || s.setup) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
+  const s = await gate(req)
+  if (s instanceof NextResponse) return s
   const b = await body(req)
   if (!b || typeof b.label !== 'string') return bad()
   const r = await addTodo(b.label)
@@ -22,8 +23,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const s = await getSession(req)
-  if (!s || s.setup) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
+  const s = await gate(req)
+  if (s instanceof NextResponse) return s
   const b = await body(req)
   if (!b || typeof b.id !== 'string' || typeof b.done !== 'boolean') return bad()
   if (!(await setTodoDone(b.id, b.done))) return NextResponse.json({ error: 'not found' }, { status: 404 })
@@ -31,8 +32,8 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const s = await getSession(req)
-  if (!s || s.setup) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
+  const s = await gate(req)
+  if (s instanceof NextResponse) return s
   const b = await body(req)
   if (!b || typeof b.id !== 'string') return bad()
   if (!(await deleteTodo(b.id))) return NextResponse.json({ error: 'not found' }, { status: 404 })

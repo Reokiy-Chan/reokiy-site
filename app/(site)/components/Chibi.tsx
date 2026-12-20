@@ -8,8 +8,10 @@ const FX: Record<Personality, string> = { sit: '♪', lie: 'z', fall: '✦ ✧ �
 /**
  * Capsule placeholder for a 3D chibi. Positioned by its personality class against its host
  * (the info box for sit/fall/run/hang, the photo grid for lie/peek). Click = poke.
+ * `mini` = the model slug of the open sheet: the stage then draws a 3D chibi of it inside the capsule (desktop, quality allowing)
+ * and the capsule's CSS habit and poke keep moving it.
  */
-export default function Chibi({ name, personality, onPoke }: { name: string; personality: Personality; onPoke?: () => void }) {
+export default function Chibi({ name, personality, mini, onPoke }: { name: string; personality: Personality; mini?: string; onPoke?: () => void }) {
   const root = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -34,7 +36,7 @@ export default function Chibi({ name, personality, onPoke }: { name: string; per
     </div>
   )
   return (
-    <div ref={root} className={`chibi p-${personality}`} title="poke" onClick={poke}>
+    <div ref={root} className={`chibi p-${personality}`} title="poke" onClick={poke} data-mini={mini}>
       <span className="fx">{FX[personality]}</span>
       {personality === 'run' ? <div className="trk">{body}</div> : body}
     </div>

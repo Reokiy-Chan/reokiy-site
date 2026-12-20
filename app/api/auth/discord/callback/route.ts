@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { safeReturnTo } from '@/app/lib/commissions/session'
-import { DISCORD_STATE_COOKIE, discordConfigured, redirectUri, unpackState, setClientCookie, withAuthError, type AuthErr } from '@/app/lib/commissions/discord'
+import { DISCORD_STATE_COOKIE, originOf, discordConfigured, redirectUri, unpackState, setClientCookie, withAuthError, type AuthErr } from '@/app/lib/commissions/discord'
 
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get('code')
   const state = req.nextUrl.searchParams.get('state')
   let saved: { state: string; returnTo: string } | null = null
   try { saved = JSON.parse(req.cookies.get(DISCORD_STATE_COOKIE)?.value ?? '') } catch {}
-  // cookie missing (other host / blocked): fall back to the signed state that travelled through Discord
-  if (!saved) { const u = unpackState(state); if (u) saved = { state: state!, returnTo: u.returnTo } }
+  // The state cookie (set on this browser when the flow started) is mandatory: a signed state alone is not bound to a browser (login CSRF).
+  // The signed state is only used to know where to send the error back to.
+  const errTo = saved?.returnTo ?? unpackState(state)?.returnTo
   const back = (err: AuthErr) => {
-    const to = withAuthError(safeReturnTo(saved?.returnTo), err)
-    const res = NextResponse.redirect(to.startsWith('/') ? new URL(to, req.url) : new URL(to))
+    const to = withAuthError(safeReturnTo(errTo), err)
+    const res = NextResponse.redirect(to.startsWith('/') ? new URL(to, originOf(req)) : new URL(to))
     res.cookies.delete(DISCORD_STATE_COOKIE)
     return res
   }
@@ -27,11 +28,11 @@ export async function GET(req: NextRequest) {
       client_secret: process.env.DISCORD_CLIENT_SECRET!,
       grant_type: 'authorization_code',
       code,
-      redirect_uri: redirectUri(req.nextUrl.origin),
+      redirect_uri: redirectUri(originOf(req)),
     }),
   }).catch(() => null)
   if (!tokenRes?.ok) {
-    console.error('[discord] token exchange failed', tokenRes?.status, await tokenRes?.text().catch(() => ''), '(is this redirect URL registered exactly? ' + redirectUri(req.nextUrl.origin) + ')')
+    console.error('[discord] token exchange failed', tokenRes?.status, await tokenRes?.text().catch(() => ''), '(is this redirect URL registered exactly? ' + redirectUri(originOf(req)) + ')')
     return back('failed')
   }
   const { access_token } = (await tokenRes.json()) as { access_token: string }
@@ -52,7 +53,7 @@ export async function GET(req: NextRequest) {
   }
 
   const rt = safeReturnTo(saved.returnTo)
-  const res = NextResponse.redirect(rt.startsWith('/') ? new URL(rt, req.url) : new URL(rt))
+  const res = NextResponse.redirect(rt.startsWith('/') ? new URL(rt, originOf(req)) : new URL(rt))
   setClientCookie(res, { id: me.id, name: me.global_name || me.username, avatar: me.avatar })
   res.cookies.delete(DISCORD_STATE_COOKIE)
   return res

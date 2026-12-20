@@ -1,40 +1,39 @@
 import { art } from './art'
 
+/** Only two kinds exist on the board: photo shoot and video. */
+export type CollabKind = 'photo shoot' | 'video'
+
 export interface Collaborator {
   name: string
   handle: string
-  kind: string
+  kind: CollabKind
   avatar: string
   links: { label: string; href: string }[]
+  /** How many collabs together, and since when (the sticky note). */
+  times: number
+  since: number
+  /** Her handwritten one-liner on the sticky note. The heart of the board: needs real copy. */
+  note: string
+  /** Reserved: id of the 3D hat she throws on this person (the detective hat model comes later). Nothing reads it yet. */
+  hat?: string
 }
 
-/** Bubble layout inside the cloud: [x %, y %, diameter px]. One entry per collaborator. */
-export const SPOTS: [number, number, number][] = [
-  [22, 48, 96], [33, 28, 80], [44, 50, 110], [55, 30, 84], [66, 46, 100], [77, 40, 76],
-  [30, 68, 72], [50, 74, 80], [70, 68, 74], [38, 40, 60], [60, 58, 62], [84, 58, 66],
-  [26, 32, 58], [46, 20, 64], [64, 18, 66], [80, 24, 60], [16, 58, 58], [88, 42, 54],
-  [56, 44, 50], [40, 62, 54], [74, 54, 50], [52, 34, 48], [34, 54, 46], [62, 72, 52],
-]
+export const KINDS: CollabKind[] = ['photo shoot', 'video']
+export const KIND_PLURAL: Record<CollabKind, string> = { 'photo shoot': 'photo shoots', video: 'videos' }
 
-const KINDS = ['photo shoot', 'video', 'stream', 'world']
-const SOCIALS = [['X', 'Twitch'], ['X', 'YouTube'], ['Fansly'], ['X', 'Discord'], ['X'], ['YouTube', 'X'], ['Twitch'], ['X', 'Fansly']]
-const IMGS = [5, 6, 3, 4, 1, 2, 7]
+// PLACEHOLDERS (names, handles, notes and links are invented in the mockup): replace with the real collaborators.
+// The board pins the first 12 around her photo; the "everyone" drawer and the phone list take any number.
+const NAMES = ['mochi', 'kuro', 'yuzu', 'lumi', 'peach', 'nyx', 'sora', 'bunbun', 'hana', 'vex', 'kiri', 'momo', 'rin', 'tofu', 'juniper', 'ash', 'pip', 'nekomata', 'cinder', 'plum', 'koi', 'waffles', 'echo', 'saffron']
+const SOCIALS = [['x', 'twitch'], ['x', 'youtube'], ['fansly'], ['x', 'discord'], ['x'], ['youtube', 'x'], ['twitch'], ['x', 'fansly']]
+const NOTES = ['best lighting she ever stole', 'edits faster than she blinks', 'shot till 4am. every time', 'the rooftop set ♡', 'brought snacks to a 6h shoot', 'the blooper reel is longer than the video', 'laughed so hard the mic clipped', 'found the best angle first', 'the pastel set. iconic', 'music video, take 47', 'owes her a rematch', 'made the rain shader', 'the mirror shot. you know the one', 'still has the outtakes', 'co-directed chaos, 10/10', 'cozy cabin set', 'first ever collab ♡', 'cried at the ending. both of them', 'the karaoke incident', 'spooky shoot. she screamed', 'late night photo walk', 'one take. one!', 'one more take, she said. twelve takes later', 'lent her a hat (this hat)']
 
-
-/** Placeholders until the real collaborators are filled in. */
-export const COLLABORATORS: Collaborator[] = SPOTS.map((_, i) => ({
-  name: `Friend ${i + 1}`,
-  handle: `@friend${i + 1}`,
+export const COLLABORATORS: Collaborator[] = NAMES.map((n, i) => ({
+  name: n,
+  handle: '@' + n + (i % 3 ? '.vr' : ''),
   kind: KINDS[i % KINDS.length],
-  avatar: art(IMGS[i % IMGS.length] + i * 3),
+  avatar: art(i * 4 + 1),
   links: SOCIALS[i % SOCIALS.length].map((label) => ({ label, href: '#' })),
+  times: 1 + ((i * 7) % 5),
+  since: 2023 + (i % 3),
+  note: NOTES[i],
 }))
-
-export const COLLAB_CAPTIONS = [
-  'Walks in, humming.',
-  'Stops. Finger on chin… hmm.',
-  'Little thoughts pop out of her head…',
-  '…and the cloud inflates!',
-  'Friends pop in one by one. Hover them ♡',
-]
-export const COLLAB_CHIPS = ['scroll ↓', 'thinking…', 'thinking…', '✧', 'hover a bubble']

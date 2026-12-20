@@ -11,10 +11,10 @@ test('a per-unit price and an option price update, the rest stays', () => {
   assert.ok(r.ok)
   assert.equal(r.value[0].fields.find((f) => f.id === 'qty')!.number!.eachCents, 450)
   assert.equal(r.value[0].fields.find((f) => f.id === 'qty')!.number!.max, 20)
-  const o = applyFieldPrices(edit, [{ id: 'opts', options: [{ id: 'sps', priceCents: 2200 }] }])
+  const o = applyFieldPrices(edit, [{ id: 'opts', options: [{ id: 'physbones-tuning', priceCents: 2200 }] }])
   assert.ok(o.ok)
   const opts = o.value[0].fields.find((f) => f.id === 'opts')!.options!
-  assert.equal(opts.find((x) => x.id === 'sps')!.priceCents, 2200)
+  assert.equal(opts.find((x) => x.id === 'physbones-tuning')!.priceCents, 2200)
   assert.equal(opts.find((x) => x.id === 'face-tracking')!.priceCents, 2500)
 })
 

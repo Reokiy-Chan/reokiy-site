@@ -1,38 +1,71 @@
-- [x] siento que en nuestro flujo de animación sigue teletransportándose, probablemente sea por tema de guión. El mayor salto lo noto cuando termina la pantalla de carga, que la mascota cae abajo pero luego aparece arriba, de alguna forma uisiera arreglar ese error de consistencia
-- [x] quiero que las letras engan físicas cuando la mascota salte
-- [x] las pelotas pesan demasiado
-- [x] error detallado en la captura de pantalla adjunta con la conversación, este se presenta en la sección de trayectoria
-- [x] en la sección de collabs, la bola contnua su animación como si nada incluso si scroleas mas
-- [x] encuentro un poco raro que para que la mascota cambie la estadísitca tengas que parar el scroll en un momento super preciso, preferiría que de alguna manera esto fuera ligeramente dirigido si scrleas despacio pero que se skipee si lo haces rapido
-- [x] otra captura adjunta, esta vez en el escritorio de la sección de comisiones de /, en el cual se puede ver que parte del cuerpo de la mascota esta desvanecido, cuando debería de verse tras el escritorio, sin devanecerse asi. La solución sería o bajarla un poco o hacerla un pelin mas grande
-- [x] quiero que desde el panel de administrador se pueda ajustar los precios de todas las comisiones, y que se actualizen en tiempo real tanto en la página /, en su secci´ñon de comisiones como en su subpagina commisions
-- [x] quiero poder crear promociones especiales cuando quiera, que agreguen descuentos o aparezcan popups cuando los usuarios entren regalandoles codigos para imagenes o descuentos. Todo esto configurable: preguntame si tienes dudas
-- [x] te falat agregar la mascota cuando haces redeem a un codigo
-- [x] creo que falta por implementar el sistema de raffles
-- [~] continua trabajando en el panel de administración y en los sistemas restantes (parcial: salas rewards, accounts, calendar, security y crew hechas; falta alarmas Discord/push, caducidad y log de canjes, cuentas Discord reales)
-- [x] en la subpagina de commisions, falta por actualizar la sección de ordering para que los pasos sean los mismos
-- [x] al darle a requesta a photo la pagina parece recargarse, cuando debería de mostrarse el popup
-- [~] al darle a la foto de perfil en el subdominio de comisión, la pagina se congela completamente, y luego hay que darle otra vez (parcial: arreglado el congelado por render de la gemela; verificado sin freeze con /api/me simulado)
-- [x] la página debería de mostrar el aviso de +18 una vez cada 30 minutos, de esa forma el usuario no tiene que darle que si todo el rato, solo si refresca la pagina tras 30 minutos
-- [x] cuando cierras la sesión con tu cuenta, la página se recarga
-- [x] cuando le doy click a sign in, se recarga la pagina
-- [x] en public tienes carpetas de personajes, puedes usarlas por toda la web y asignalas especificamente por carpetas para la pagina de cada pesonaje en /
-- [~] ahora la mascota esta muy baja, que muestre un poquito mas de cuerpo en la sección de la tienda del mostrador (CSS hecho: sube 1.5vh; falta verificar visualmente)
+# Pendiente (tuyo)
 
-- [x] al iniciar sesión, la pagina vuelve a recargarse
-- [x] las nuevas imagenes no se usan en carrouseles, imagenes de ejemplo, etc. Propágalas por toda la web y por la de comisiones
-- [x] agrega una pantalla o barra de carga al panel de login
-- [x] quiero que cuando escribamos la contrasñea, la mascota mire para otro lado
-- [~] en la sección de rewards del panel de admin, me gustaría poder personalizar la giftbox o la scratchcard. Y que en lugar de elegirlos asi se elijan en un popup con un grid con ellos porque en el futuro vamos a meter muchos mas, cada uno de estoe elementos tendrá en la esuqinita superior una ruedita como de ajustes que si le das te permite personalizarlos (parcial: popup+ajustes hechos; el popup del sitio solo lee 2 colores)
-- [x] si por ejemplo seleccionamos descuento n el panel de admin, quiero que si un campo no es necesario, se oculte
-- [~] cuando entras en el panel de admin de commisions, aparece esto "can't reach the server, retrying" (causa: cuentas admin sin permiso commissions; ahora muestra el motivo real. Falta dar el permiso en crew & alerts)
-- [x] como en la captura que te adjunte, se ve el panl de estadisticas de admin un poco mal
-- [x] falta implementar la mascota en el panel de admin     
-- [x] elimina el panel de contrl legacy completamente (hecho; quedan fuera live schedule, push, env-check)
-- [x] agrega un popup en el panel de admin para configurar la cuenta de administrador
-- [x] la pagina web tiende a congelarse mucho, sobre todo al principio durante el cartel de +18. Esto tambien ocurre en el sitio de comissions, supongo que sera por la carga del modelo 3d
-- [x] la pagina sigue teniendo que recargarse para poder ver un pedido, esto no debería ser ncesario
-- [x] en la imagen se puede ver como la aprte inferior de commisions no se adapta bien a diferentes tamaños de pantalla
-- [x] elimina lo de que nos dees una review en la parte de review de comsiiones
-- [x] cuando le das a skip let me do it en la parte en la que te enseña el paso a paso de como hacer una comisión ya apareces con un tipo de comisión preseleccionado
-- [x] quiero agregar ya la autentificación con discord real, para ir haciendo pruebas
+Nada de esto está commiteado todavía: todo el trabajo reciente está sin commitear en la rama `portfolio-redesign`.
+
+## 1. Seguridad (urgente)
+
+- [ ] Rotar `KV_REST_API_TOKEN` (Upstash/KV de producción, está en `.env.local`).
+- [ ] Rotar `VERCEL_TOKEN` y sacarlo del árbol del proyecto (`.env.vercel`).
+- [ ] En Vercel, definir:
+  - [ ] `IP_HASH_KEY`: aleatoria, 32 caracteres o más (si falta, no se guardan hashes de IP).
+  - [ ] `CRON_SECRET`: 32 caracteres o más.
+  - [ ] `NEXT_PUBLIC_SITE_URL=https://reokiy.com`.
+  - [ ] `WEBAUTHN_RPID` correcto (o `NEXT_PUBLIC_SITE_URL` bien puesta). Cuidado: cambiarlo invalida las llaves ya registradas.
+- [ ] Comprobar en Vercel que NO existen `NEXT_PUBLIC_LAB` ni `DISCORD_DEV_LOGIN`.
+- [ ] Probar el login con tu llave de seguridad real (`userVerification` quedó en `preferred`; si una llave sin PIN/huella falla, avisar).
+- [ ] Probar el login de Discord completo (ahora exige la cookie de state).
+- [ ] Probar permisos con usuarios reales: uno "solo comisiones" debe recibir 403 en códigos de canje y sorteos.
+- [ ] Pasar la CSP de Report-Only a bloqueante cuando no queden avisos en producción.
+- [ ] Ejecutar `git rm --cached tsconfig.tsbuildinfo` y `git rm --cached` del PNG de `public/uploads/990a9d7b-…`, y commitear.
+- [ ] Decisiones de producto pendientes: validar `https:` en códigos tipo `link`; rate limit base en el tracking; mensajes "código inválido" y "ya usado" (hoy distintos); segunda comprobación de sesión en el layout de `/admin`.
+- [ ] Fijar a un commit el `curl | bash` de `~/.claude/CLAUDE.md`.
+- [ ] Informe completo: `docs/security-review.md` (sección "Estado de correcciones").
+
+## 2. Dominio reokiy.com
+
+- [ ] Añadir `reokiy.com` como dominio de producción en Vercel.
+- [ ] Hacer deploy y comprobar `https://reokiy.com/robots.txt` y `/sitemap.xml`.
+- [ ] Dar de alta el dominio en Google Search Console y enviar el sitemap.
+- [ ] Decidir si quieres redirección `reokiy.vercel.app` a `reokiy.com` y canonical por página (no se hizo para no romper logins).
+
+## 3. Despliegue
+
+- [ ] Hacer un deploy de preview y comprobar que `.vercelignore` publica `public/anim/ready/`, `slots.json` y `status.json` y excluye el resto de `public/anim`.
+- [ ] Reiniciar el dev server tras cambios en `next.config` (cabeceras de caché de `/mascot`).
+- [ ] Probar la carga del modelo en un navegador con GPU real: medir tiempo hasta el primer fotograma. Se usa `airi.lite.glb`; para revertir, poner `MASCOT_GLB = 'airi.glb'` en `app/(site)/mascot/config.ts`.
+- [ ] Si actualizas el GLB, renombra el archivo (caché de 7 días).
+
+## 4. Revisar visualmente (no se pudo con GPU)
+
+- [ ] Panel del estudio reorganizado (`/lab/anim`): secciones, "modificado", "Volver al original", Avanzado.
+- [ ] Keyframes por hueso: arrastrar el gizmo con el ratón, arrastrar rombos, atajos K y Supr, aspecto de la línea de tiempo.
+- [ ] Suelo falso en el visor y en la web real; que los pies se adapten.
+- [ ] Lugares → Gags: disparar los 18 gags con botón y comprobar el resultado.
+- [ ] Que ya no hay "saltito" en la pantalla +18 (se quitó el salto de "hurry up").
+- [ ] Dedos y manos relajadas en los clips guardados (botón "Manos relajadas en todas las guardadas").
+- [ ] `idle1T1`: bucle cerrado (copia previa en `scratchpad\idle1T1.backup.json`).
+
+## 5. Animaciones
+
+- [ ] Decidir qué clips marcar como listos (checkbox en la lista) y revisar `public/anim/slots.json` (hoy tiene `leanIn` con `lean1T1`).
+- [ ] Revisar con **Calmar piernas** (60–80 %) y suelo falso las animaciones donde las piernas se agitan.
+- [ ] Si los dedos de alguna animación siguen mal, decir cuál.
+- [ ] Siguientes herramientas que pediste (una a una): escáner automático con antes/después, comparador A/B, pose manual con gizmos.
+
+## 6. Gags sin poder dispararse desde el estudio (verlos a mano)
+
+- [ ] Menú de perfil y consola admin (piden sesión).
+- [ ] Popup de canje y shake de la máquina de Raffles.
+- [ ] Loader, alerta +18, hero, llegadas de sección (solo al cargar o con scroll).
+- [ ] Luna, póster y reloj de la cuenta atrás (clics en el DOM).
+- [ ] Catálogo completo: `docs/mascot-gags.md`.
+
+## 7. Documentación pendiente
+
+- [ ] `docs/mocap/mocap-guide.md` y `docs/mocap/edicion-tutorial.md` no recogen las herramientas nuevas (autosave, ready, bucle perfecto, huesos, claves, suelo falso, calmar piernas, variantes y lugares). Sus tarjetas "Section gags" son del sistema antiguo.
+- [ ] Actualizar la memoria `mocap-pipeline.md` con lo mismo.
+
+## 8. Commits
+
+- [ ] Todo está sin commitear. Revisar `git status` y commitear por funcionalidad: estudio de animación, carga del modelo, gags, seguridad, SEO.
+- [ ] No commitear `.env*`, `data/`, ni `public/anim/` crudo.

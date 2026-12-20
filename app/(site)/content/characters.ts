@@ -245,56 +245,6 @@ export const CHARACTERS: Record<string, CharacterAssets> = {
       }
     ]
   },
-  "ruby": {
-    "folder": "Ruby",
-    "main": {
-      "src": "/images/family/ruby/01.webp",
-      "w": 1280,
-      "h": 720
-    },
-    "gallery": [
-      {
-        "src": "/images/family/ruby/01.webp",
-        "w": 1280,
-        "h": 720
-      },
-      {
-        "src": "/images/family/ruby/02.webp",
-        "w": 1280,
-        "h": 720
-      },
-      {
-        "src": "/images/family/ruby/03.webp",
-        "w": 1280,
-        "h": 720
-      },
-      {
-        "src": "/images/family/ruby/04.webp",
-        "w": 1280,
-        "h": 720
-      },
-      {
-        "src": "/images/family/ruby/05.webp",
-        "w": 1280,
-        "h": 720
-      },
-      {
-        "src": "/images/family/ruby/06.webp",
-        "w": 1280,
-        "h": 720
-      },
-      {
-        "src": "/images/family/ruby/07.webp",
-        "w": 1280,
-        "h": 720
-      },
-      {
-        "src": "/images/family/ruby/08.webp",
-        "w": 1280,
-        "h": 720
-      }
-    ]
-  },
   "sakura": {
     "folder": "Sakura",
     "main": {

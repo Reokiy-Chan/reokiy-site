@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { Gabarito, Onest } from 'next/font/google'
+import ScrollBars from '../components/ScrollBars'
 
 const gabarito = Gabarito({ subsets: ['latin'], weight: ['500', '700', '900'], variable: '--font-gabarito', display: 'swap' })
 const onest = Onest({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-onest', display: 'swap' })
@@ -20,7 +21,7 @@ export default function DoorLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${gabarito.variable} ${onest.variable}`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
-      <body>{children}</body>
+      <body><ScrollBars />{children}</body>
     </html>
   )
 }

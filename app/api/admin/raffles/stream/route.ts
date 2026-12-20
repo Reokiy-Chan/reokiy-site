@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { gate } from '@/app/lib/admin-guard'
 import { getSession } from '@/app/lib/auth'
 import { listRaffles } from '@/app/lib/raffles'
 
@@ -6,10 +7,8 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 export async function GET(req: NextRequest) {
-  const session = await getSession(req)
-  if (!session || session.setup) {
-    return new Response('Unauthorized', { status: 401 })
-  }
+  const session = await gate(req)
+  if (session instanceof Response) return session
 
   const encoder = new TextEncoder()
 

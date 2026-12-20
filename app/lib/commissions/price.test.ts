@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert'
 import { DEFAULT_CONFIG as cfg } from './defaults'
-import { priceLines, totalCents, canReach, validateDraft, ideaBoothIds } from './price'
+import { priceLines, totalCents, canReach, validateDraft, ideaBoothIds, ideaMissing } from './price'
 import type { Draft } from './types'
 
 const base: Draft = {
@@ -12,7 +12,7 @@ const photo = (o: Partial<Draft> = {}): Draft => ({ ...base, type: 'photo', idea
 const BOOTH = 'https://booth.pm/ja/items/4410023'
 const edit = (o: Partial<Draft> = {}): Draft => ({
   ...base, type: 'edit', idea: `swap the hoodie ${BOOTH}`,
-  values: { base: 'https://booth.pm/ja/items/5123877', opts: ['sps', 'toggles-outfit-swap'] }, ...o,
+  values: { base: 'https://booth.pm/ja/items/5123877', opts: ['face-tracking', 'toggles-outfit-swap'] }, ...o,
 })
 
 test('photo set totals match the mockup', () => {
@@ -23,7 +23,7 @@ test('photo set totals match the mockup', () => {
 })
 test('edit with options and a booth asset from the idea', () => {
   const lines = priceLines(cfg, edit(), { '4410023': 500 })
-  assert.strictEqual(totalCents(lines), 8000)
+  assert.strictEqual(totalCents(lines), 8500)
   assert.deepStrictEqual(lines.find((l) => l.label.startsWith('asset · ')), { label: 'asset · #4410023', cents: 500 })
 })
 test('client prices in values are ignored', () => {
@@ -43,4 +43,12 @@ test('validateDraft', () => {
   assert.strictEqual(validateDraft(cfg, edit({ values: { base: BOOTH, assets: ['https://example.com/x'] } })).ok, false)
   assert.strictEqual(validateDraft(cfg, edit({ values: { base: BOOTH, files: BOOTH } })).ok, false)
   assert.strictEqual(validateDraft(cfg, photo({ adult: false })).ok, false)
+})
+test('the avatar checklist needs eye color and hair once it is used', () => {
+  const t = cfg.types.find((x) => x.key === 'edit')
+  assert.deepStrictEqual(ideaMissing(t, 'eye color: \nhair: \nfreckles: '), ['eye color', 'hair'])
+  assert.deepStrictEqual(ideaMissing(t, 'eye color: pink\nhair: black'), [])
+  assert.strictEqual(validateDraft(cfg, edit({ idea: 'eye color: \nhair: \noutfit 1: ' })).ok, false)
+  assert.deepStrictEqual(validateDraft(cfg, edit({ idea: 'eye color: pink\nhair: black, booth link' })), { ok: true })
+  assert.deepStrictEqual(ideaMissing(cfg.types.find((x) => x.key === 'photo'), ''), [])
 })

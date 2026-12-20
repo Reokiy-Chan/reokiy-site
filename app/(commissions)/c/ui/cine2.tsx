@@ -1,21 +1,28 @@
 'use client'
 // Products in depth, her desk with your order on the monitor, and the footer.
+import { openTerms } from './TermsSheet'
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import MascotSlot from '../../../(site)/components/MascotSlot'
-import { usePin, useSeen, Split, setPose, say, type Pose } from './kit'
-import { Pat } from './scenes'
+import { usePin, useSeen, setPose, say, STEPS, type Pose } from './kit'
 import { autoDiscount, discountedPrice } from '../../../lib/commissions/promos'
-import { ORDER_STEPS } from '../../../lib/commissions/steps'
 import { ModelSlot, type Avatar } from './cine'
-import { sniff, LinkCard, URL_RE as URLS, useBooth, useBoothCents, eur } from './links'
+import { sniff, useBooth, useBoothCents, eur } from './links'
 import FieldInput from './FieldInput'
 import Gate from './Gate'
+import Extras from './Extras'
+import When from './When'
+import Idea from './Idea'
+import Refs from './Refs'
+import { termsRead } from './terms'
+import ProductsStage from './products'
+import { BookOpenText, LockSimple, CheckCircle, SkipForward } from '@phosphor-icons/react'
 import type { GateInfo } from '../../../lib/commissions/queue'
-import { canReach, priceLines, totalCents, ideaBoothIds, defaultValues, emptyDraft } from '../../../lib/commissions/price'
+import { canReach, priceLines, totalCents, ideaBoothIds, defaultValues, emptyDraft, ideaMissing } from '../../../lib/commissions/price'
 import type { Draft, Field, Line, Opt, Promo, ShopConfig, TypeConfig } from '../../../lib/commissions/types'
 
 import { artList } from '../../../(site)/content/art'
 import './cine2.css'
+import './orderform.css'
 
 
 const PICS = artList(7)
@@ -41,13 +48,13 @@ const COPY: Product[] = [
     good: ['profile pics', 'banners', 'a memory of you two'], pics: [2, 4, 6], pose: 'waveHero', line: 'photos? my favourite ♡',
   },
   {
-    key: 'edit', name: 'avatar edit', price: 40, from: true, how: 'quote after review', time: 'about 5 days',
-    pitch: 'outfits, toggles, shaders and fixes. your avatar, just how you pictured it.',
-    includes: ['outfit swaps and toggles', 'shader and material fixes', 'a performance rank tune-up', 'the unity package back'],
-    need: ['the .unitypackage or project', 'a list of what to change', 'your base license'],
-    steps: [['day 1', 'i review it and quote'], ['day 2', 'the edit'], ['day 5', 'tested in vrchat, preview']],
+    key: 'edit', name: 'custom avatar', price: 40, from: true, how: 'quote after review', time: 'about 5 days',
+    pitch: 'an avatar built from scratch on a base you pick: outfits, toggles, shaders, all of it just how you pictured it.',
+    includes: ['built from scratch on your base', 'outfits and toggles', 'shaders and materials', 'the unity package, ready to upload'],
+    need: ['the base you picked (and its license)', 'references of your look', 'the outfits you want'],
+    steps: [['day 1', 'we go over your idea, i quote'], ['day 2', 'i build it'], ['day 5', 'tested in vrchat, preview']],
     addons: [['skip the line', 15], ['test session together', 10], ['priority fixes for a month', 12]],
-    good: ['new outfits', 'broken uploads', 'quest versions'], pics: [1, 3, 5], pose: 'magnifier', line: 'let’s fix it up',
+    good: ['a brand new you', 'a character of your own', 'quest versions'], pics: [1, 3, 5], pose: 'magnifier', line: 'from scratch? yes ♡',
   },
   {
     key: 'video', name: 'custom video', price: 60, from: false, how: 'fixed price', time: '2 to 3 weeks',
@@ -72,86 +79,8 @@ export function buildProducts(types: TypeConfig[], promos: Promo[] = [], now = D
     return { ...c, name: t.name, price: (d ? d.to : t.baseCents) / 100, was: d ? d.was / 100 : undefined, from: t.pricing === 'quote', how: t.pricing === 'quote' ? 'quote after review' : 'fixed price', time: t.time, addons: t.extras.map((e): [string, number] => [e.label, e.priceCents / 100]) }
   })
 }
-function ProductBlock({ p, k }: { p: Product; k: number }) {
-  const [on, setOn] = useState<boolean[]>([false, false, false])
-  const [pic, setPic] = useState(0)
-  // these blocks are taller than the screen, so watch for a sliver of them, not half
-  const ref = useRef<HTMLElement>(null)
-  const [seen, setSeen] = useState(false)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const io = new IntersectionObserver(([e]) => { setSeen(e.isIntersecting); if (e.isIntersecting) { setPose(p.pose); say(p.line) } }, { rootMargin: '-35% 0px -35% 0px' })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [p])
-  useEffect(() => {
-    if (!seen) return
-    const t = setInterval(() => setPic((v) => v + 1), 3200)
-    return () => clearInterval(t)
-  }, [seen])
-  const { config: shop, offset } = useCfg()
-  const gross = (p.was ?? p.price) + p.addons.reduce((s, a, i) => s + (on[i] ? a[1] : 0), 0)
-  const total = gross - (autoDiscount(shop.promos ?? [], p.key, Math.round(gross * 100), Date.now() + offset)?.cents ?? 0) / 100
-  return (
-    <article ref={ref} id={p.key} className={`ppanel ${k % 2 ? 'alt' : ''} ${seen ? 'in' : ''}`}>
-      <div className="pmwrap">
-      <MascotSlot id={`cs-prod-${p.key}`} w={230} h={320} shot="bust" className="pmm" />
-      <div className="pmedia">
-        {p.pics.map((n, i) => <i key={n} className={i === pic % p.pics.length ? 'on' : ''} style={{ backgroundImage: `url(${PICS[n]})` }} />)}
-        <span className="ptag"><b>{p.from ? 'from ' : ''}{p.was !== undefined && <s style={{ opacity: 0.55, marginRight: 8 }}>€{p.was}</s>}€{p.price}</b><small>{p.how} · {p.time}</small></span>
-        <span className="pdots">{p.pics.map((n, i) => <i key={n} className={i === pic % p.pics.length ? 'on' : ''} />)}</span>
-      </div>
-      </div>
-      <div className="pbody">
-        <span className="pnum">{String(k + 1).padStart(2, '0')}</span>
-        <h3>{p.name}</h3>
-        <p className="pitch">{p.pitch}</p>
-        <div className="pcols">
-          <div><span className="kick">you get</span><ul className="get">{p.includes.map((x) => <li key={x}>{x}</li>)}</ul></div>
-          <div><span className="kick">i need from you</span><ul className="need">{p.need.map((x) => <li key={x}>{x}</li>)}</ul></div>
-          <div><span className="kick">how it goes</span><ol className="when">{p.steps.map(([d, t]) => <li key={d}><b>{d}</b>{t}</li>)}</ol></div>
-        </div>
-        <div className="pgood"><span className="kick">good for</span>{p.good.map((g) => <span key={g}>{g}</span>)}</div>
-        <div className="pbuy">
-          <div className="padd">
-            <span className="kick">extras</span>
-            {p.addons.map(([n, v], i) => (
-              <label key={n} className={on[i] ? 'on' : ''}>
-                <input type="checkbox" checked={on[i]} onChange={() => { setOn((o) => o.map((x, j) => (j === i ? !x : x))); say(on[i] ? 'okay, without' : `+€${v}, noted ♡`) }} />
-                {n}<em>+€{v}</em>
-              </label>
-            ))}
-          </div>
-          <div className="ptotal">
-            <span className="kick">{p.from ? 'starts at' : 'total'}</span>
-            <b key={total}>{p.was !== undefined && <s style={{ opacity: 0.5, fontSize: '.6em', marginRight: 8 }}>€{gross}</s>}€{total}</b>
-            <small>half now, half before delivery</small>
-            <a className="btnp" href={`?type=${p.key}`} onClick={(e) => { e.preventDefault(); window.dispatchEvent(new CustomEvent('ck:request', { detail: { type: p.key } })) }}>request {/^[aeiou]/i.test(p.name) ? 'an' : 'a'} {p.name} →</a>
-          </div>
-        </div>
-      </div>
-    </article>
-  )
-}
 export function Products() {
-  const PRODUCTS = useProducts()
-  return (
-    <section id="order" className="cprod">
-      <div className="phead">
-        <span className="kick">what i make</span>
-        <Split className="sh2" text="products" />
-        <nav className="pindex" aria-label="products">
-          {PRODUCTS.map((p, k) => (
-            <a key={p.key} href={`#${p.key}`} onClick={(e) => { e.preventDefault(); const t = document.getElementById(p.key); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
-              <small>{String(k + 1).padStart(2, '0')}</small>{p.name}<em>{p.from ? 'from ' : ''}{p.was !== undefined && <s style={{ opacity: 0.55, marginRight: 4 }}>€{p.was}</s>}€{p.price}</em>
-            </a>
-          ))}
-        </nav>
-      </div>
-      {PRODUCTS.map((p, k) => <ProductBlock key={p.key} p={p} k={k} />)}
-    </section>
-  )
+  return <ProductsStage products={useProducts()} cfg={useCfg()} />
 }
 
 /* ------------------------------------------------------------------ */
@@ -180,32 +109,87 @@ function boothIdsOf(cfg: ShopConfig, d: Draft): string[] {
   return [...ids]
 }
 /** the step names, which change with the type */
-export const stepNames = (cfg: ShopConfig, d: Draft) => ['type', 'your idea', ...(typeOf(cfg, d)?.steps.map((s) => s.title) ?? ['details']), 'references', 'extras', 'send']
+export const stepNames = (cfg: ShopConfig, d: Draft) => ['type', 'your idea', ...(typeOf(cfg, d)?.steps.map((s) => s.title) ?? ['details']), 'references', 'extras', 'when', 'send']
+/** a priced multi field (the model options) is shown as tiles on the extras step, not on its own step */
+const asTiles = (f: Field) => f.kind === 'multi' && !!f.options?.some((o) => o.priceCents)
+/** why step k cannot be left forward yet, or null. The price module's canReach plus the avatar checklist's must-haves */
+export function blockReason(cfg: ShopConfig, d: Draft, k: number): string | null {
+  const t = typeOf(cfg, d)
+  if (k === 0) return t ? null : 'pick what we’re making first'
+  if (k === 1) {
+    if (!d.idea.trim()) return 'tell her a little about it first'
+    const miss = ideaMissing(t, d.idea)
+    return miss.length ? `fill in ${miss.join(' and ')} to go on` : null
+  }
+  const s = t?.steps[k - 2]
+  if (s && !canReach(cfg, d, k + 1)) {
+    const f = s.fields.find((x) => x.required && (d.values[x.id] === undefined || d.values[x.id] === ''))
+    return f ? `${f.label} is needed to go on` : 'something here is not right yet'
+  }
+  return null
+}
+/** can she be on step k: every earlier step passes */
+export const reach = (cfg: ShopConfig, d: Draft, k: number) => canReach(cfg, d, k) && Array.from({ length: k }, (_, i) => i).every((i) => blockReason(cfg, d, i) === null)
 export type Sent = { number: number; spot: string }
 export type SendState = { onSend: () => void; busy: boolean; error: string }
 
-export function Configurator({ d, step, set, pressing, go, sent, send }: { d: Draft; step: number; set?: (f: (d: Draft) => Draft) => void; pressing?: boolean; go?: (k: number) => void; sent?: Sent; send?: SendState }) {
+export function Configurator({ d, step, set, pressing, go, sent, send, nudge = 0 }: { d: Draft; step: number; set?: (f: (d: Draft) => Draft) => void; pressing?: boolean; go?: (k: number) => void; sent?: Sent; send?: SendState; nudge?: number }) {
   const { config } = useCfg()
   const steps = stepNames(config, d)
   // a discount code: asked of the server whenever the code or what it is applied to changes
   const [codeLine, setCodeLine] = useState<Line | null>(null)
   const [codeMsg, setCodeMsg] = useState('')
+  const [codeState, setCodeState] = useState<'idle' | 'checking' | 'ok' | 'bad'>('idle')
   const priced = JSON.stringify({ ...d, adult: 0, terms: 0, rights: 0 })
   useEffect(() => {
-    if (!set || !d.code || !d.type) { setCodeLine(null); setCodeMsg(''); return }
+    if (!set || !d.code || !d.type) { setCodeLine(null); setCodeMsg(''); setCodeState('idle'); return }
+    setCodeState('checking'); setCodeMsg('')
     const t = setTimeout(() => {
       fetch('/api/c/code', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) })
-        .then((r) => r.json()).then((j) => { setCodeLine(j.line ?? null); setCodeMsg(j.line ? '' : j.error === 'used' ? 'that code was already used' : j.error === 'wrong_type' ? 'that code is for another kind of commission' : 'that code does not exist') })
-        .catch(() => setCodeMsg('could not check the code'))
-    }, 400)
+        .then((r) => r.json()).then((j) => { setCodeLine(j.line ?? null); setCodeState(j.line ? 'ok' : 'bad'); setCodeMsg(j.line ? '' : j.error === 'Too many tries, wait a few minutes' || j.error === 'Too many requests' ? 'too many tries, wait a few minutes' : j.error === 'used' ? 'that code was already used' : j.error === 'wrong_type' ? 'that code is for another kind of commission' : 'that code does not exist') })
+        .catch(() => { setCodeState('bad'); setCodeMsg('could not check the code, try again') })
+    }, 350)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [priced])
+  // step changes play out: the old step slides away (toward where you came from), then the new one comes in
+  const [shown, setShown] = useState(step)
+  const [phase, setPhase] = useState<'in' | 'out'>('in')
+  const [dir, setDir] = useState<1 | -1>(1)
+  useEffect(() => {
+    if (step === shown) return
+    setDir(step > shown ? 1 : -1)
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setShown(step); return }
+    setPhase('out')
+    const t = setTimeout(() => { setShown(step); setPhase('in') }, 170)
+    return () => clearTimeout(t)
+  }, [step, shown])
+  // the pane's height follows its content smoothly instead of jumping
+  const pane = useRef<HTMLDivElement>(null)
+  const inner = useRef<HTMLDivElement>(null)
+  const [h, setH] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const el = inner.current, p = pane.current
+    if (!el || !p) return
+    const pad = () => { const c = getComputedStyle(p); return parseFloat(c.paddingTop) + parseFloat(c.paddingBottom) }
+    const ro = new ResizeObserver(() => setH(Math.ceil(el.offsetHeight + pad())))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [shown, sent])
+  // a blocked "next": what is missing wiggles, softly
+  useEffect(() => {
+    if (!nudge || !pane.current || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const els = [...pane.current.querySelectorAll<HTMLElement>('.need, .req')]
+    els[0]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    els.forEach((e, i) => e.animate([{ transform: 'none' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], { duration: 480, delay: i * 60, easing: 'cubic-bezier(.34,1.56,.64,1)' }))
+  }, [nudge])
+  const progress = sent ? 1 : step / Math.max(1, steps.length - 1)
   return (
     <div className="cfg" data-step={step}>
-      <ol className="rail">
+      <span className="cfgprog" aria-hidden="true"><i style={{ transform: `scaleX(${progress})` }} /></span>
+      <ol className="rail" style={{ '--prog': progress } as React.CSSProperties}>
         {steps.map((s, k) => {
-          const locked = !canReach(config, d, k)
+          const locked = !reach(config, d, k)
           const click = set && go && !locked && k !== step
           return (
             <li key={s + k} className={`${k < step || sent ? 'done' : k === step ? 'now' : ''} ${locked ? 'locked' : ''}`} onClick={click ? () => go(k) : undefined} role={click ? 'button' : undefined} tabIndex={click ? 0 : undefined} onKeyDown={click ? (e) => { if (e.key === 'Enter') go(k) } : undefined}>
@@ -214,15 +198,17 @@ export function Configurator({ d, step, set, pressing, go, sent, send }: { d: Dr
           )
         })}
       </ol>
-      <div className="pane" key={sent ? 'sent' : step}>
-        {sent ? (
-          <div className="sent">
-            <span className="kick">request sent</span>
-            <b>#{String(sent.number).padStart(4, '0')}</b>
-            <p>you&apos;re in! the shop bot just sent you a dm with your spot in line.</p>
-            <span className="spot">{sent.spot}</span>
-          </div>
-        ) : <StepBody d={d} k={step} set={set} pressing={pressing} send={send} codeMsg={codeMsg} />}
+      <div className="pane" ref={pane} style={h ? { height: h } : undefined}>
+        <div ref={inner} key={sent ? 'sent' : shown} className={`pin ${phase} ${dir > 0 ? 'fwd' : 'back'}`}>
+          {sent ? (
+            <div className="sent">
+              <span className="kick">request sent</span>
+              <b>#{String(sent.number).padStart(4, '0')}</b>
+              <p>you&apos;re in! your spot is below. the shop bot also sends it to your discord dms, along with every update (if you do not get it, open your dms to server members).</p>
+              <span className="spot">{sent.spot}</span>
+            </div>
+          ) : <StepBody d={d} k={shown} set={set} pressing={pressing} send={send} codeMsg={codeMsg} codeState={codeState} codeOff={codeLine ? -codeLine.cents : 0} />}
+        </div>
       </div>
       <OrderSum d={d} extra={codeLine ? [codeLine] : []} />
     </div>
@@ -230,7 +216,7 @@ export function Configurator({ d, step, set, pressing, go, sent, send }: { d: Dr
 }
 
 /** one step of the form: the configurator shows one at a time */
-export function StepBody({ d, k, set, pressing, review, send, codeMsg }: { d: Draft; k: number; set?: (f: (d: Draft) => Draft) => void; pressing?: boolean; review?: boolean; send?: SendState; codeMsg?: string }) {
+export function StepBody({ d, k, set, pressing, review, send, codeMsg, codeState = 'idle', codeOff = 0 }: { d: Draft; k: number; set?: (f: (d: Draft) => Draft) => void; pressing?: boolean; review?: boolean; send?: SendState; codeMsg?: string; codeState?: 'idle' | 'checking' | 'ok' | 'bad'; codeOff?: number }) {
   const { config, client, estimates, offset } = useCfg()
   const PRODUCTS = useProducts()
   const t = typeOf(config, d)
@@ -239,29 +225,16 @@ export function StepBody({ d, k, set, pressing, review, send, codeMsg }: { d: Dr
   const upd = (f: (d: Draft) => Draft) => set?.(f)
   const setVal = (id: string, v: unknown) => upd((x) => ({ ...x, values: { ...x.values, [id]: v } }))
   const boothy = !!t?.steps.some((s) => s.fields.some((f) => f.boothPriced))
-  const ideaLinks = (d.idea.match(URLS) ?? []).slice(0, 20).map(sniff).filter((l) => l !== null)
-  const [refErr, setRefErr] = useState('')
-  // the server takes 4 MB at most (the host stops a request at 4.5 MB): a bigger photo is shrunk to a jpeg here first
-  const shrink = async (f: File): Promise<Blob> => {
-    if (f.size <= 3.5 * 1024 * 1024) return f
-    try {
-      const bmp = await createImageBitmap(f)
-      const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height))
-      const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k)
-      cv.getContext('2d')?.drawImage(bmp, 0, 0, cv.width, cv.height)
-      return (await new Promise<Blob | null>((ok) => cv.toBlob(ok, 'image/jpeg', 0.85))) ?? f
-    } catch { return f }
-  }
-  const addRefs = async (files: FileList | null) => {
-    setRefErr('')
-    for (const f of [...(files ?? [])]) {
-      if (d.refs.length >= 8) { setRefErr('at most 8 references'); break }
-      const body = new FormData(); body.append('file', await shrink(f), f.name)
-      const r = await fetch('/api/c/refs', { method: 'POST', body }).then((x) => x.json()).catch(() => ({ error: 'could not upload, try again' }))
-      if (r.id) upd((x) => (x.refs.length >= 8 ? x : { ...x, refs: [...x.refs, r.id] })); else { setRefErr(r.error ?? 'could not upload'); break }
-    }
-  }
-  const dropRef = async (id: string) => { upd((x) => ({ ...x, refs: x.refs.filter((y) => y !== id) })); await fetch(`/api/c/refs?id=${id}`, { method: 'DELETE' }).catch(() => {}) }
+  // the terms gate: sending needs the terms read to the end on this device (the tos page marks it).
+  // checked again whenever you come back to this tab, so the box unlocks without reloading the draft
+  const [read, setRead] = useState(false)
+  useEffect(() => {
+    const check = () => setRead(termsRead())
+    check()
+    const vis = () => { if (document.visibilityState === 'visible') check() }
+    addEventListener('focus', check); addEventListener('storage', check); addEventListener('pageshow', check); document.addEventListener('visibilitychange', vis)
+    return () => { removeEventListener('focus', check); removeEventListener('storage', check); removeEventListener('pageshow', check); document.removeEventListener('visibilitychange', vis) }
+  }, [])
   if (k === 0 && set && !client) return (
     <>
       <h4>sign in to start</h4>
@@ -285,22 +258,10 @@ export function StepBody({ d, k, set, pressing, review, send, codeMsg }: { d: Dr
       </div>
     </>
   )
-  if (k === 1) return (
-    <>
-      <h4>{boothy ? 'what should change?' : 'tell me about it'}</h4>
-      <label className="fld"><span>{boothy ? 'the changes, as a list is fine' : 'the mood, the pose, the story'}</span>
-        <textarea readOnly={ro} value={d.idea} onChange={(e) => upd((v) => ({ ...v, idea: e.target.value }))} placeholder={boothy ? 'swap the hoodie for the bunny outfit, add sps…' : 'a sunset on a rooftop, soft and a little sad…'} rows={4} maxLength={4000} />
-      </label>
-      {ideaLinks.length > 0 && (
-        <div className="cards ilinks">
-          {ideaLinks.map((l, i) => <div key={i} className="ilink"><LinkCard l={l} />{l.kind === 'booth' && <small>{boothy ? 'goes to the model step' : 'outfit / props'}</small>}</div>)}
-        </div>
-      )}
-    </>
-  )
+  if (k === 1) return <Idea idea={d.idea} onChange={(v) => upd((x) => ({ ...x, idea: v }))} readOnly={ro} avatar={t?.key === 'edit'} boothy={boothy} base={typeof d.values.base === 'string' && !!d.values.base} />
   const mid = t?.steps[k - 2]
   if (k >= 2 && k < n + 2) {
-    const fs = (mid?.fields ?? []).filter((f) => !f.showIf || d.values[f.showIf.id] === f.showIf.is)
+    const fs = (mid?.fields ?? []).filter((f) => !asTiles(f) && (!f.showIf || d.values[f.showIf.id] === f.showIf.is))
     const out: ReactNode[] = []
     for (let i = 0; i < fs.length; i++) {
       const f = fs[i]
@@ -313,35 +274,57 @@ export function StepBody({ d, k, set, pressing, review, send, codeMsg }: { d: Dr
   if (k === n + 2) return (
     <>
       <h4>show me what you like</h4>
-      <label className={`drop ${d.refs.length ? 'has' : ''}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void addRefs(e.dataTransfer.files) }}>
-        {d.refs.length === 0 && <span>{!client && !ro ? 'sign in with discord to add images · or paste image links in your idea' : 'drop images here, or click to choose · up to 8'}</span>}
-        {d.refs.map((r, i) => <i key={r + i} title={ro ? undefined : 'click to remove'} onClick={(e) => { if (ro) return; e.preventDefault(); void dropRef(r) }} style={{ backgroundImage: `url(${r.length > 8 ? `/api/c/files/${r}` : ALLP[(i * 3 + 1) % ALLP.length]})`, '--r': `${(i % 2 ? 1 : -1) * (3 + i)}deg` } as React.CSSProperties} />)}
-        {!ro && client && <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { void addRefs(e.target.files); e.target.value = '' }} />}
-      </label>
-      {refErr && <small className="note">{refErr}</small>}
-      <small className="note">private. only you and i can see them.</small>
+      <Refs refs={d.refs} readOnly={ro} signedIn={!!client} demoSrc={(i) => ALLP[(i * 3 + 1) % ALLP.length]}
+        onChange={(f) => upd((x) => ({ ...x, refs: f(x.refs) }))}
+        onLink={(u) => upd((x) => (x.idea.includes(u) ? x : { ...x, idea: `${x.idea.replace(/\s+$/, '')}${x.idea.trim() ? '\n' : ''}reference: ${u}` }))} />
     </>
   )
+  const est = t ? estimates[t.key] ?? 7 : 7
+  const skip = t?.extras.find((e) => e.skipLine)
   if (k === n + 3) {
-    const need = d.date ? Date.parse(d.date + 'T23:59:59') : NaN
-    const est = t ? estimates[t.key] ?? 7 : 7
-    const tooSoon = Number.isFinite(need) && need - Date.now() < est * 86400000
-    const skip = t?.extras.find((e) => e.skipLine)
+    // the model's priced options join the extras as their own group; d.values[field] stays where they live
+    const tf = (t?.steps.flatMap((s) => s.fields) ?? []).filter(asTiles)
+    const tiles = [
+      ...tf.flatMap((f) => (f.options ?? []).map((o) => ({ id: `${f.id}:${o.id}`, label: o.label, priceCents: o.priceCents ?? 0, group: f.id, note: o.sub }))),
+      ...(t?.extras ?? []),
+    ]
+    const picked = [...tf.flatMap((f) => list(d.values[f.id]).map((v) => `${f.id}:${v}`)), ...d.extras]
+    const pick = (ids: string[]) => upd((x) => {
+      const values = { ...x.values }
+      for (const f of tf) values[f.id] = ids.filter((id) => id.startsWith(`${f.id}:`)).map((id) => id.slice(f.id.length + 1))
+      return { ...x, values, extras: ids.filter((id) => !tf.some((f) => id.startsWith(`${f.id}:`))) }
+    })
     return (
       <>
-        <h4>extras and timing</h4>
-        <div className="xtras">
-          {(t?.extras ?? []).map((e) => (
-            <button key={e.id} disabled={ro} className={d.extras.includes(e.id) ? 'on' : ''} onClick={() => upd((x) => ({ ...x, extras: x.extras.includes(e.id) ? x.extras.filter((y) => y !== e.id) : [...x.extras, e.id] }))}><i />{e.label}<em>+€{eur(e.priceCents)}</em></button>
-          ))}
-        </div>
-        <label className="fld"><span>need it by (optional)</span><input type="date" readOnly={ro} value={d.date} min={new Date().toISOString().slice(0, 10)} onChange={(e) => upd((v) => ({ ...v, date: e.target.value }))} /></label>
-        {tooSoon && <small className="warn">that&apos;s sooner than the usual {est} days.{skip && !d.extras.includes(skip.id) ? ` ${skip.label} puts you first in line.` : ''}</small>}
+        <h4>extras</h4>
+        <Extras extras={tiles} picked={picked} readOnly={ro} onChange={pick} />
+      </>
+    )
+  }
+  if (k === n + 4) {
+    const need = d.date ? Date.parse(d.date + 'T23:59:59') : NaN
+    const tooSoon = Number.isFinite(need) && need - Date.now() < est * 86400000
+    return (
+      <>
+        <h4>{t?.key === 'edit' ? 'when do you want the avi done?' : 'when do you need it?'}</h4>
+        <p className="note whennote">optional. she usually needs about {est} days{t ? ` for ${t.name}` : ''}, and dates sooner than that are marked.</p>
+        <When value={d.date} readOnly={ro} est={est} label={t?.key === 'edit' ? 'avi done by' : 'need it by'} onChange={(v) => upd((x) => ({ ...x, date: v }))}>
+          {tooSoon && (
+            <div className="warn rushnote">
+              <span>that&apos;s sooner than the usual {est} days.</span>
+              {skip && !d.extras.includes(skip.id) && !ro && <button type="button" onClick={() => upd((x) => ({ ...x, extras: [...x.extras, skip.id] }))}>add {skip.label} · +€{eur(skip.priceCents)}</button>}
+              {skip && d.extras.includes(skip.id) && <small>{skip.label} is on, you go first ♡</small>}
+            </div>
+          )}
+        </When>
       </>
     )
   }
   const rt = d.rights
   const setRt = (p: Partial<Draft['rights']>) => upd((x) => ({ ...x, rights: { ...x.rights, ...p } }))
+  // the demo (read only) is not gated; a real order needs the terms read before the box can be ticked
+  const gated = !ro
+  const termsOn = d.terms && (!gated || read)
   const seg = (o: Opt, cur: string, on: () => void) => <button key={o.id} disabled={ro} className={cur === o.id ? 'on' : ''} onClick={on}>{o.label}{o.priceCents ? ` +€${eur(o.priceCents)}` : ''}</button>
   return (
     <>
@@ -361,15 +344,29 @@ export function StepBody({ d, k, set, pressing, review, send, codeMsg }: { d: Dr
         {set && (
           <label className="fld"><span>discount code (optional)</span>
             <input value={d.code ?? ''} maxLength={60} onChange={(e) => upd((x) => ({ ...x, code: e.target.value.trim() || undefined }))} placeholder="a code from her" />
+            {codeState === 'checking' && <small className="codechk">checking the code…</small>}
+            {codeState === 'ok' && <small className="codeok">✓ code accepted: €{eur(codeOff)} off. it is used up when you send the order</small>}
             {codeMsg && <small className="err">{codeMsg}</small>}
           </label>
         )}
+        {gated && !read && (
+          <div className="tosgate">
+            <BookOpenText weight="duotone" className="tgi" />
+            <div>
+              <b>one thing first: read the terms</b>
+              <p>they open right here: scroll them to the end once and close the window. your draft stays put and the box below unlocks.</p>
+            </div>
+            <button className="btnp" type="button" onClick={() => openTerms()}>read the terms →</button>
+          </div>
+        )}
         <div className="checks">
           <button disabled={ro} className={d.adult ? 'on' : ''} onClick={() => upd((v) => ({ ...v, adult: !v.adult }))}><i />i&apos;m 18 or older</button>
-          <button disabled={ro} className={d.terms ? 'on' : ''} onClick={() => upd((v) => ({ ...v, terms: !v.terms }))}><i />i read the terms: 50% up front, no reselling, credit her</button>
-          <a className="tosl" href="/c/tos?from=order">read the terms first →</a>
+          <button disabled={ro || (gated && !read)} className={`${termsOn ? 'on' : ''} ${gated && !read ? 'locked' : ''} ${gated && read ? 'unlocked' : ''}`} onClick={() => upd((v) => ({ ...v, terms: !v.terms }))} title={gated && !read ? 'read the terms first' : undefined}>
+            <i>{gated && !read && <LockSimple weight="bold" />}</i>i read the terms: 50% up front, no reselling, credit her
+          </button>
+          {gated && read && <a className="tosl ok" href="/c/tos?from=order"><CheckCircle weight="fill" />terms read on this device · open them again</a>}
         </div>
-        <button className={`send ${pressing ? 'press' : ''}`} disabled={ro || !(d.adult && d.terms) || !send || send.busy} onClick={send?.onSend}>
+        <button className={`send ${pressing ? 'press' : ''}`} disabled={ro || !(d.adult && termsOn) || !send || send.busy || (!!d.code && codeState !== 'ok')} onClick={send?.onSend}>
           <svg viewBox="0 0 24 24"><path d={DISCORD} /></svg>
           {set ? (send?.busy ? 'sending…' : 'send it') : 'sign in with discord and send'}
         </button>
@@ -428,6 +425,8 @@ function useAutosave(d: Draft, on: boolean, initial: Draft) {
   }, [d, on])
 }
 
+/** the order, saved on this device when you leave for the terms */
+const ORDER_SNAP = 'ck-order-snap'
 export const IDEA = 'a sunset on a rooftop, me sitting on the edge with my legs hanging, soft and a little sad ♡'
 // what she does at each beat, where she stands (relative to the configurator), and what the form looks like
 const CBEATS: { pose: Pose; line: string; cap: string; at: { l: string; t: string } }[] = [
@@ -439,15 +438,15 @@ const CBEATS: { pose: Pose; line: string; cap: string; at: { l: string; t: strin
   { pose: 'slamDrawer', line: 'send it!', cap: 'sign in with discord and send. no payment yet, she reviews it first.', at: { l: '58%', t: '22%' } },
   { pose: 'blush', line: 'see you in your dms ♡', cap: 'done. the bot dms you your spot in line, and your order page goes live.', at: { l: '70%', t: '-4%' } },
 ]
-// the walk shows the shared order steps; beats 0-5 are her filling the form in (step 1), the last beat is the order going out (step 2 begins)
-const WALK_AT = [0, 0, 0, 0, 0, 0, 1]
+// the walk shows the six steps of the real process (STEPS, same as the receipt): beats 0-5 are her filling the form in (step 1, "you ask"); the last beat,
+// the order going out, walks through the remaining five by its own progress
 const NEXT = '.dnav .btnp'
 const AIM: [number, string, string?][][] = [
   [[0, '.types button[data-k="0"]'], [0.8, NEXT]],
   [[0, '.pane textarea'], [0.93, NEXT]],
   [[0, '.qty button[aria-label="more"]'], [0.17, '.fmts button', '4:5'], [0.28, '.fmts button', '9:16'], [0.38, '.cast button', 'reokiy'], [0.48, '.cast button', 'mira'], [0.6, '.seg button', 'one of hers'], [0.76, '.seg button', 'sat 21:00'], [0.93, NEXT]],
-  [[0, '.drop'], [0.93, NEXT]],
-  [[0, '.xtras button', 'skip the line'], [0.4, '.xtras button', 'raw files'], [0.7, '.pane .fld input'], [0.93, NEXT]],
+  [[0, '.rdrop'], [0.93, NEXT]],
+  [[0, '.xpick button', 'skip the line'], [0.35, '.xpick button', 'raw files'], [0.82, '.pickbtn'], [0.93, NEXT]],
   [[0, '.seg button', 'socials'], [0.12, '.seg button', 'after 30 days'], [0.22, '.pane .fld input'], [0.36, '.checks button', '18'], [0.47, '.checks button', 'terms'], [0.62, '.send']],
   [],
 ]
@@ -456,7 +455,10 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
   const [ref, p] = usePin<HTMLElement>()
   const n = CBEATS.length
   const { config } = useCfg()
-  const x = p * n
+  // the last beat (the order going out, walking steps 2-6 of the real process) gets 3.5 beats of scroll so each step stays a while
+  const LAST_W = 3.5
+  const u = p * (n - 1 + LAST_W)
+  const x = u < n - 1 ? u : n - 1 + (u - (n - 1)) / LAST_W
   const i = Math.min(n - 1, Math.floor(x))
   const lp = clamp(x - i)
   const active = p > 0 && p < 1
@@ -483,7 +485,8 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
     rights: { usage: after(5, 0.1) ? 'socials' : 'personal', gallery: after(5, 0.2) ? 'after-30-days' : 'yes', credit: after(5, 0.3) ? '@mochi.vr' : '', gift: false, giftTo: '' },
     adult: after(5, 0.45), terms: after(5, 0.55),
   }
-  const step = Math.min(DEMO_LAST, i)
+  // beats to form steps: the extras beat also shows the timing step at its end; send is the step after it
+  const step = i === 4 && lp > 0.6 ? 5 : i >= DEMO_LAST ? 6 : i
   const pressing = i === 5 && lp > 0.7
   useEffect(() => {
     if (!pressing || !box.current) return
@@ -520,7 +523,19 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
   const { client } = useCfg()
   const [mine, setMine] = useState<Draft>(initialDraft)
   const [open, setOpen] = useState(startOpen)
+  useEffect(() => { if (!open) return; document.body.classList.add('ck-noscroll'); return () => document.body.classList.remove('ck-noscroll') }, [open])
   const [myStep, setMyStep] = useState(initialDraft.type ? 1 : 0)
+  // back from the terms page: the order comes back exactly as it was, on the same step. The snapshot lives on this device
+  // (signed out there is no account draft, and the account one may not have landed yet), so it wins over the server draft
+  useEffect(() => {
+    let snap: { d: Draft; step: number; at: number } | null = null
+    try { snap = JSON.parse(localStorage.getItem(ORDER_SNAP) ?? 'null'); localStorage.removeItem(ORDER_SNAP) } catch {}
+    if (!snap || !snap.d || Date.now() - snap.at > 6 * 3600_000 || !config.types.some((t) => t.key === snap!.d.type)) return
+    setMine(snap.d)
+    setMyStep(Math.max(0, Math.min(snap.step, stepNames(config, snap.d).length - 1)))
+    setOpen(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   // a product's "request a ..." button: pick that type and open the popup in place (a ?type= link would reload the page)
   useEffect(() => {
     const on = (e: Event) => {
@@ -534,6 +549,12 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
     return () => window.removeEventListener('ck:request', on)
   }, [config])
   useAutosave(mine, !!client, initialDraft)
+  // while the order popup is up the page behind it is only a backdrop: the 3D mascot lives in whatever section is scrolled to (the faq, after coming
+  // back from the terms), huge and showing through the dim, so it is hidden until the popup closes
+  useEffect(() => {
+    document.body.classList.toggle('ck-ordering', open)
+    return () => document.body.classList.remove('ck-ordering')
+  }, [open])
   const [gateNow, setGateNow] = useState(gate)
   const [sent, setSent] = useState<Sent | null>(null)
   const [busy, setBusy] = useState(false)
@@ -555,11 +576,17 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
     if (sent) { setGateNow({ ...gate, state: 'limit', order: sent.number }); setSent(null); setMine(emptyDraft()); setMyStep(0) }
   }
   const last = stepNames(config, mine).length - 1
+  // next stays pressable: when something is missing it says what, and the missing bits wiggle
+  const [nudge, setNudge] = useState(0)
+  const blocked = myStep < last ? blockReason(config, mine, myStep) : null
   // full: quotes take no slot until accepted, so they still go through; closed, banned and limit block everything
   const quoteType = config.types.find((t) => t.pricing === 'quote')
   const isFull = gateNow.state === 'full' || (gateNow.state === 'waiting' && gateNow.slots.taken >= gateNow.slots.max)
   const gateBlocks = gateNow.state !== 'ok' && !(isFull && gateNow.open && !!quoteType && mine.type === quoteType.key)
   const b = CBEATS[i]
+  const nw = STEPS.length
+  const cur = i < DEMO_LAST + 1 ? 0 : Math.min(nw - 1, 1 + Math.floor(lp * (nw - 1)))
+  const curLp = i < DEMO_LAST + 1 ? lp : clamp(lp * (nw - 1) - (cur - 1))
   return (
     <section ref={ref} id="order-page" className={`corder c${i}`}>
       <div className="stage">
@@ -567,17 +594,19 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
           <span className="kick">ordering</span>
           <h2 className="sh2">she&apos;ll show<br />you how</h2>
           <ol className="walk">
-            {ORDER_STEPS.map((w, k) => (
-              <li key={w.t} className={k < WALK_AT[i] ? 'done' : k === WALK_AT[i] ? 'now' : ''}>
-                <i>{k < WALK_AT[i] ? '✓' : k + 1}</i><b>{w.t}</b>
-                {k === WALK_AT[i] && <><p>{b.cap}</p><span className="bar"><em style={{ width: `${Math.round(lp * 100)}%` }} /></span></>}
+            {STEPS.map((w, k) => (
+              <li key={w.k} className={k < cur ? 'done' : k === cur ? 'now' : ''}>
+                <i>{k < cur ? '✓' : k + 1}</i><b>{w.t}</b>
+                {k === cur && <><p key={cur}>{cur === 0 ? b.cap : w.d}</p><span className="bar"><em style={{ width: `${Math.round(curLp * 100)}%` }} /></span></>}
               </li>
             ))}
           </ol>
-          <button className="ghost" onClick={() => { setMine(emptyDraft()); setMyStep(0); setOpen(true) }}>skip, let me do it →</button>
+          <button type="button" className="skip" onClick={() => { setMine(emptyDraft()); setMyStep(0); setOpen(true) }}><span>skip, let me do it</span><SkipForward weight="fill" aria-hidden="true" /></button>
         </div>
         <div className="cbox" ref={box}>
-          <MascotSlot id="cs-order" w={200} h={200} shot="bust" className="om" />
+          <MascotSlot id="cs-order" w={200} h={300} shot="full" className="om" />
+          {/* the collab you brought along peeks from behind the form. The 3D stage draws one model at a time (hers here), so it is a still of its model */}
+          {buddy && avatar.model && <span className="ostill" aria-hidden="true"><i className="osh" /><span className="osb"><span className="oss"><span className="obump" key={step}><img src={`/commissions/${avatar.model}.webp`} alt="" draggable={false} /></span></span></span></span>}
           <Configurator d={d} step={step} pressing={pressing} sent={i === 6 ? { number: 44, spot: '#3 in line · eta about 9 days' } : undefined} />
           <div className={`dnav ${i >= DEMO_LAST ? 'gone' : ''}`} aria-hidden="true">
             <span className="ghost">← back</span>
@@ -591,16 +620,17 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
           {i === 6 && <div className="party" aria-hidden="true">{Array.from({ length: 24 }, (_, k) => <i key={k} style={{ '--k': k } as React.CSSProperties} />)}</div>}
         </div>
         <span className="can" aria-hidden="true"><b>MANGO</b><i /><i /></span>
-        {buddy && <div className="buddy b-order"><ModelSlot name={avatar.name} /></div>}
+        {buddy && !avatar.model && <div className="buddy b-order"><ModelSlot name={avatar.name} /></div>}
       </div>
       {open && (gateBlocks ? <Gate info={gateNow} client={client} onClose={() => setOpen(false)} quote={quoteType?.name.toLowerCase()} onQuote={() => quoteType && (setMine({ ...mine, type: quoteType.key, values: defaultValues(quoteType), extras: [] }), setMyStep(1))} /> : (
         <div className="mine" role="dialog" aria-label="your order">
           <div className="minebox">
             <button className="x" onClick={close} aria-label="close">✕</button>
-            <Configurator d={mine} step={myStep} go={setMyStep} set={(f) => setMine(f)} sent={sent ?? undefined} send={{ onSend, busy, error: err }} />
+            <Configurator d={mine} step={myStep} go={setMyStep} set={(f) => setMine(f)} sent={sent ?? undefined} send={{ onSend, busy, error: err }} nudge={nudge} />
             <div className="minenav" hidden={!!sent}>
               <button className="ghost" disabled={myStep === 0} onClick={() => setMyStep((s) => s - 1)}>← back</button>
-              {myStep < last && <button className="btnp" disabled={!canReach(config, mine, myStep + 1)} onClick={() => setMyStep((s) => s + 1)}>next →</button>}
+              {blocked && <span className="why" key={nudge} role="status">{blocked}</span>}
+              {myStep < last && <button className={`btnp ${blocked ? 'wait' : ''}`} aria-disabled={!!blocked} onClick={() => (blocked ? setNudge((x) => x + 1) : setMyStep((s) => s + 1))}>next →</button>}
             </div>
           </div>
         </div>
@@ -609,48 +639,4 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
   )
 }
 
-/* ------------------------------------------------------------------ */
-/* FOOTER: last call, links, and her sitting on the wordmark            */
-/* ------------------------------------------------------------------ */
-export function Footer({ buddy, avatar }: { buddy: boolean; avatar: Avatar }) {
-  return (
-    <footer className="cfoot">
-      <div className="last">
-        <Split className="sh2" text="ready when you are" />
-        <div className="lrow">
-          <a className="btnp" href="#order">request a slot</a>
-          <a className="ghost" href="#faq">or ask me something ↑</a>
-        </div>
-      </div>
-      <div className="fgrid">
-        <div>
-          <span className="kick">commissions</span>
-          <a href="#order">products</a><a href="#how">how it works</a><a href="#order-page">your order</a><a href="#faq">questions</a><a href="/c/tos">terms</a>
-        </div>
-        <div>
-          <span className="kick">find me</span>
-          <a href="#discord">discord</a><a href="#x">x / twitter</a><a href="#bsky">bluesky</a><a href="#kofi">ko-fi</a><a href="/">reokiy.com</a>
-        </div>
-        <div>
-          <span className="kick">right now</span>
-          <span className="now"><i className="live" />open · 3 slots</span>
-          <span>about 2 weeks per order</span>
-          <span>replies within a day</span>
-        </div>
-        <div className="small">
-          <span className="kick">the fine print</span>
-          <span>18+ only. 50% up front. no reselling. credit me when you post.</span>
-        </div>
-      </div>
-      <div className="mark">
-        <div className="sit">
-          <MascotSlot id="cs-foot" w={240} h={420} shot="full" className="sftm" />
-          <Pat className="pat-foot" />
-          {buddy && <div className="buddy b-foot"><ModelSlot name={avatar.name} /></div>}
-        </div>
-        <span className="word" aria-label="reokiy">{[...'reokiy'].map((c, k) => <i key={k}>{c}</i>)}</span>
-      </div>
-      <div className="legal"><span>© 2026 reokiy</span><span>made by hand in vrchat ♡</span><a href="#top">back to top ↑</a></div>
-    </footer>
-  )
-}
+export { default as Footer } from './Footer'

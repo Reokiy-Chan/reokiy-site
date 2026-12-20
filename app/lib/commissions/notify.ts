@@ -1,6 +1,7 @@
 import { store } from './store'
 import { patchOrder, withEvent, type Order } from './orders'
 import { pushConfigured, validSub, type PushSub } from '../fansly-push'
+import { dmEmbed, welcomeEmbed, ownerEmbed, type DmEmbed } from './embeds'
 
 export { validSub, type PushSub }
 const MAX_SUBS = 5 // devices per client
@@ -29,9 +30,23 @@ export async function removePush(clientId: string, endpoint: string): Promise<vo
 }
 
 /** tells the client: an event on the order page (she acts it out on the next visit), Web Push to every device, and a line for the bot's DM (phase 2) */
-export async function notifyClient(order: Order, n: { title: string; body: string; act?: string; status?: string }): Promise<void> {
+export async function notifyClient(order: Order, n: { title: string; body: string; act?: string; status?: string; /** what the DM says when it should carry more than the short body (her message text) */ dm?: string }): Promise<void> {
   await patchOrder(order.id, (o) => withEvent(o, n.body, n.act, n.status))
   const url = `/c?o=${order.id}`
   await Promise.all((await listPush(order.clientId)).map(async (s) => { if ((await sendPush(s, { title: n.title, body: n.body, url })) === 'gone') await removePush(order.clientId, s.endpoint) }))
-  await store.rpush('dmq', { clientId: order.clientId, text: `${n.title}: ${n.body}`, orderId: order.id })
+  await store.rpush('dmq', { clientId: order.clientId, text: n.dm ?? `${n.title}: ${n.body}`, orderId: order.id, embed: dmEmbed(order, n) })
 }
+
+/** the first DM, when the order is placed */
+export const welcomeDm = (order: Order, p: { ahead: number; estimate: number }) =>
+  store.rpush('dmq', { clientId: order.clientId, text: `order #${order.number} received`, orderId: order.id, embed: welcomeEmbed(order, p) })
+
+/** a line in the owner's channel (webhook), when COMMISSIONS_WEBHOOK_URL is set. Never throws: it is a courtesy */
+export async function ownerHook(kind: 'order' | 'message' | 'quote', order: Order, text = ''): Promise<void> {
+  const url = process.env.COMMISSIONS_WEBHOOK_URL
+  if (!url || !/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(url)) return
+  try {
+    await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'reokiy commissions', embeds: [ownerEmbed(kind, order, text)] }), signal: AbortSignal.timeout(4000) })
+  } catch {}
+}
+export type { DmEmbed }

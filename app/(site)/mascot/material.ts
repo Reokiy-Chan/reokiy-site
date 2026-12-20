@@ -20,7 +20,7 @@ export type MatEntry = {
 export type MatsJson = MatEntry[]
 
 /** Shared by every material, so a theme switch retints her in one go. Defaults are the neutral spike look (lab). */
-export type EnvUniforms = { envRim: { value: THREE.Vector4 }; envShade: { value: THREE.Vector3 } }
+export type EnvUniforms = { envRim: { value: THREE.Vector4 }; envShade: { value: THREE.Vector3 }; envQ: { value: number } }
 export type LightRig = { dir: THREE.Vector3; ambient: THREE.Color; shadow: THREE.DirectionalLight; ambientLight: THREE.AmbientLight; env: EnvUniforms }
 
 const srgb = (r: number, g: number, b: number) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace)
@@ -48,6 +48,12 @@ export type LilOptions = {
   debugShadow?: boolean
   /** spike: flatter "sticker" shading (hard toon steps, crisp cast shadows, less gloss). */
   sticker?: boolean
+  /**
+   * Cross-model texture sharing: `texKey` maps a texture file (mats.json `tex`) to a content key (its digest), and `shared` holds the
+   * textures already made for that key. Outfits of the same base reuse most of their files: one GPU copy instead of one per model.
+   */
+  shared?: Map<string, THREE.Texture>
+  texKey?: (file: string) => string | undefined
 }
 
 // Same direction as the Unity spike (x mirrored for glTF); ambient flat 0.55 sRGB. Shadow frustum covers the whole body.
@@ -67,7 +73,7 @@ export function createLightRig(scene: THREE.Scene, opts: { hairCam?: boolean } =
   const ambient = new THREE.Color().setRGB(0.55, 0.55, 0.58, THREE.SRGBColorSpace)
   const ambientLight = new THREE.AmbientLight(ambient, 1)
   scene.add(key, key.target, ambientLight)
-  const env: EnvUniforms = { envRim: { value: new THREE.Vector4(0, 0, 0, 0) }, envShade: { value: new THREE.Vector3(0.4, 0.33, 0.4) } }
+  const env: EnvUniforms = { envRim: { value: new THREE.Vector4(0, 0, 0, 0) }, envShade: { value: new THREE.Vector3(0.4, 0.33, 0.4) }, envQ: { value: 2 } }
   return { dir, ambient, shadow: key, ambientLight, env }
 }
 
@@ -117,43 +123,59 @@ uniform sampler2D tMain3, tMask3;
 #endif
 uniform vec4 mainST, main2ST, main3ST, bumpST, bump2ST, color, color2, color3, shadowColor, shadow2Color, rimColor, matCapColor, emissionColor, outlineColor;
 uniform float useShadow, shadowStrength, shadowBorder, shadowBlur, shadow2Border, shadow2Blur, useShadowMask;
+uniform float matCapMode;
 uniform float useRim, rimBorder, rimBlur, rimFresnel, useMatCap, matCapBlend, matCapMain, useEmission, useMain2, useMain3;
 uniform float lightMin, lightMax, cutoff, transparentMode;
 uniform float useBump, bumpScale, useBump2, bump2Scale, useSpec, smoothness, metallic, specStrength;
 uniform float shBias, penK, searchR;
-uniform vec4 envRim; uniform vec3 envShade;
+uniform vec4 envRim; uniform vec3 envShade; uniform float envQ;
 varying vec2 vUv; varying vec3 vN; varying vec3 vV;
 
 float toon(float v, float border, float blur){ return clamp((v - border) / max(blur, 0.001) + 0.5, 0.0, 1.0); }
 float luma(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 float hash12(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// interleaved gradient noise: a regular, much less visible dither than white-noise hash (the PCSS rotation used to leave a salt-and-pepper grain on skin)
+float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
-const vec2 PD[16] = vec2[16](
-  vec2(-0.94201624, -0.39906216), vec2(0.94558609, -0.76890725), vec2(-0.094184101, -0.92938870), vec2(0.34495938, 0.29387760),
-  vec2(-0.91588581, 0.45771432), vec2(-0.81544232, -0.87912464), vec2(-0.38277543, 0.27676845), vec2(0.97484398, 0.75648379),
-  vec2(0.44323325, -0.97511554), vec2(0.53742981, -0.47373420), vec2(-0.26496911, -0.41893023), vec2(0.79197514, 0.19090188),
-  vec2(-0.24188840, 0.99706507), vec2(-0.81409955, 0.91437590), vec2(0.19984126, 0.78641367), vec2(0.14383161, -0.14100790));
-
-// PCSS: blocker search, penumbra from the blocker distance, then a rotated Poisson PCF (the soft hair shadow on face and neck).
+// PCSS: blocker search, penumbra from the blocker distance, then a PCF over a Vogel (golden-angle) disc turned per pixel by an interleaved
+// gradient noise angle (the soft hair shadow on face and neck). The Vogel disc covers the area evenly with any tap count, so the
+// per-pixel rotation leaves far less grain than the fixed 16-point Poisson set it replaced; 24 blocker + 48 PCF taps at the top level.
 float pcss(sampler2D map, vec4 coord){
   vec3 sc = coord.xyz / coord.w;
   if (sc.x < 0.0 || sc.x > 1.0 || sc.y < 0.0 || sc.y > 1.0 || sc.z > 1.0) return 1.0;
   float rcv = sc.z - shBias;
-  float ang = hash12(gl_FragCoord.xy) * 6.2831853;
-  mat2 R = mat2(cos(ang), sin(ang), -sin(ang), cos(ang));
+  // the lower quality levels (fewer taps) turn the per-pixel rotation into visible grain on hair, skin and clothes: they get a fixed 3x3 grid instead,
+  // which is a touch harder at the edges but has no noise and does not crawl when she moves
+  if (envQ <= 1.5) {
+    float lit9 = 0.0, rr = searchR * 0.4;
+    for (int ix = -1; ix <= 1; ix++) for (int iy = -1; iy <= 1; iy++)
+      lit9 += step(rcv, unpackRGBAToDepth(textureLod(map, sc.xy + vec2(float(ix), float(iy)) * rr, 0.0)));
+    return lit9 / 9.0;
+  }
+  float ang = ign(gl_FragCoord.xy) * 6.2831853;
+  const mat2 G = mat2(-0.7373688, 0.6754903, -0.6754903, -0.7373688); // rotation by the golden angle
+  int nb = envQ > 1.5 ? 24 : envQ > 0.5 ? 8 : 4; // quality level: samples per pass (24 = the full look)
   float blk = 0.0, n = 0.0;
-  for (int i = 0; i < 16; i++) {
-    float d = unpackRGBAToDepth(textureLod(map, sc.xy + R * PD[i] * searchR, 0.0));
+  vec2 v = vec2(cos(ang), sin(ang));
+  for (int i = 0; i < 24; i++) {
+    if (i >= nb) break;
+    float r = sqrt((float(i) + 0.5) / float(nb));
+    float d = unpackRGBAToDepth(textureLod(map, sc.xy + v * (r * searchR), 0.0));
     if (d < rcv) { blk += d; n += 1.0; }
+    v = G * v;
   }
   if (n < 0.5) return 1.0;
   float pen = clamp((rcv - blk / n) * penK, 0.0006, 0.02);
+  int nt = nb * 2;
   float lit = 0.0;
-  for (int i = 0; i < 16; i++) {
-    lit += step(rcv, unpackRGBAToDepth(textureLod(map, sc.xy + R * PD[i] * pen, 0.0)));
-    lit += step(rcv, unpackRGBAToDepth(textureLod(map, sc.xy - R * PD[i].yx * pen * 0.6, 0.0)));
+  v = vec2(cos(ang), sin(ang));
+  for (int i = 0; i < 48; i++) {
+    if (i >= nt) break;
+    float r = sqrt((float(i) + 0.5) / float(nt));
+    lit += step(rcv, unpackRGBAToDepth(textureLod(map, sc.xy + v * (r * pen), 0.0)));
+    v = G * v;
   }
-  return lit / 32.0;
+  return lit / float(nt);
 }
 
 vec3 decodeN(vec4 t, float s){
@@ -258,7 +280,8 @@ void main(){
     vec2 muv = vec2(N.x * 0.5 + 0.5, 1.0 - (N.y * 0.5 + 0.5));
     vec3 mc = texture2D(tMatCap, muv).rgb * matCapColor.rgb;
     mc = mix(mc, mc * albedo, matCapMain);
-    col += mc * matCapBlend * matCapColor.a * lightCol * shadow * (1.0 - 0.55 * smoothstep(0.4, 1.0, lum));
+    if (matCapMode > 2.5) col = mix(col, col * mc, clamp(matCapBlend * matCapColor.a, 0.0, 1.0)); // lilToon «multiply» (the silver earrings): the metal's dark / bright bands, not a white add
+    else col += mc * matCapBlend * matCapColor.a * lightCol * shadow * (1.0 - 0.55 * smoothstep(0.4, 1.0, lum));
   }
   #endif
   #ifdef SKIN
@@ -298,6 +321,20 @@ void main(){
     col += envRim.rgb * envRim.a * er * (1.0 - 0.6 * max(dot(Nbase, L), 0.0));
   }
   if (useEmission > 0.5) col += texture2D(tEmission, vUv).rgb * emissionColor.rgb * emissionColor.a;
+  #ifdef SILVER
+    col = mix(col, vec3(luma(col)) * vec3(0.96, 0.99, 1.04), 0.8); // the page's pink glow and shadow tint read lavender on silver hair: pull it back to a cool neutral
+  #endif
+  #ifdef METAL
+  {
+    // polished dark metal (the hair pins): a sky-to-ground studio gradient along the reflection vector plus a tight highlight
+    vec3 Rf = reflect(-V, N);
+    float up = smoothstep(-0.3, 0.9, Rf.y);
+    vec3 env = mix(vec3(0.16, 0.17, 0.20), vec3(1.15, 1.18, 1.25), sqrt(up));
+    vec3 Hm = normalize(L + V);
+    float hl = pow(max(dot(N, Hm), 0.0), 28.0);
+    col = mix(col, env * lightCol * (0.5 + 0.5 * shadow), 0.9) + vec3(1.0) * hl * 1.2 * shadow;
+  }
+  #endif
   // soft knee instead of a hard clip: keeps white stockings from blowing out
   vec3 over = max(col - 0.8, 0.0);
   col = min(col, vec3(0.8)) + over / (1.0 + over * 4.0) * 0.5;
@@ -316,6 +353,8 @@ void main(){
 type Vec4 = THREE.Vector4
 const HAIR_RE = /crimson_galaxy/
 const DRAGON_RE = /Dragon/
+const isWhiteHair = (name: string, sh: string) => WHITE_HAIR_RE.test(name) || (name === 'Metal 1' && sh.includes('Outline')) // some White exports name the pins' metal 'Metal 1'; only the Outline-shader one is a pin
+const WHITE_HAIR_RE = /^(White Blue|Blue$|Metal 1#2|White(#2)?$|C\d\d$)/ // Airi White's Lucid hair and its pins: _UseOutline is 0 in the project, but the Outline shader variant made the hull render as flat grey / black slabs over the strands
 
 export function applyLilMaterials(root: THREE.Object3D, mats: MatsJson, base: string, rig: LightRig, opts: LilOptions = {}): void {
   const maxTextures = opts.maxTextures ?? 16
@@ -332,6 +371,11 @@ export function applyLilMaterials(root: THREE.Object3D, mats: MatsJson, base: st
     if (!entry || !entry.tex) return white
     const k = entry.tex + srgb
     let t = texCache.get(k)
+    const ck = opts.shared ? opts.texKey?.(entry.tex) : undefined
+    if (!t && ck) {
+      t = opts.shared!.get(ck + srgb)
+      if (t) texCache.set(k, t)
+    }
     if (!t) {
       const nt = (t = new THREE.Texture())
       texLoader.load(`${baseUrl}/${entry.tex}`, (bmp) => { nt.image = bmp; nt.needsUpdate = true })
@@ -340,6 +384,7 @@ export function applyLilMaterials(root: THREE.Object3D, mats: MatsJson, base: st
       t.anisotropy = 8
       t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
       texCache.set(k, t)
+      if (ck) opts.shared!.set(ck + srgb, t)
     }
     return t
   }
@@ -360,7 +405,9 @@ export function applyLilMaterials(root: THREE.Object3D, mats: MatsJson, base: st
     const hair = HAIR_RE.test(name)
     const dragon = DRAGON_RE.test(name)
     if (hair) defines.HAIR = ''
-    if (/Body/.test(name)) defines.SKIN = ''
+    if (/^(White Blue|Blue$|White(#2)?$)/.test(name)) defines.SILVER = ''
+    if (/^Metal 1#2/.test(name) || (name === 'Metal 1' && sh.includes('Outline'))) defines.METAL = ''
+    if (/Body|elf/i.test(name)) defines.SKIN = '' // the elf ears are skin too: soft shadow, tamed rim / specular (as a plain material they came out blown-out and speckled)
     if (opts.debugShadow) defines.DBGSHADOW = ''
     if (opts.sticker) defines.STICKER = ''
     // lilToon "Transparent" with ZWrite on and a 0/255 alpha texture (Santa boots) is really a cutout: blending it unsorted gives faceted patches.
@@ -372,7 +419,7 @@ export function applyLilMaterials(root: THREE.Object3D, mats: MatsJson, base: st
     // Santa Stocking1 uses a shared UV3 atlas whose alpha is 0 outside the boots' UVs; in VRChat it reads solid.
     const forceOpaque = /Stocking1$/.test(nodeId)
     if (forceOpaque) defines.FORCE_OPAQUE = ''
-    const transparent = sh.includes('Transparent') && !zCutout && !forceOpaque
+    const transparent = (sh.includes('Transparent') || sh.includes('Refraction')) && !zCutout && !forceOpaque // lilToonRefractionBlur (glasses lenses): no refraction here, plain alpha blend
 
     // fragment samplers: 8 fixed + matcap 1 + 2nd layer 2 + 3rd layer 2 + shadow map 1. Over budget: drop 3rd layer, 2nd layer, matcap.
     let units = 14
@@ -405,10 +452,10 @@ export function applyLilMaterials(root: THREE.Object3D, mats: MatsJson, base: st
         useShadow: { value: P._UseShadow ?? 0 }, shadowStrength: { value: P._ShadowStrength ?? 1 }, shadowBorder: { value: P._ShadowBorder ?? 0.5 }, shadowBlur: { value: P._ShadowBlur ?? 0.1 },
         shadow2Border: { value: P._Shadow2ndBorder ?? 0.5 }, shadow2Blur: { value: P._Shadow2ndBlur ?? 0.3 }, useShadowMask: { value: P._ShadowBorderMask ? 1 : 0 },
         useRim: { value: P._UseRim ?? 0 }, rimBorder: { value: P._RimBorder ?? 0.5 }, rimBlur: { value: P._RimBlur ?? 0.1 }, rimFresnel: { value: P._RimFresnelPower ?? 3 },
-        useMatCap: { value: P._UseMatCap ?? 0 }, matCapBlend: { value: P._MatCapBlend ?? 1 }, matCapMain: { value: P._MatCapMainStrength ?? 0 },
+        useMatCap: { value: P._UseMatCap ?? 0 }, matCapMode: { value: P._MatCapBlendMode ?? 1 }, matCapBlend: { value: P._MatCapBlend ?? 1 }, matCapMain: { value: P._MatCapMainStrength ?? 0 },
         useEmission: { value: P._UseEmission ?? 0 }, useMain2: { value: P._UseMain2ndTex ?? 0 }, useMain3: { value: P._UseMain3rdTex ?? 0 },
         lightMin: { value: P._LightMinLimit ?? 0.05 }, lightMax: { value: P._LightMaxLimit ?? 1 }, cutoff: { value: P._Cutoff ?? 0.5 }, transparentMode: { value: transparent ? 1 : 0 },
-        outlineWidth: { value: (hair ? 0.08 : dragon ? 0.05 : (P._OutlineWidth ?? 0)) * 0.01 },
+        outlineWidth: { value: (hair ? 0.08 : isWhiteHair(name, sh) ? 0.015 : dragon ? 0.05 : (P._OutlineWidth ?? 0)) * 0.01 },
         tBump: { value: tex(P._BumpMap, false) }, tBump2: { value: tex(P._Bump2ndMap, false) }, bumpST: { value: st(P._BumpMap) }, bump2ST: { value: st(P._Bump2ndMap) },
         useBump: { value: P._UseBumpMap && P._BumpMap ? 1 : 0 }, bumpScale: { value: (P._BumpScale ?? 1) * 0.6 }, useBump2: { value: P._UseBump2ndMap && P._Bump2ndMap ? 1 : 0 }, bump2Scale: { value: P._Bump2ndScale ?? 1 },
         useSpec: { value: (P._UseReflection ?? 0) && (P._ApplySpecular ?? 1) ? 1 : 0 }, smoothness: { value: P._Smoothness ?? 0.5 }, metallic: { value: P._Metallic ?? 0 },
@@ -460,7 +507,7 @@ export function applyLilMaterials(root: THREE.Object3D, mats: MatsJson, base: st
 
     const entry = byName.get(name)
     const sh = entry ? entry.origShader || entry.shader : ''
-    const w = HAIR_RE.test(name) ? 0.08 : entry?.props._OutlineWidth || 0
+    const w = HAIR_RE.test(name) ? 0.08 : isWhiteHair(name, sh) ? 0 : entry?.props._OutlineWidth || 0
     if ((sh.includes('Outline') || HAIR_RE.test(name)) && w > 0) {
       // inverted hull; for skinned meshes a second SkinnedMesh sharing the skeleton and the same morph influences
       const omat = makeMaterial(name, true, id).mat

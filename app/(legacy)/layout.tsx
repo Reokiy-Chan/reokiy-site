@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     template: '%s • reokiy',
   },
   description: 'reokiy — VRChat content creator, lewd elf, avatar maker. Links, socials, and more.',
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://reokiy.vercel.app'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://reokiy.com'),
   keywords: ['reokiy', 'VRChat', 'content creator', 'femboy', 'avatar', 'fansly', 'linktree'],
   authors: [{ name: 'reokiy' }],
   creator: 'reokiy',

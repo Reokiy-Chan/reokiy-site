@@ -32,6 +32,7 @@ export default function ShopPane({ cfg, saved, toast }: { cfg: ShopConfig; saved
   const patchRow = (i: number, p: Partial<SRow>) => setRows((rs) => rs.map((r, k) => (k === i ? { ...r, ...p } : r)))
   // only one status is the finished one: ticking it moves the tick
   const finish = (i: number) => setRows((rs) => rs.map((r, k) => ({ ...r, finished: k === i })))
+  const [over, setOver] = useState<number | null>(null)
   const move = (to: number) => {
     if (from === null || from === to || to === 0) return setFrom(null)
     setRows((rs) => { const n = [...rs]; const [x] = n.splice(from, 1); n.splice(to, 0, x); return n })
@@ -48,8 +49,12 @@ export default function ShopPane({ cfg, saved, toast }: { cfg: ShopConfig; saved
       <section>
         <span className="kick">statuses · drag to reorder</span>
         {rows.map((s, i) => (
-          <div key={s.id ?? `new-${i}`} className="srow" draggable={i > 0} onDragStart={() => setFrom(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => move(i)} onDragEnd={() => setFrom(null)}>
-            <i className="grip" title={i === 0 ? 'the first status stays first' : 'drag'} style={i === 0 ? { opacity: 0.25, cursor: 'default' } : undefined} />
+          <div key={s.id ?? `new-${i}`} className={`srow${from === i ? ' lifted' : ''}${over === i && from !== null && from !== i && i > 0 ? (from < i ? ' into-after' : ' into-before') : ''}`}
+            onDragOver={(e) => { if (from !== null) { e.preventDefault(); setOver(i) } }} onDrop={(e) => { e.preventDefault(); move(i); setOver(null) }}>
+            {/* only the handle drags: a draggable row would swallow clicks and text selection in its inputs */}
+            <i className="grip" draggable={i > 0} title={i === 0 ? 'the first status stays first' : 'drag to reorder'}
+              onDragStart={(e) => { setFrom(i); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); const row = e.currentTarget.parentElement; if (row) e.dataTransfer.setDragImage(row, 20, 20) }}
+              onDragEnd={() => { setFrom(null); setOver(null) }} style={i === 0 ? { opacity: 0.25, cursor: 'default' } : undefined} />
             <input className="nm" value={s.label} maxLength={30} onChange={(e) => patchRow(i, { label: e.target.value })} aria-label="status name" />
             <select className="act" value={s.act ?? ''} onChange={(e) => patchRow(i, { act: (e.target.value || null) as Status['act'] })} aria-label="what she does">
               {ACTS.map((a) => <option key={a ?? 'none'} value={a ?? ''}>{a ?? 'no act'}</option>)}

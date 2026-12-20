@@ -125,8 +125,17 @@ function fsWrite(visits: Visit[]): void {
 // without the server secret). Visits older than RETENTION_DAYS are dropped from every read.
 export const RETENTION_DAYS = 90
 
+let warnedNoKey = false
+/** IP_HASH_KEY is its own secret. Only outside production may it fall back to ADMIN_SECRET (so local dev needs no setup); in production a missing key stores no IP hash at all. */
+function ipHashKey(): string | undefined {
+  if (process.env.IP_HASH_KEY) return process.env.IP_HASH_KEY
+  if (process.env.NODE_ENV !== 'production') return process.env.ADMIN_SECRET
+  if (!warnedNoKey) { warnedNoKey = true; console.warn('[reokiy] IP_HASH_KEY is not set: visitor IPs are not pseudonymised (no hash stored). Set it in the environment.') }
+  return undefined
+}
+
 export function pseudonymizeIp(ip: string): string | undefined {
-  const key = process.env.IP_HASH_KEY ?? process.env.ADMIN_SECRET
+  const key = ipHashKey()
   if (!ip || !key) return undefined
   return 'h:' + createHmac('sha256', key).update(ip).digest('hex').slice(0, 16)
 }

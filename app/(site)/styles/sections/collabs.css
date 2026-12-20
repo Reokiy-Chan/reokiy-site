@@ -1,49 +1,132 @@
-/* ================= #collabs: scroll-sequenced with the mascot ================= */
-#collabs{height:420vh}
-#collabs .pin{position:sticky;top:0;height:100vh;overflow:hidden;background:var(--lilac)}
-#collabs h2{position:absolute;left:3vw;top:11vh;font-size:10vw;line-height:.8;z-index:6}
-#collabs .cap{position:absolute;left:3vw;top:calc(11vh + 9vw);z-index:6;padding:9px 14px;border-radius:999px;font:600 13px var(--fb)}
-#collabs .cloud{position:absolute;left:26vw;right:2vw;top:14vh;bottom:6vh;z-index:3;transform-origin:4% 96%}
-#collabs .cloud svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-#collabs .cloud .blob{fill:var(--pink);animation:collabs-breathe 7s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
-#collabs .cloud .blob:nth-child(2n){animation-delay:-2s}#collabs .cloud .blob:nth-child(3n){animation-delay:-4.5s}
-@keyframes collabs-breathe{50%{transform:scale(1.04)}}
-#collabs .thought{position:absolute;border-radius:50%;background:var(--pink);z-index:4;transition:transform .5s var(--back)}
-#collabs .bub{position:absolute;border-radius:50%;background-size:cover;background-position:center;cursor:pointer;transition:transform .55s var(--back);box-shadow:0 0 0 4px var(--milk),0 10px 24px oklch(0.3 0.05 15 / .18);z-index:4;transform:scale(0)}
-#collabs .bub.on{transform:scale(1)}
-#collabs .bub.on:hover{transform:scale(1.28);z-index:9}
-#collabs .bub i{position:absolute;inset:0;border-radius:50%;background:inherit;animation:collabs-drift var(--d,9s) ease-in-out infinite;animation-delay:var(--dl,0s)}
-@keyframes collabs-drift{25%{transform:translate(6px,-9px)}50%{transform:translate(-5px,-3px)}75%{transform:translate(4px,7px)}}
-#collabs .tip{position:absolute;z-index:20;padding:12px 14px;border-radius:16px;pointer-events:none;opacity:0;transform:translateY(6px) scale(.96);transition:opacity .25s,transform .35s var(--expo);min-width:170px}
-#collabs .tip.on{opacity:1;transform:none}
-#collabs .tip b{display:block;font:900 20px var(--fd);letter-spacing:-.03em}
-#collabs .tip small{display:block;font:500 12px var(--fb);opacity:.7;margin:2px 0 8px}
-#collabs .tip .soc{display:flex;gap:5px}
-#collabs .tip .soc span{font:600 11px var(--fb);padding:4px 9px;border-radius:999px;background:var(--ink);color:var(--milk)}
-#collabs .steps{position:absolute;right:3vw;bottom:4vh;z-index:6;display:flex;gap:6px}
-#collabs .steps i{width:28px;height:4px;border-radius:2px;background:oklch(0.21 0.03 15 / .2);transition:background .3s}
-#collabs .steps i.on{background:var(--ink)}
-#collabs #cm{z-index:6;flex-direction:column-reverse}
-#collabs #cm .act{max-width:200px}
-#collabs .stars{position:absolute;width:120px;height:40px;pointer-events:none;z-index:9;animation:collabs-orbit .5s linear infinite}
-#collabs .stars i{position:absolute;font:900 22px var(--fd);color:var(--cherry)}
-@keyframes collabs-orbit{to{transform:rotate(360deg)}}
-#collabs:is([data-theme=light] *) .cloud .blob{fill:var(--milk)}
-#collabs:is([data-theme=light] *) .thought{background:var(--milk)}
-/* no mascot below 768px: hide her and the thoughts that come out of her head */
-@media (max-width:767px){#collabs #cm,#collabs .thought{display:none}}
-/* unpinned: below 768px and for reduced motion the cloud becomes a grid of friends */
-#collabs .clist{display:none}
+/* ================= #collabs: the string board, quiet cut ================= */
+/* one board, her photo, twelve friends on red string. one thing moves at a time. */
+#collabs{--room:#1c0616;--room2:#12030c;--cork:#6a2a42;--frame:#3a0a1e;--paper:#fde8ef;--inkd:#2b0613;--string:#c41428;--floor1:#1c0616;--floor2:#140410;
+  position:relative;min-height:100vh;background:var(--room2);color:var(--ink)}
+#collabs:where([data-theme=light] *){--room:#f8cdd9;--room2:#f5b8c8;--cork:#c98a8f;--frame:#8a4a5c;--floor1:#e9b0c0;--floor2:#dca0b1}
+#collabs button{font:inherit;color:inherit;cursor:pointer}
+#collabs a{color:inherit}
+#collabs img{display:block}
+#collabs #cm{left:0;top:0;z-index:9;transform-origin:50% 100%}
+#collabs #cm .act{display:none}
+#collabs .herhit{left:0;top:0;width:96px;height:196px;z-index:9;border:0;padding:0;background:none;border-radius:46% 46% 22px 22px;cursor:pointer}
+#collabs .hub{outline:none}
+#collabs .hub:focus-visible .fr,#collabs .pol:focus-visible .fr{outline:2px solid var(--pink);outline-offset:4px}
+#collabs:not([data-board]) .pol,#collabs:not([data-board]) .pins .pinhead:not(.big){visibility:hidden}
+
+#collabs .scene{position:relative;height:100vh;min-height:560px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,var(--room),var(--room2) 75%);--s:1;--ox:0px;user-select:none;-webkit-user-select:none}
+#collabs .scene .floorband{position:absolute;left:0;right:0;bottom:0;height:calc(96px*var(--s));background:linear-gradient(rgba(0,0,0,.35),transparent 50%),repeating-linear-gradient(90deg,var(--floor1) 0 calc(158px*var(--s)),var(--floor2) calc(158px*var(--s)) calc(161px*var(--s)))}
+#collabs .stage{position:absolute;left:0;bottom:0;width:1440px;height:790px;transform-origin:0 100%;transform:translateX(var(--ox)) scale(var(--s))}
+#collabs .abs{position:absolute}
+
+/* board */
+#collabs .board{left:6px;top:6px;width:1428px;height:656px;border-radius:10px;background:var(--frame);box-shadow:0 12px 0 rgba(0,0,0,.35);z-index:0}
+#collabs .board .cork{position:absolute;inset:14px;border-radius:4px;background:radial-gradient(rgba(0,0,0,.18) 1px,transparent 1.6px) 0 0/9px 9px,var(--cork);box-shadow:inset 0 0 0 2px rgba(0,0,0,.25),inset 0 18px 30px rgba(0,0,0,.25)}
+#collabs .ledge{left:-4px;top:646px;width:1448px;height:40px;background:#5c1028;border-radius:6px;box-shadow:0 10px 0 rgba(0,0,0,.35);z-index:6}
+#collabs .ledge:before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:#7a2440;border-radius:6px 6px 0 0}
+
+/* title card: kicker, giant word, one line */
+#collabs .titlecard{left:34px;top:30px;width:320px;padding:14px 20px 16px;background:#0c0010;color:#fde8ef;transform:rotate(-2deg);box-shadow:7px 8px 0 rgba(0,0,0,.35);z-index:2}
+#collabs .titlecard h2{font:900 88px/.8 var(--fd);letter-spacing:-.065em;color:var(--pink);margin-top:6px}
+#collabs .titlecard h2 .ch{display:inline-block}
+#collabs .titlecard p{font:600 13px/1.3 var(--fb);opacity:.75;margin-top:12px}
+#collabs .titlecard p b{color:var(--pink);font-weight:700}
+
+/* pins and strings */
+#collabs .pinhead{position:absolute;left:0;top:0;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--cherry);box-shadow:inset -3px -3px 0 rgba(0,0,0,.3),inset 2px 2px 0 rgba(255,255,255,.35),0 4px 0 rgba(0,0,0,.35)}
+#collabs .pinhead.big{width:22px;height:22px;margin:-11px 0 0 -11px}
+#collabs .pins{position:absolute;inset:0;z-index:7;pointer-events:none}
+#collabs .pins .pinhead.off{opacity:0}
+#collabs .strings{position:absolute;left:0;top:0;width:1440px;height:790px;overflow:visible;pointer-events:none;z-index:4}
+#collabs .strings path{fill:none;stroke:var(--string);stroke-width:2.6;stroke-linecap:round;transition:opacity .25s,stroke .25s}
+#collabs .strings path.hot{stroke:#fde8ef;stroke-width:3.4}
+#collabs .strings path.dim{opacity:.18}
+
+/* polaroids: photo and a name, nothing else */
+#collabs .pol{position:absolute;left:0;top:0;width:106px;z-index:3;cursor:grab;touch-action:none;transform-origin:53px 8px;outline:none}
+#collabs .pol .fr{background:var(--paper);color:var(--inkd);padding:6px 6px 9px;border-radius:2px;box-shadow:5px 7px 0 rgba(0,0,0,.32);transition:transform .25s var(--back),box-shadow .25s,opacity .25s}
+#collabs .pol .ph{height:84px;overflow:hidden;background:#2b0613}
+#collabs .pol img{width:100%;height:100%;object-fit:cover;pointer-events:none}
+#collabs .pol b{display:block;font:700 15px/1.05 var(--fd);letter-spacing:-.035em;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#collabs .pol:hover .fr{transform:translateY(-4px) scale(1.06);box-shadow:9px 12px 0 rgba(0,0,0,.3)}
+#collabs .pol:hover{z-index:5}
+#collabs .pol.dim .fr{opacity:.45}
+#collabs .pol.drag{z-index:8;cursor:grabbing}
+#collabs .pol.drag .fr{transform:scale(1.1);box-shadow:14px 18px 0 rgba(0,0,0,.25)}
+
+/* her photo, the centre of the board */
+#collabs .hub{left:0;top:0;width:200px;z-index:3;transform-origin:100px 8px;cursor:pointer}
+#collabs .hub .fr{background:var(--paper);color:var(--inkd);padding:9px 9px 12px;box-shadow:8px 10px 0 rgba(0,0,0,.35);border-radius:2px}
+#collabs .hub .ph{height:170px;background:#0c0010;display:grid;place-items:center;overflow:hidden}
+#collabs .hub img{width:150px;height:150px;object-fit:contain}
+#collabs .hub b{display:block;font:900 30px/.9 var(--fd);letter-spacing:-.06em;margin-top:8px;color:var(--inkd)}
+
+/* two buttons on the ledge, that's all */
+#collabs .ctl{top:612px;z-index:7;border:0;font:900 16px var(--fd);letter-spacing:-.04em;padding:8px 14px 7px;border-radius:12px;box-shadow:0 5px 0 var(--wine);background:var(--pink);color:var(--night);transition:transform .2s var(--back)}
+#collabs .ctl:hover{transform:translateY(-3px) rotate(-1deg)}
+#collabs .ctl:active{transform:translateY(3px);box-shadow:0 2px 0 var(--wine)}
+#collabs .ctl.alt{background:#fde8ef}
+#collabs .idx{left:56px}
+#collabs .tug{right:56px}
+
+/* mockup caption */
+#collabs .say{left:0;top:0;z-index:40;background:#fde8ef;color:#0c0010;font:600 13px/1.3 var(--fb);padding:8px 12px 9px;border-radius:10px;max-width:250px;pointer-events:none;box-shadow:4px 4px 0 rgba(0,0,0,.3)}
+#collabs .say em{display:block;font:700 9px var(--fb);letter-spacing:.14em;text-transform:uppercase;font-style:normal;color:var(--cherry);margin-bottom:2px}
+
+/* sticky note: name, one line of meta, her quote, links */
+#collabs .note{left:0;top:0;width:220px;z-index:20;background:var(--pink);color:var(--inkd);padding:14px 14px 13px;border-radius:2px;box-shadow:7px 8px 0 rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .15s}
+#collabs .note.on{opacity:1}
+#collabs .note.pinned{pointer-events:auto}
+#collabs .note h3{font:900 30px/.9 var(--fd);letter-spacing:-.055em}
+#collabs .note .hd{font:600 12px var(--fb);opacity:.7;margin-top:4px}
+#collabs .note p{font:700 17px/1.1 var(--fd);letter-spacing:-.03em;margin-top:10px}
+#collabs .note .lk{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#collabs .note .lk a,#collabs .note .lk span{background:#fde8ef;font:900 13px var(--fd);letter-spacing:-.02em;padding:4px 9px;border-radius:6px;text-decoration:none;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+#collabs .note .lk span{box-shadow:none;opacity:.6}
+#collabs .note .x{position:absolute;right:8px;top:6px;border:0;background:none;font:900 18px var(--fd);display:none}
+#collabs .note.pinned .x{display:block}
+
+/* everyone drawer */
+#collabs .drawer{left:120px;top:790px;width:1200px;height:470px;z-index:30;background:#5c1028;border-radius:14px 14px 0 0;padding:18px 22px;transition:transform .6s var(--back);color:var(--inkd)}
+#collabs .drawer.open{transform:translateY(-470px);box-shadow:0 -10px 0 rgba(0,0,0,.25)}
+#collabs .drawer .hd{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+#collabs .drawer .hd h3{font:900 34px/1 var(--fd);letter-spacing:-.05em;color:var(--pink)}
+#collabs .drawer .hd button{margin-left:auto;border:0;background:#fde8ef;color:var(--inkd);font:900 14px var(--fd);padding:6px 12px;border-radius:8px}
+#collabs .drawer .cols{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;height:380px}
+#collabs .drawer .col{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-content:start;background:#fde8ef;border-radius:6px;padding:10px 12px;overflow:auto}
+#collabs .drawer .col h4{grid-column:1/-1;font:900 18px var(--fd);letter-spacing:-.04em;color:var(--cherry);margin-bottom:4px}
+#collabs .drawer .row{padding:5px 0;border-top:1px dashed rgba(43,6,19,.2)}
+#collabs .drawer .row b{font:900 15px var(--fd);letter-spacing:-.03em}
+#collabs .drawer .row .ls{display:flex;gap:8px}
+#collabs .drawer .row .ls a,#collabs .drawer .row .ls span{font:700 11px var(--fb);color:var(--wine)}
+#collabs .drawer .row .ls span{opacity:.6}
+
+#collabs .fx{position:absolute;left:0;top:0;pointer-events:none;z-index:45}
+#collabs .puff{width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#fde8ef}
+
+/* ---------- entrance: board fades in, then the title letters drop, then (from JS) the photos fly ---------- */
+#collabs .board,#collabs .titlecard{transition:opacity .6s var(--expo),transform .6s var(--expo)}
+#collabs:not([data-in]) .board{opacity:0}
+#collabs:not([data-in]) .titlecard{opacity:0;transform:translateY(-24px) rotate(-2deg)}
+#collabs .titlecard h2 .ch{transition:transform 1s var(--expo);transition-delay:calc(var(--i)*40ms + .2s)}
+#collabs:not([data-in]) .titlecard h2 .ch{transform:translateY(105%) rotate(6deg)}
+/* seam in: the journey room ends on the page colour, so the top of this room starts in it */
+#collabs .scene:before{content:"";position:absolute;left:0;right:0;top:0;height:16vh;pointer-events:none;background:linear-gradient(var(--milk),transparent)}
+
+/* ---------- list layout: below 768px and for reduced motion ---------- */
+#collabs .mlist{display:none}
 @media (max-width:767px),(prefers-reduced-motion:reduce){
-#collabs{height:auto;background:var(--lilac)}
-#collabs .pin{display:none}
-#collabs .clist{display:block;max-width:900px;margin:0 auto;padding:96px 16px 56px}
-#collabs .clist .sh2{position:static;font-size:clamp(48px,15vw,110px);line-height:.8;margin-bottom:24px}
-#collabs .clist ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-#collabs .clist li{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px;border-radius:18px;background:var(--milk);color:var(--ink)}
-#collabs .cl-av{width:64px;height:64px;border-radius:50%;background-size:cover;margin-bottom:8px;box-shadow:0 0 0 3px var(--pink)}
-#collabs .clist b{font:900 18px/1.1 var(--fd);letter-spacing:-.03em}
-#collabs .clist small{font:500 12px var(--fb);opacity:.7;margin-bottom:6px}
-#collabs .clist .soc{display:flex;flex-wrap:wrap;gap:5px}
-#collabs .clist .soc span{font:600 11px var(--fb);padding:4px 9px;border-radius:999px;background:var(--ink);color:var(--milk)}
+  #collabs{background:var(--cork)}
+  #collabs .mlist{display:block;padding:88px 16px 60px;color:#fde8ef}
+  #collabs .mlist h2{font:900 clamp(56px,16vw,110px)/.8 var(--fd);letter-spacing:-.065em;color:var(--pink);margin:6px 0 20px}
+  #collabs .mlist ul{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  #collabs .mlist li{background:#fde8ef;color:#2b0613;padding:6px 6px 10px;box-shadow:4px 5px 0 rgba(0,0,0,.3)}
+  #collabs .mlist img{width:100%;height:110px;object-fit:cover}
+  #collabs .mlist b{display:block;font:900 18px var(--fd);letter-spacing:-.04em;margin-top:4px}
+  #collabs .mlist small{display:block;font-size:11px;opacity:.7;margin-bottom:2px}
+  #collabs .mlist a,#collabs .mlist li span{font:700 11px var(--fb);margin-right:6px}
+  #collabs:where([data-theme=light] *) .mlist{color:var(--ink)}
+  #collabs:where([data-theme=light] *) .mlist h2{color:var(--ink)}
+}
+@media (prefers-reduced-motion:reduce){
+  #collabs *{transition-duration:.01s!important}
 }

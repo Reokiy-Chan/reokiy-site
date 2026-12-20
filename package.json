@@ -8,12 +8,16 @@
     "postbuild": "next-sitemap",
     "start": "next start",
     "visual": "node tools/visual-check.mjs",
-    "test": "node --experimental-strip-types --test \"app/(site)/lib/age.test.ts\" \"app/lib/games.test.ts\"",
+    "check:admin": "node tools/check-admin-routes.mjs",
+    "test": "node --experimental-strip-types --test \"app/(site)/lib/age.test.ts\" \"app/lib/games.test.ts\" \"app/(site)/mascot/physmap.test.ts\" \"app/(site)/mascot/quality.test.ts\" \"app/(site)/mascot/slotkey.test.ts\"",
     "scope": "node tools/css-scope.mjs",
     "dev:safe": "node scripts/dev-filemode.mjs",
-    "prod:safe": "node scripts/prod-filemode.mjs"
+    "prod:safe": "node scripts/prod-filemode.mjs",
+    "tour": "node tools/tour.mjs"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
+    "@pixiv/three-vrm-springbone": "3.5.5",
     "@simplewebauthn/browser": "^13.3.0",
     "@simplewebauthn/server": "^13.3.1",
     "@upstash/redis": "^1.37.0",

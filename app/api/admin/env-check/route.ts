@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { gate } from '@/app/lib/admin-guard'
 import { getSession } from '@/app/lib/auth'
 
 export const runtime = 'nodejs'
@@ -74,10 +75,8 @@ const CHECKS: Omit<EnvVar, 'set'>[] = [
 ]
 
 export async function GET(req: NextRequest) {
-  const session = await getSession(req)
-  if (!session || session.setup) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const session = await gate(req)
+  if (session instanceof NextResponse) return session
   // Only root can see security-sensitive env var info
   if (session.r !== 'root' && session.p !== 'all') {
     return NextResponse.json({ vars: [] })

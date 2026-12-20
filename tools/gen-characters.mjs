@@ -8,7 +8,7 @@ import sharp from 'sharp'
 const SRC = 'public/images/characters'
 const OUT = 'public/images/family'
 // character id -> source folder (folder names are not consistently cased)
-const FOLDERS = { shiro: 'shiro', scarlet: 'Scarlet', ruby: 'Ruby', sakura: 'Sakura' }
+const FOLDERS = { shiro: 'shiro', scarlet: 'Scarlet', sakura: 'Sakura' }
 const LONG = 1280
 
 const entries = {}

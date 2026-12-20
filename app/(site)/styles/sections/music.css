@@ -1,28 +1,40 @@
 /* ================= #music: turntable ================= */
 #music{height:100vh;min-height:760px;overflow:hidden;background:var(--night);color:var(--milk)}
-#music .floor{position:absolute;left:0;right:0;bottom:0;height:15vh;background:#1c0420}
+#music .floor{position:absolute;left:0;right:0;bottom:0;height:15vh;background:linear-gradient(#1c0420,#250720)}
+/* the way out: the floor warms into the Links wall (only a tint; the room itself stays dark in both themes) */
+#music:after{content:'';position:absolute;left:0;right:0;bottom:0;height:8vh;z-index:1;pointer-events:none;background:linear-gradient(transparent,color-mix(in srgb,var(--dusk) 55%,transparent))}
+/* the way in on phones / reduced motion, where Raffles ends on the page colour instead of the dark theatre */
+#music .seam{display:none;position:absolute;left:0;right:0;top:0;height:12vh;z-index:1;pointer-events:none;background:linear-gradient(var(--milk),transparent)}
 #music .mu-head{position:absolute;left:auto;right:3vw;top:10vh;z-index:6;text-align:right}
 #music .mu-head h2{font-size:9vw;line-height:.78;color:var(--pink)}
 #music .tt{position:absolute;left:48%;top:55%;translate:-50% -50%;width:min(118vh,1040px);height:min(64vh,540px);z-index:3;color:var(--ink)}
+/* the glow on the wall behind the deck: its opacity follows the loudness each frame */
+#music .tt .beam{position:absolute;left:-30%;top:-45%;width:110%;height:190%;pointer-events:none;opacity:0;transition:opacity .12s linear;background:radial-gradient(closest-side,rgba(240,160,184,.34),rgba(196,20,40,.13) 55%,transparent)}
 #music .plinth{position:absolute;inset:0;border-radius:44px;background:var(--milk);box-shadow:0 26px 0 -6px #2a0716,0 50px 90px rgba(0,0,0,.6);border:1px solid rgba(240,160,184,.15)}
 #music .plinth:after{content:'';position:absolute;inset:14px;border-radius:32px;border:2px solid rgba(43,6,19,.07)}
-#music .platter{position:absolute;left:5%;top:50%;width:min(54vh,440px);aspect-ratio:1;translate:0 -50%;border-radius:50%;background:#24081a;box-shadow:0 8px 0 #1a0512}
+#music .platter{position:absolute;left:5%;top:50%;width:min(54vh,440px);aspect-ratio:1;translate:0 -50%;border-radius:50%;background:#24081a;box-shadow:0 8px 0 #1a0512;isolation:isolate;transition:scale .35s var(--back),box-shadow .35s var(--expo)}
+/* a sleeve dragged over the platter: it opens up to take the record */
+#music .platter.hot{scale:1.025;box-shadow:0 8px 0 #1a0512,0 0 0 8px rgba(240,160,184,.55)}
+/* the ring around the record: radial bars + a shock ring on each kick (drawn behind the vinyl) */
+#music .aura{position:absolute;left:-22%;top:-22%;width:144%;height:144%;z-index:-1;pointer-events:none}
 #music .platter .spin{position:absolute;inset:3%;border-radius:50%}
+#music .spin:has(.vinyl.on){cursor:grab;touch-action:none}
+#music.scratch .spin{cursor:grabbing}
 #music .vinyl{position:absolute;inset:0;border-radius:50%;background:repeating-radial-gradient(circle,#1a0a10 0 2px,#26111a 2px 4px);opacity:0}
 #music .vinyl.on{opacity:1}
 #music .vinyl:after{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 30deg,transparent 0 20deg,rgba(255,255,255,.14) 40deg,transparent 60deg 200deg,rgba(255,255,255,.1) 220deg,transparent 240deg)}
 #music .label{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background-size:cover;background-position:center;box-shadow:0 0 0 6px var(--pink)}
-#music .spindle{position:absolute;left:50%;top:50%;width:12px;height:12px;translate:-50% -50%;border-radius:50%;background:#bfa9b0;box-shadow:0 0 0 3px var(--milk);z-index:3}
+#music .spindle{position:absolute;left:50%;top:50%;width:12px;height:12px;translate:-50% -50%;border-radius:50%;background:#bfa9b0;box-shadow:0 0 0 3px var(--milk);z-index:3;pointer-events:none}
 #music .rider{position:absolute;left:50%;top:9%;translate:-50% 0;width:46px;height:88px;border-radius:46% 46% 10px 10px;border:2px dashed var(--milk);background:repeating-linear-gradient(135deg,rgba(255,255,255,.2) 0 6px,transparent 6px 12px);opacity:0}
 #music .rider.on{opacity:1}
 /* tonearm: pivot top-right of the platter, rod hangs down; rotate() swings the tip onto the grooves */
-#music .tarm{position:absolute;left:112%;top:2%;width:0;height:78%;transform-origin:0 0;rotate:-8deg;transition:rotate 1.2s var(--expo);z-index:5}
+#music .tarm{position:absolute;left:112%;top:2%;width:0;height:78%;transform-origin:0 0;rotate:-8deg;transition:rotate 1.2s var(--expo);z-index:5;pointer-events:none}
 #music .tarm .base{position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;background:#d9c3ca;box-shadow:inset 0 0 0 10px #e9d6dc,0 6px 0 #c3abb2}
 #music .tarm .base:after{content:'';position:absolute;inset:20px;border-radius:50%;background:var(--ink)}
 #music .tarm .rod{position:absolute;left:-4px;top:0;width:8px;height:100%;border-radius:4px;background:linear-gradient(90deg,#9d8890,#e8dbe0,#9d8890)}
 #music .tarm .head{position:absolute;left:-14px;bottom:-34px;width:28px;height:46px;border-radius:6px;background:var(--ink);rotate:24deg;transform-origin:50% 0}
 #music .tarm .cw{position:absolute;left:-14px;top:-62px;width:28px;height:30px;border-radius:6px;background:#bfa9b0}
-#music .info{position:absolute;right:4%;top:9%;bottom:9%;width:34%;display:flex;flex-direction:column;gap:10px}
+#music .info{position:absolute;right:4%;top:9%;bottom:7%;width:34%;display:flex;flex-direction:column;gap:10px}
 #music .info .np{display:inline-flex;gap:10px;align-items:center;font:600 12px var(--fb);letter-spacing:.12em;text-transform:uppercase;opacity:.7}
 #music .eq{display:flex;gap:2px;align-items:flex-end;height:12px}
 #music .eq i{width:3px;background:var(--cherry);height:30%;border-radius:1px}
@@ -36,21 +48,60 @@
 #music .prog{display:flex;align-items:center;gap:10px;font:600 12px var(--fb);font-variant-numeric:tabular-nums}
 #music .prog i{flex:1;height:5px;border-radius:3px;background:rgba(240,160,184,.15);overflow:hidden}
 #music .prog i b{display:block;height:100%;width:0;background:var(--cherry)}
-#music .knobs{display:flex;justify-content:space-between;align-items:center}
-#music .knobs .rpm{font:600 13px var(--fb)}
-#music .knobs .rpm b{font:900 26px var(--fd);letter-spacing:-.03em}
-#music .knobs button{border:0;width:56px;height:56px;border-radius:50%;font:900 18px var(--fd);cursor:pointer;background:var(--ink);color:var(--milk)}
-#music .knobs button:disabled{opacity:.35;cursor:not-allowed}
+#music .knobs{display:flex;align-items:center;gap:12px}
+#music .knobs .rpm{font:600 13px var(--fb);min-width:84px}
+#music .knobs .rpm b{font:900 26px var(--fd);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#music .knobs button{border:0;width:56px;height:56px;flex:none;border-radius:50%;font:900 18px var(--fd);cursor:pointer;background:var(--ink);color:var(--milk);box-shadow:0 5px 0 #6b0010;transition:translate .25s var(--back),box-shadow .25s var(--back)}
+#music .knobs button:hover{translate:0 -2px;box-shadow:0 7px 0 #6b0010}
+#music .knobs button:active{translate:0 4px;box-shadow:0 1px 0 #6b0010}
+#music .knobs #nextbtn{width:44px;height:44px;font-size:22px;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+#music .knobs #nextbtn:active{rotate:-200deg;transition:rotate .5s var(--expo)}
+/* volume: a DJ fader; its fill comes from --v */
+#music .fader{flex:1;min-width:0;display:flex;align-items:center;gap:8px;font:700 11px var(--fb);letter-spacing:.14em;text-transform:uppercase}
+#music .fader span{opacity:.6}
+#music .fader input{-webkit-appearance:none;appearance:none;flex:1;min-width:48px;height:6px;margin:0;border-radius:3px;cursor:pointer;background:linear-gradient(90deg,var(--cherry) calc(var(--v) * 100%),rgba(240,160,184,.2) 0)}
+#music .fader input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:26px;border-radius:4px;background:var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.35);border:0}
+#music .fader input::-moz-range-thumb{width:14px;height:26px;border-radius:4px;background:var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.35);border:0}
+#music .info .hint{font:500 12px var(--fb);opacity:.5}
+#music .hint .p{display:none}
 /* crate on the LEFT edge */
 #music .crate{position:absolute;left:0;bottom:0;width:300px;height:100%;z-index:6;pointer-events:none}
-#music .sleeve{position:absolute;left:-180px;width:250px;height:250px;pointer-events:auto;cursor:pointer;transition:transform .6s var(--expo)}
-#music .sleeve .cover{position:absolute;inset:0;border-radius:12px;background-size:cover;background-position:center;box-shadow:10px 14px 30px rgba(0,0,0,.5);z-index:2}
-#music .sleeve .disc{position:absolute;inset:4%;border-radius:50%;background:repeating-radial-gradient(circle,#1a0a10 0 2px,#26111a 2px 4px);z-index:1;transition:transform .6s var(--expo)}
+#music .sleeve{position:absolute;left:-180px;width:250px;height:250px;pointer-events:auto;cursor:grab;touch-action:none;perspective:900px;transform:rotate(var(--r));transition:transform .6s var(--expo)}
+#music .sleeve .card{position:absolute;inset:0;z-index:2;transform-style:preserve-3d;transition:transform .75s var(--back)}
+#music .sleeve .face{position:absolute;inset:0;border-radius:12px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+#music .sleeve .cover{display:block;width:100%;height:100%;padding:0;border:0;cursor:inherit;background-size:cover;background-position:center;box-shadow:10px 14px 30px rgba(0,0,0,.5);transition:box-shadow .35s var(--expo)}
+#music .sleeve.cur .cover{box-shadow:10px 14px 30px rgba(0,0,0,.5),0 0 0 3px var(--pink)}
+#music .sleeve.dud .cover{filter:grayscale(.65) brightness(.8)}
+#music .sleeve .disc{position:absolute;inset:4%;border-radius:50%;background:repeating-radial-gradient(circle,#1a0a10 0 2px,#26111a 2px 4px);z-index:1;transition:transform .6s var(--expo),opacity .3s}
 #music .sleeve .disc i{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background-size:cover;background-position:center}
-#music .sleeve:hover{transform:translateX(110px) rotate(3deg)!important}
+#music .sleeve:hover,#music .sleeve:focus-within{transform:translateX(110px) rotate(3deg)}
 #music .sleeve:hover .disc{transform:translateX(46%) rotate(40deg)}
-#music .sleeve .tag{position:absolute;right:-14px;top:12px;z-index:3;font:700 12px var(--fb);padding:5px 10px;border-radius:999px;background:var(--pink);color:#2b0613;opacity:0;transform:translateX(-10px);transition:.4s var(--expo)}
+#music .sleeve .tag{position:absolute;right:-14px;top:12px;z-index:3;font:700 12px var(--fb);padding:5px 10px;border-radius:999px;background:var(--pink);color:#2b0613;opacity:0;transform:translateX(-10px);transition:.4s var(--expo);pointer-events:none}
 #music .sleeve:hover .tag{opacity:1;transform:none}
+/* the back of the sleeve: printed card stock with the crate's track list */
+#music .sleeve .back{transform:rotateY(180deg);background:#fde8ef;color:#2b0613;padding:16px 16px 12px;display:flex;flex-direction:column;gap:4px;box-shadow:10px 14px 30px rgba(0,0,0,.5);overflow:hidden}
+#music .sleeve .back:before{content:'';position:absolute;left:0;right:0;top:0;height:6px;background:var(--cherry)}
+#music .sleeve .back b{font:900 22px/.95 var(--fd);letter-spacing:-.05em;color:#6b0010}
+#music .sleeve .back small{font:500 11px var(--fb);opacity:.65}
+#music .sleeve .back ol{list-style:none;margin:6px 0 0;padding:6px 0 0;border-top:1px dashed rgba(43,6,19,.3);display:grid;gap:1px}
+#music .sleeve .back ol button{all:unset;box-sizing:border-box;display:flex;gap:8px;width:100%;padding:3px 6px;border-radius:6px;font:600 13px var(--fb);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#music .sleeve .back ol button span{font:900 11px var(--fd);color:var(--cherry);min-width:16px}
+#music .sleeve .back ol button:hover{background:rgba(240,160,184,.45)}
+#music .sleeve .back ol button:focus-visible{outline:2px solid var(--cherry)}
+#music .sleeve .back ol button.on{background:var(--pink)}
+#music .sleeve .back em{margin-top:auto;font:600 10px var(--fb);letter-spacing:.12em;text-transform:uppercase;font-style:normal;opacity:.55}
+#music .sleeve .flipb{position:absolute;right:10px;bottom:10px;z-index:4;width:34px;height:34px;border:0;border-radius:50%;cursor:pointer;font:900 17px var(--fd);background:var(--night);color:var(--pink);box-shadow:0 3px 0 #6b0010;opacity:0;scale:.6;transition:opacity .3s var(--expo),scale .4s var(--back)}
+#music .sleeve:hover .flipb,#music .sleeve:focus-within .flipb,#music .sleeve.flip .flipb{opacity:1;scale:1}
+#music .sleeve .scr{position:absolute;right:16px;top:42%;z-index:3;pointer-events:none;padding:4px 10px;border-radius:6px;background:var(--cherry);color:#fde8ef;font:900 13px var(--fd);letter-spacing:-.02em;rotate:-12deg;box-shadow:0 3px 0 #6b0010}
+/* flipped: pulled all the way out of the crate and turned over */
+#music .sleeve.flip{transform:translateX(250px) rotate(-2deg);z-index:4;cursor:default}
+#music .sleeve.flip .card{transform:rotateY(180deg)}
+#music .sleeve.flip .disc{opacity:0;transform:none}
+#music .sleeve.flip .tag,#music .sleeve.flip .scr{opacity:0}
+/* dragged: lifted off the crate, it follows the hand a beat late (JS writes the transform) */
+#music .sleeve.drag{transition:none;cursor:grabbing;z-index:5}
+#music .sleeve.drag .cover{box-shadow:26px 36px 50px rgba(0,0,0,.55)}
+#music .sleeve.drag .tag,#music .sleeve.drag .flipb{opacity:0}
 #music .sleeve.busy{pointer-events:none}
 #music #mm{z-index:6}
 /* sleeping on the platter: lies across the record, above the grooves, below the tonearm */
@@ -67,28 +118,61 @@
 #music:where([data-theme=light] *) #viz{background:#f7dfe6}
 #music:where([data-theme=light] *) .plinth{box-shadow:0 26px 0 -6px #d995a8,0 50px 90px rgba(0,0,0,.5);border:0}
 #music:where([data-theme=light] *) .platter{background:#e9d6dc;box-shadow:0 8px 0 #d3bcc3}
+#music:where([data-theme=light] *) .platter.hot{box-shadow:0 8px 0 #d3bcc3,0 0 0 8px rgba(240,160,184,.7)}
 #music:where([data-theme=light] *) .prog i{background:rgba(43,6,19,.12)}
+#music:where([data-theme=light] *) .fader input{background:linear-gradient(90deg,var(--cherry) calc(var(--v) * 100%),rgba(43,6,19,.14) 0)}
+#music:where([data-theme=light] *) .knobs button{box-shadow:0 5px 0 #d995a8}
+#music:where([data-theme=light] *) .knobs #nextbtn{box-shadow:inset 0 0 0 2px var(--ink)}
 /* no mascot or climb gag on small screens */
 @media (max-width:767px){#music .m,#music #climb{display:none}}
+@media (max-width:767px),(prefers-reduced-motion:reduce){#music .seam{display:block}}
 /* mobile: the turntable, its panel and the crate in one column */
 @media (max-width:767px){
-#music{height:auto;min-height:0;padding:96px 16px 40px;display:flex;flex-direction:column}
+#music{height:auto;min-height:100vh;min-height:100svh;padding:96px 16px 40px;display:flex;flex-direction:column}
 #music .floor{display:none}
-#music .mu-head{position:static;text-align:left;margin-bottom:24px}
+#music .mu-head{position:relative;top:auto;right:auto;text-align:left;margin-bottom:24px;z-index:2}
 #music .mu-head h2{font-size:18vw}
 #music .tt{position:relative;left:auto;top:auto;translate:none;width:100%;height:auto;display:flex;flex-direction:column;align-items:center;gap:22px;padding:28px 20px 30px}
 #music .platter{position:relative;left:auto;top:auto;translate:none;width:min(260px,70vw);margin-right:8%}
+#music .aura{left:-16%;top:-16%;width:132%;height:132%}
 #music .tarm{left:100%}
 #music .info{position:relative;right:auto;top:auto;bottom:auto;width:100%;align-self:stretch}
 #music .info h3{font-size:32px}
 #music #viz{flex:none;height:96px}
+#music .hint .d{display:none}
+#music .hint .p{display:inline}
 #music .crate{position:static;width:auto;height:auto;display:flex;gap:16px;overflow-x:auto;margin:36px -16px 0;padding:6px 16px 14px;pointer-events:auto}
-#music .sleeve{position:relative;left:auto;bottom:auto!important;flex:0 0 132px;width:132px;height:132px;transform:none!important}
-#music .sleeve:hover{transform:none!important}
+#music .sleeve{position:relative;left:auto;bottom:auto!important;flex:0 0 132px;width:132px;height:132px;transform:none!important;touch-action:auto;cursor:pointer}
 #music .sleeve:hover .disc{transform:none}
 #music .sleeve .tag{display:none}
+#music .sleeve .flipb{opacity:1;scale:1;width:28px;height:28px;font-size:14px;right:6px;bottom:6px}
+#music .sleeve .back{padding:9px 8px 8px;gap:2px}
+#music .sleeve .back b{font-size:14px}
+#music .sleeve .back small,#music .sleeve .back em{display:none}
+#music .sleeve .back ol{margin-top:3px;padding-top:3px}
+#music .sleeve .back ol button{font-size:10px;padding:1px 3px;gap:4px}
+#music .sleeve .back ol button span{font-size:9px;min-width:12px}
+#music .sleeve .scr{right:6px;top:8px;font-size:11px}
 }
-/* reduced motion: sleeves do not slide out on hover */
-@media (prefers-reduced-motion:reduce){#music .sleeve:hover{transform:none!important}#music .sleeve:hover .disc{transform:none}}
+/* reduced motion: sleeves do not slide out on hover, the sleeve turns over without the spin */
+@media (prefers-reduced-motion:reduce){
+  #music .sleeve:hover{transform:rotate(var(--r))}
+  #music .sleeve:hover .disc{transform:none}
+  #music .sleeve .card{transition:none}
+  #music .tt .beam{transition:none}
+  #music .sleeve.flip{transform:translateX(250px) rotate(-2deg)}
+}
 /* 768-979px: the board is wider than the screen, so scale it from its centre until it fits with 12px margins (>=980px is untouched) */
 @media (min-width:768px) and (max-width:979px){#music .tt{left:50%;scale:min(1,tan(atan2(100vw - 24px,min(118vh,1040px))))}}
+
+/* ---------- arrival: the room starts dark and the spotlight finds the record (scroll-driven; no JS) ---------- */
+@media (prefers-reduced-motion:no-preference){
+  @supports (animation-timeline:view()){
+    #music{view-timeline:--rk-stage block}
+    #music:before{content:'';position:absolute;inset:0;z-index:20;pointer-events:none;background:radial-gradient(ellipse 46% 52% at 48% 55%,transparent 30%,rgba(5,0,10,.94) 78%);
+      animation:music-lights linear both;animation-timeline:--rk-stage;animation-range:entry 5% entry 95%}
+    @keyframes music-lights{from{opacity:1}to{opacity:0}}
+  }
+}
+@supports (height:100svh){#music{min-height:max(760px,100svh)}}
+@media (max-width:767px){@supports (height:100svh){#music{min-height:100svh}}}

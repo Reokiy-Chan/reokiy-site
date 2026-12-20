@@ -1,10 +1,12 @@
 'use client'
 // Your order, as a popup over the commissions site. Top: her stage, where she acts out what
 // changed since your last visit. Bottom: the same panel language as the configurator.
+import { openTerms } from './TermsSheet'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import MascotSlot from '../../../(site)/components/MascotSlot'
 import { setPose, say, type Pose } from './kit'
 import { confetti } from '../../../(site)/lib/motion'
+import { fold, unfold } from '../../../(site)/lib/popFx'
 import { sniff, LinkCard, Rich, URL_RE, eur, type Link } from './links'
 import PushButton from './PushButton'
 import { StepBody, OrderSum, stepNames, useCfg } from './cine2'
@@ -102,17 +104,22 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
       d.showModal()
       others.forEach((m) => m.setAttribute('data-away', ''))
       alive.current = true
-      const r = d.getBoundingClientRect()
-      const ox = from ? from.left + from.width / 2 - r.left : r.width / 2, oy = from ? from.top + from.height / 2 - r.top : 0
-      d.animate([{ transform: 'scale(.08)', opacity: 0, transformOrigin: `${ox}px ${oy}px` }, { transform: 'none', opacity: 1, transformOrigin: `${ox}px ${oy}px` }], { duration: 520, easing: 'cubic-bezier(.34,1.56,.64,1)' })
+      unfold(d, from ?? null)
       if (!started.current) { started.current = true; const t = setTimeout(() => void load(), 700); return () => clearTimeout(t) }
     }
     if (!open && d.open) {
       alive.current = false; started.current = false
       setV(null); setEdit(null); setChanging(false); setPins([]); setSure(false); setErr('')
-      d.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], { duration: 220, easing: 'ease-in' }).finished.then(() => { d.close(); others.forEach((m) => m.removeAttribute('data-away')) })
+      void fold(d, from ?? null).then(() => { d.close(); others.forEach((m) => m.removeAttribute('data-away')) })
     }
   }, [open, from, load])
+
+  // while it is open the page behind does not scroll: the wheel stays in the popup
+  useEffect(() => {
+    if (!open) return
+    document.body.classList.add('ck-noscroll')
+    return () => document.body.classList.remove('ck-noscroll')
+  }, [open])
 
   // she may have written while you are looking: check again now and then
   useEffect(() => {
@@ -393,7 +400,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
           )}
         </div>
 
-        <OrderSum d={o.draft} label={`order ${num}`} lines={o.lines} note={<a className="tos" href="#tos" onClick={close}>tos · refunds</a>}>
+        <OrderSum d={o.draft} label={`order ${num}`} lines={o.lines} note={<a className="tos" href="/c/tos" onClick={(e) => { e.preventDefault(); openTerms('cancelling-and-refunds') }}>tos · refunds</a>}>
           <div className="paid"><span>paid</span><em key={paid}>{euro(paid)}</em></div>
           <div className="due"><span>due now</span><em>{euro(due)}</em></div>
         </OrderSum>

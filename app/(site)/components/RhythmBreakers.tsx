@@ -1,7 +1,8 @@
 'use client'
 import { useEffect, useRef } from 'react'
 import { reducedMotion, wait } from '../lib/motion'
-import { getPose, setPose, setTwinPose } from '../mascot/director'
+import { getPose, inLab, setPose, setTwinPose } from '../mascot/director'
+import { gagOff, gagPose } from '../mascot/flags'
 import { currentSay, hush, say } from '../mascot/bubble'
 import MascotSlot from './MascotSlot'
 
@@ -26,6 +27,8 @@ export default function RhythmBreakers() {
     const blocked = () =>
       document.body.classList.contains('locked') ||
       !!document.getElementById('gate') ||
+      'heroRun' in document.body.dataset ||
+      document.body.hasAttribute('data-rafbusy') ||
       !!document.querySelector('dialog[open]')
     // she is only worth knocking with when the 3D mascot is up and not mid-flight
     const travelling = () => !!document.getElementById('mascot3d')?.hasAttribute('data-trav')
@@ -64,7 +67,7 @@ export default function RhythmBreakers() {
       })
       if (stop()) return
       // the twin is not built yet (or no second WebGL context): skip this time, try again on the next idle
-      if (!kn.classList.contains('has-3d')) { up(); resetIdle(); return }
+      if (!kn.classList.contains('has-3d') || gagOff('gag:knock')) { up(); resetIdle(); return }
       setTwinPose('knockScreen')
       say(KNOCK_LINE, { ms: 3200 })
       for (let i = 0; i < 2; i++) {
@@ -80,12 +83,12 @@ export default function RhythmBreakers() {
     }
     function retry() {
       clearTimeout(idleT)
-      if (dead) return
+      if (dead || inLab()) return
       idleT = setTimeout(knock, 600)
     }
     function resetIdle() {
       clearTimeout(idleT)
-      if (dead) return
+      if (dead || inLab()) return // in the /lab/anim preview the knock only runs when triggered by hand
       idleT = setTimeout(knock, IDLE_MS)
     }
     const onInput = () => {
@@ -104,7 +107,14 @@ export default function RhythmBreakers() {
       }
     }
     addEventListener('resize', onResize)
+    // a section's own show (raffles draw...) starts: the knock steps aside instead of covering it
+    const onBusy = () => { if (knocking) { tok++; up() } }
+    addEventListener('rk:busy', onBusy)
     resetIdle()
+    const ch = process.env.NODE_ENV !== 'production' && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('animlab') : null
+    // dev only: the studio (/lab/anim > Lugares > Gags) fires these by hand; 'navswing' is wired below (labHang)
+    const labHang: { run?: () => void } = {}
+    if (ch) ch.onmessage = (e) => { const g = (e.data as { gag?: string } | null)?.gag; if (g === 'knock') knock(); else if (g === 'navswing') labHang.run?.() }
 
     // nav swing: she hangs from the menu in the overlay slot #nv, the nav bends under her, then she drops to #cm
     let htok = 0
@@ -135,7 +145,7 @@ export default function RhythmBreakers() {
       })
       if (stop()) return
       if (!nv.classList.contains('has-3d')) return hend()
-      setPose('hangNav')
+      gagPose('gag:navswing', 'hangNav')
       const back = 'cubic-bezier(.34,1.56,.64,1)'
       navAnims.push(nav.animate([{ transform: 'none' }, { transform: 'translateY(14px) rotate(4deg)' }], { duration: 500, easing: back, fill: 'forwards' }))
       await wait(2000)
@@ -144,7 +154,7 @@ export default function RhythmBreakers() {
         [{ transform: 'translateY(14px) rotate(4deg)' }, { transform: 'translateY(-10px) rotate(-3deg)' }, { transform: 'none' }],
         { duration: 600, easing: back, fill: 'forwards' },
       ))
-      setPose('dropFall')
+      gagPose('gag:navswing', 'dropFall')
       await wait(650)
       if (stop()) return
       hend() // the slot goes away: the stage sends her down to #cm
@@ -173,13 +183,16 @@ export default function RhythmBreakers() {
       { threshold: 0.05 },
     )
     if (target) io.observe(target)
+    labHang.run = () => { if (hanging || blocked()) return; hung = true; void hang() }
 
     return () => {
+      ch?.close()
       dead = true
       clearTimeout(idleT)
       if (knocking) up()
       evs.forEach((e) => removeEventListener(e, onInput))
       removeEventListener('resize', onResize)
+      removeEventListener('rk:busy', onBusy)
       io.disconnect()
       htok++
       if (hanging) hend()

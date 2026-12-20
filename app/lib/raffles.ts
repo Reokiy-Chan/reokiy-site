@@ -11,6 +11,8 @@ export interface RafflePrize {
   id: string
   label: string
   description?: string
+  /** a redeem code (see codes.ts) this prize hands out; the winner of the prize gets it */
+  codeId?: string
 }
 
 export interface RaffleEntry {
@@ -25,6 +27,9 @@ export interface RaffleWinner {
   pickedAt: string
   prizeId?: string   // which prize was assigned
   prizeLabel?: string
+  codeId?: string
+  /** the code text when the win was made, so the admin can paste it even if the code is edited later */
+  code?: string
 }
 
 export interface Raffle {
@@ -283,10 +288,23 @@ async function pickWinnerUnlocked(
   const pickedEntry = drawOne(raffle.entries, currentWinnerNames, banned)
   if (!pickedEntry) return { ok: false, error: 'No eligible participants left' }
 
-  // Find prize label if prizeId given
-  let prizeLabel: string | undefined
-  if (prizeId) {
-    prizeLabel = raffle.prizes.find(p => p.id === prizeId)?.label
+  // no prize named: the first prize nobody has won yet, then around again
+  if (!prizeId && raffle.prizes.length) {
+    prizeId = (raffle.prizes.find(p => !currentWinners.some(w => w.prizeId === p.id)) ?? raffle.prizes[currentWinners.length % raffle.prizes.length]).id
+  }
+  const prize = prizeId ? raffle.prizes.find(p => p.id === prizeId) : undefined
+  const prizeLabel = prize?.label
+
+  // a prize with a code: it must exist and still have a use left that no other winner of this raffle holds
+  let code: { id: string; code: string } | undefined
+  if (prize?.codeId) {
+    const c = await (await import('./codes')).getCode(prize.codeId)
+    if (!c) return { ok: false, error: `The code of "${prize.label}" no longer exists` }
+    const max = c.maxUses === undefined ? 1 : c.maxUses
+    // counted over every raffle: a single-use code must not go to winners of two draws
+    const given = (await listRaffles()).flatMap(r => r.winners ?? []).filter(w => w.codeId === c.id).length
+    if (max !== null && (given >= max || (c.useCount ?? 0) + given >= max)) return { ok: false, error: `Code ${c.code} has no uses left for another winner. Give "${prize.label}" a different code.` }
+    code = { id: c.id, code: c.code }
   }
 
   const winner: RaffleWinner = {
@@ -295,6 +313,7 @@ async function pickWinnerUnlocked(
     pickedAt: new Date().toISOString(),
     prizeId,
     prizeLabel,
+    ...(code ? { codeId: code.id, code: code.code } : {}),
   }
 
   const newWinners = [...currentWinners, winner]

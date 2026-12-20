@@ -153,7 +153,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
         if (gone) return bad('this order is cancelled')
         const o = await patchOrder(id, (x) => ({ ...x, thread: [...x.thread, { from: 'owner' as const, text: t, at: Date.now() }].slice(-500) }))
         if (!o) return bad('not found', 404)
-        await notifyClient(o, { title: 'new message', body: 'she wrote to you', act: 'mail' })
+        await notifyClient(o, { title: 'new message', body: 'she wrote to you', act: 'mail', dm: t })
         await audit(s, 'commission.message', tag, t.slice(0, 120))
         return send({ ok: true, order: o })
       }

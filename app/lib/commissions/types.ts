@@ -23,7 +23,7 @@ export type TypeConfig = {
   baseCents: number
   time: string
   steps: Step[]
-  extras: { id: string; label: string; priceCents: number; skipLine?: boolean }[]
+  extras: { id: string; label: string; priceCents: number; skipLine?: boolean; /** the picker groups by this (e.g. sfw / nsfw) */ group?: string; /** small print shown under the name */ note?: string }[]
   roundCents: number
   rights: { usage: boolean; license: boolean }
 }

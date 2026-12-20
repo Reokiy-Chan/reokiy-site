@@ -50,6 +50,10 @@ export function clearCross(): void {
 let holder: string | null = null
 const forceLeave = new Map<string, () => void>()
 export const isHolder = (id: string): boolean => holder === id
+/** Holders that keep her while their spot is on screen: a section arriving does not take her from them (the footer bed). */
+const sticky = new Set<string>()
+export const setSticky = (id: string, on: boolean): void => void (on ? sticky.add(id) : sticky.delete(id))
+export const heldBySticky = (): boolean => !!holder && sticky.has(holder)
 export function claim(id: string, leave: () => void): void {
   const prev = holder
   holder = id

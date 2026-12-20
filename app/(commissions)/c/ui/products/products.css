@@ -1,0 +1,240 @@
+/* products section, the deck. Everything under .ck .cpx; keyframes cpx-* */
+.ck .cpx{position:relative;padding:16vh 6vw 14vh;min-height:100vh;min-height:100svh;overflow-x:clip;--gx:0px;--gy:0px}
+.ck .cpx .hd{display:grid;gap:6px}
+.ck .cpx .m.pm{position:relative}
+.ck .cpx .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ck .cpx .go{display:inline-flex;align-items:center;gap:12px}
+.ck .cpx .go svg{width:22px;height:22px;transition:translate .4s var(--back)}
+.ck .cpx .go:hover svg{translate:5px 0}
+.ck .cpx .was{font:700 20px var(--fd);opacity:.45;margin-left:4px}
+
+/* ---- odometer price ---- */
+.ck .cpx-odo{display:inline-flex;align-items:flex-start;font:900 clamp(56px,6vw,104px)/1 var(--fd);letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.ck .cpx-odo .dg{display:inline-block;height:1em;overflow:hidden}
+.ck .cpx-odo .dg > span{display:flex;flex-direction:column;transform:translateY(calc(var(--d) * -1em));transition:transform .9s var(--back);animation:cpx-odo-in 1.1s var(--expo) both}
+.ck .cpx-odo .dg:nth-of-type(2) > span{animation-delay:.06s}
+.ck .cpx-odo .dg:nth-of-type(3) > span{animation-delay:.12s}
+.ck .cpx-odo .dg:nth-of-type(4) > span{animation-delay:.18s}
+.ck .cpx-odo .dg i{display:block;height:1em;font-style:normal}
+.ck .cpx-odo .cur{font-size:.5em;letter-spacing:0;margin:.12em .12em 0 0}
+.ck .cpx-odo .sep{display:inline-block}
+.ck .cpx-odo .from{font:600 14px var(--fb);letter-spacing:0;opacity:.6;margin:.4em 10px 0 0;align-self:flex-start}
+@keyframes cpx-odo-in{from{translate:0 calc(var(--d) * 1em)}}
+
+/* ---- extras, light: a few icons, the rest behind "+n more" ---- */
+.ck .cpx-xl{width:100%}
+.ck .cpx-xl .row{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.ck .cpx-xl .xl{position:relative;width:54px;height:54px;border:0;border-radius:50%;background:transparent;color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:transform .45s var(--back),color .3s;animation:cpx-pop .6s calc(var(--i) * 60ms + .2s) var(--back) both}
+.ck .cpx-xl .xl > svg{width:30px;height:30px}
+.ck .cpx-xl .xl:hover{transform:translateY(-5px) rotate(-10deg)}
+.ck .cpx-xl .xl:active{transform:scale(.86)}
+.ck .cpx-xl .xl.on{color:var(--pink)}
+[data-theme=light] .ck .cpx-xl .xl.on{color:var(--cherry)}
+.ck .cpx-xl .xl .ok{position:absolute;right:5px;top:5px;width:16px;height:16px;padding:2px;border-radius:50%;background:var(--pink);color:var(--night);animation:cpx-pop .4s var(--back) both}
+.ck .cpx-xl .xl .tip{position:absolute;bottom:calc(100% + 4px);left:50%;translate:-50% 8px;z-index:5;opacity:0;pointer-events:none;display:grid;gap:2px;justify-items:center;background:var(--night);color:#fde8ef;padding:8px 12px;border-radius:10px;white-space:nowrap;font:600 12px var(--fb);transition:opacity .25s,translate .4s var(--back)}
+.ck .cpx-xl .xl .tip em{font-style:normal;color:var(--pink)}
+.ck .cpx-xl .xl .tip small{font:500 11px var(--fb);opacity:.6}
+.ck .cpx-xl .xl:hover .tip,.ck .cpx-xl .xl:focus-visible .tip{opacity:1;translate:-50% 0}
+.ck .cpx-xl .xl .fly{position:absolute;left:50%;top:-4px;translate:-50% 0;font:900 17px var(--fd);color:var(--pink);pointer-events:none;animation:cpx-fly .9s var(--expo) forwards}
+.ck .cpx-xl .more{display:inline-flex;align-items:center;gap:7px;margin-left:6px;font:700 13px var(--fb);color:var(--ink);background:transparent;border:1.5px dashed color-mix(in oklch,var(--ink) 40%,transparent);border-radius:999px;padding:9px 15px;cursor:pointer;transition:transform .4s var(--back),border-color .3s}
+.ck .cpx-xl .more svg{width:14px;height:14px}
+.ck .cpx-xl .more:hover{transform:rotate(-3deg) translateY(-2px);border-color:var(--pink)}
+.ck .cpx-xl .drawer{margin-top:14px;display:grid;gap:14px;max-height:min(44vh,360px);overflow:auto;padding:2px 6px 4px 2px;overscroll-behavior:contain;animation:cpx-in .5s var(--expo) both}
+.ck .cpx-xl .gname{display:block;margin-bottom:8px;font:700 11px var(--fb);letter-spacing:.16em;text-transform:uppercase;opacity:.55}
+.ck .cpx-xl .xchips{display:flex;flex-wrap:wrap;gap:6px}
+.ck .cpx-xl .xc{display:inline-flex;align-items:center;gap:7px;font:600 13px var(--fb);color:var(--ink);background:transparent;border:1px solid var(--glass-line);border-radius:999px;padding:7px 12px 7px 10px;cursor:pointer;transition:background .25s,color .25s,border-color .25s,transform .4s var(--back);animation:cpx-pop .5s calc(var(--i) * 35ms) var(--back) both}
+.ck .cpx-xl .xc svg{width:17px;height:17px}
+.ck .cpx-xl .xc em{font-style:normal;opacity:.55}
+.ck .cpx-xl .xc:hover{transform:translateY(-2px);border-color:var(--pink)}
+.ck .cpx-xl .xc.on{background:var(--pink);border-color:var(--pink);color:var(--night)}
+.ck .cpx-xl .g-nsfw .xc:not(.on){border-style:dashed}
+@keyframes cpx-pop{from{scale:.3;opacity:0}}
+@keyframes cpx-fly{0%{opacity:0;translate:-50% 6px}20%{opacity:1}100%{opacity:0;translate:-50% -46px}}
+@keyframes cpx-in{from{opacity:0;transform:translateY(12px)}}
+
+/* ---- peek: one list at a time ---- */
+.ck .cpx-peek .tabs{display:flex;flex-wrap:wrap;gap:2px;margin-bottom:16px}
+.ck .cpx-peek .tabs button{display:inline-flex;align-items:center;gap:7px;font:700 13px var(--fb);color:inherit;background:transparent;border:0;padding:8px 12px 8px 10px;border-radius:999px;cursor:pointer;opacity:.5;transition:opacity .3s,background .3s}
+.ck .cpx-peek .tabs button.on{opacity:1;background:color-mix(in oklch,currentColor 10%,transparent)}
+.ck .cpx-peek .tabs svg{width:18px;height:18px}
+.ck .cpx-peek ul,.ck .cpx-peek ol{list-style:none;margin:0;padding:0;display:grid;gap:9px;font:500 15px/1.35 var(--fb)}
+.ck .cpx-peek li{display:flex;gap:10px;animation:cpx-in .5s calc(var(--i) * 70ms) var(--expo) both}
+.ck .cpx-peek ul li::before{content:"♡";color:var(--pink);flex:none}
+.ck .cpx-peek .how{position:relative;padding-left:18px}
+.ck .cpx-peek .how::before{content:"";position:absolute;left:4px;top:8px;bottom:8px;width:1.5px;background:currentColor;opacity:.2;transform-origin:top;animation:cpx-line .9s var(--expo) both}
+.ck .cpx-peek .how li{position:relative;display:grid;gap:1px}
+.ck .cpx-peek .how li::before{content:"";position:absolute;left:-18px;top:.4em;width:10px;height:10px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 3px var(--milk)}
+.ck .cpx-peek .how b{font:700 11px var(--fb);letter-spacing:.14em;text-transform:uppercase;opacity:.55}
+@keyframes cpx-line{from{transform:scaleY(0)}}
+
+/* ================= the deck ================= */
+.ck .cpx-deck .table{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:5vw;align-items:center;margin-top:4vh}
+.ck .cpx-deck .pile{position:relative;width:min(380px,28vw);aspect-ratio:4/5.2;margin:2vh auto 0}
+
+/* prints: three resting spots; moving between them is the shuffle */
+.ck .cpx-deck .print{position:absolute;inset:0;z-index:var(--z);perspective:1400px;transition:translate .85s var(--back),rotate .85s var(--back),scale .85s var(--back),filter .6s,opacity .6s}
+.ck .cpx-deck .print.p0{rotate:-2deg}
+.ck .cpx-deck .print.p1{translate:38% -6%;rotate:9deg;scale:.93;filter:brightness(.7)}
+.ck .cpx-deck .print.p2{translate:-36% 5%;rotate:-11deg;scale:.9;filter:brightness(.55)}
+.ck .cpx-deck .print.p1:hover{translate:46% -10%;rotate:13deg;filter:brightness(.92)}
+.ck .cpx-deck .print.p2:hover{translate:-44% 2%;rotate:-15deg;filter:brightness(.85)}
+/* the picked print (g0/g1 alternate per pick so it replays) is pulled out, lifted over the pile and slapped down (squash on landing) */
+.ck .cpx-deck.g0 .print.p0 .tilt{animation:cpx-deck-pull0 .85s var(--expo)}
+.ck .cpx-deck.g1 .print.p0 .tilt{animation:cpx-deck-pull1 .85s var(--expo)}
+@keyframes cpx-deck-pull0{0%{transform:none}38%{transform:translateY(-16%) rotate(-5deg) scale(1.06)}66%{transform:translateY(1.5%) scale(1.03,.95)}82%{transform:translateY(-1%) scale(.99,1.02)}100%{transform:none}}
+@keyframes cpx-deck-pull1{0%{transform:none}38%{transform:translateY(-16%) rotate(-5deg) scale(1.06)}66%{transform:translateY(1.5%) scale(1.03,.95)}82%{transform:translateY(-1%) scale(.99,1.02)}100%{transform:none}}
+
+/* the deal: only when the section mounted below the fold. Prints come up from the table, back one first */
+.ck .cpx-deck.arm:not(.in) .print{translate:0 70%;rotate:0deg;scale:.8;opacity:0}
+.ck .cpx-deck.in:not(.set) .print{transition-delay:calc((2 - var(--pos)) * .11s)}
+
+.ck .cpx-deck .tilt{position:absolute;inset:0;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .35s ease-out;transform-style:preserve-3d}
+.ck .cpx-deck .print:not(.p0) .tilt{transform:none}
+.ck .cpx-deck .flip{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .85s var(--back)}
+.ck .cpx-deck .print.turned .flip{transform:rotateY(180deg)}
+.ck .cpx-deck .face,.ck .cpx-deck .rev{position:absolute;inset:0;backface-visibility:hidden;border-radius:6px;background:#fdf1f4;color:var(--night);box-shadow:0 34px 70px -24px rgba(12,0,16,.75),0 2px 0 rgba(12,0,16,.08)}
+.ck .cpx-deck .face{border:0;padding:14px 14px 0;display:grid;grid-template-rows:1fr auto;cursor:pointer;text-align:left;font:inherit}
+.ck .cpx-deck .ph{position:relative;overflow:hidden;border-radius:3px;background:#2a0d2e}
+.ck .cpx-deck .ph > i{position:absolute;inset:0;background:center/cover;opacity:0;scale:1.08;transition:opacity 1.2s var(--expo),scale 6s linear}
+.ck .cpx-deck .ph > i.on{opacity:1;scale:1}
+.ck .cpx-deck .shine{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--mx,50%) var(--my,30%),rgba(255,240,244,.35),transparent 42%);mix-blend-mode:soft-light;opacity:0;transition:opacity .4s}
+.ck .cpx-deck .print.p0:not(.turned):hover .shine{opacity:1}
+.ck .cpx-deck .cap{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 4px 16px}
+.ck .cpx-deck .cap b{font:900 clamp(28px,2.8vw,44px)/.9 var(--fd);letter-spacing:-.06em;color:var(--night)}
+.ck .cpx-deck .turn{display:inline-flex;align-items:center;gap:6px;font:700 12px var(--fb);opacity:.55;transition:opacity .3s}
+.ck .cpx-deck .turn svg{width:16px;height:16px;transition:rotate .6s var(--back)}
+.ck .cpx-deck .face:hover .turn{opacity:1}
+.ck .cpx-deck .face:hover .turn svg{rotate:180deg}
+.ck .cpx-deck .rev{transform:rotateY(180deg);padding:26px 24px 20px;display:flex;flex-direction:column;justify-content:space-between;background-image:repeating-linear-gradient(transparent 0 31px,rgba(196,20,40,.09) 31px 32px)}
+.ck .cpx-deck .rev .cpx-peek ul li::before,.ck .cpx-deck .rev .cpx-peek .how li::before{color:var(--cherry)}
+.ck .cpx-deck .rev .cpx-peek .how li::before{background:var(--cherry);box-shadow:0 0 0 3px #fdf1f4}
+.ck .cpx-deck .rev .cpx-peek ul,.ck .cpx-deck .rev .cpx-peek ol{font-size:16px}
+.ck .cpx-deck .unturn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:var(--night);font:700 12px var(--fb);opacity:.55;cursor:pointer;padding:6px 0}
+.ck .cpx-deck .unturn:hover{opacity:1}
+.ck .cpx-deck .unturn svg{width:15px;height:15px}
+.ck .cpx-deck .print:not(.turned) .rev,.ck .cpx-deck .print.turned .face{pointer-events:none}
+/* each face is also hidden outright while it is the one facing away (swapped at the flip midpoint: with the back easing the card passes 90deg after ~0.11s), so no hover state, blend mode or 3D-flattening quirk can ever show the wrong side */
+.ck .cpx-deck .face,.ck .cpx-deck .rev{transition:visibility 0s .11s}
+.ck .cpx-deck .print.turned .face,.ck .cpx-deck .print:not(.turned) .rev{visibility:hidden}
+
+/* landing puff under the pile (excusa cómica for the slap) */
+.ck .cpx-deck .puff{position:absolute;left:50%;bottom:-2%;z-index:30;pointer-events:none}
+.ck .cpx-deck .puff i{position:absolute;width:30px;height:30px;margin:-15px;border-radius:50%;background:color-mix(in oklch,var(--pink) 45%,var(--milk));opacity:0;--dx:calc((var(--a) - 2.5) * 34px);animation:cpx-deck-puff .8s .5s var(--expo) both}
+@keyframes cpx-deck-puff{0%{opacity:.9;translate:calc(var(--dx) * .2) 0;scale:.4}100%{opacity:0;translate:var(--dx) -22px;scale:1.6}}
+
+/* "request": a rubber stamp slams onto the front print, the print thuds, then the order room opens */
+.ck .cpx-deck .stamp{position:absolute;left:50%;top:38%;z-index:25;translate:-50% -50%;rotate:-12deg;pointer-events:none;font:900 clamp(34px,3.4vw,52px)/1 var(--fd);letter-spacing:-.05em;color:var(--cherry);border:4px solid currentColor;border-radius:14px;padding:8px 18px 12px;background:color-mix(in oklch,#fdf1f4 70%,transparent);mix-blend-mode:multiply;animation:cpx-deck-stamp .5s var(--back) both,cpx-deck-unstamp .5s 2.6s var(--expo) forwards}
+@keyframes cpx-deck-stamp{0%{scale:2.6;rotate:-2deg;opacity:0}55%{scale:.94;rotate:-13deg;opacity:1}100%{scale:1;rotate:-12deg;opacity:1}}
+@keyframes cpx-deck-unstamp{to{opacity:0;scale:1.08}}
+.ck .cpx-deck.st0 .print.p0 .face{animation:cpx-deck-thud0 .45s .22s var(--back)}
+.ck .cpx-deck.st1 .print.p0 .face{animation:cpx-deck-thud1 .45s .22s var(--back)}
+@keyframes cpx-deck-thud0{40%{transform:scale(1.02,.96) translateY(2%)}}
+@keyframes cpx-deck-thud1{40%{transform:scale(1.02,.96) translateY(2%)}}
+.ck .cpx-deck.st0 .go svg,.ck .cpx-deck.st1 .go svg{animation:cpx-deck-shoot .7s var(--inout)}
+@keyframes cpx-deck-shoot{45%{translate:40px 0;opacity:0}46%{translate:-20px 0}100%{translate:0 0;opacity:1}}
+
+/* she stands full body in her own column at the deck's left side (grid col 1), feet on the table line, clear of the prints, price and buttons.
+   The slot is sized here (!important beats the inline --w/--h) so she scales with the screen height */
+.ck .cpx-deck{--tg:clamp(32px,5vw,160px)}
+.ck .cpx-deck .side{position:relative;align-self:stretch;min-height:0;z-index:20;pointer-events:none}
+.ck .cpx-deck .side .m.pm{left:50%;bottom:0;translate:-50% 0;--h:min(62svh,720px)!important;--w:calc(var(--h) * .42)!important}
+.ck .cpx .hd{position:relative;z-index:30;pointer-events:none}
+.ck .cpx .hd *{pointer-events:auto}
+
+/* the till */
+.ck .cpx-deck .till{display:grid;align-content:center;justify-items:start}
+.ck .cpx-deck .idx{position:relative;display:grid;gap:0;margin-bottom:5vh}
+.ck .cpx-deck .idx::before{content:"";position:absolute;left:-2px;top:0;width:8px;height:calc(100% / var(--n));background:radial-gradient(circle,var(--pink) 3.5px,transparent 4px);translate:0 calc(var(--k) * 100%);transition:translate .6s var(--back)}
+[data-theme=light] .ck .cpx-deck .idx::before{background:radial-gradient(circle,var(--cherry) 3.5px,transparent 4px)}
+.ck .cpx-deck .idx button{display:flex;align-items:baseline;gap:12px;background:none;border:0;color:var(--ink);font:800 clamp(20px,1.8vw,26px) var(--fd);letter-spacing:-.03em;padding:6px 0;cursor:pointer;opacity:.38;transition:opacity .3s,translate .6s var(--back),color .3s}
+.ck .cpx-deck .idx button:hover{opacity:.8}
+.ck .cpx-deck .idx button.on{opacity:1;translate:18px 0;color:var(--pink)}
+[data-theme=light] .ck .cpx-deck .idx button.on{color:var(--cherry)}
+.ck .cpx-deck .idx small{font:600 11px var(--fb);letter-spacing:.14em;opacity:.6}
+.ck .cpx-deck .price{position:relative;display:grid;gap:4px;margin-bottom:3vh;animation:cpx-in .6s var(--expo) both}
+.ck .cpx-deck .price small{font:500 13px var(--fb);opacity:.65}
+/* a short sweep under the price each time the total changes */
+.ck .cpx-deck .price .tick{position:absolute;left:0;top:calc(clamp(56px,6vw,104px) + 4px);width:min(100%,220px);height:3px;border-radius:2px;background:var(--pink);transform-origin:left;transform:scaleX(0);animation:cpx-deck-tick .9s .15s var(--expo)}
+[data-theme=light] .ck .cpx-deck .price .tick{background:var(--cherry)}
+@keyframes cpx-deck-tick{0%{transform:scaleX(0);opacity:1}55%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0;transform-origin:right}}
+.ck .cpx-deck .go{margin-top:4vh}
+
+/* till entrance, in order: index, price, extras, button. The animations sit paused on frame 0 until
+   the section is dealt, so whatever the scroll speed they either have not started or finish whole */
+.ck .cpx-deck .idx button{animation:cpx-deck-rise .7s calc(.25s + var(--i) * .07s) var(--expo) backwards}
+.ck .cpx-deck .go{animation:cpx-deck-rise .8s .95s var(--back) backwards}
+@keyframes cpx-deck-rise{from{opacity:0;translate:0 18px}}
+.ck .cpx-deck.arm:not(.in) .idx button,.ck .cpx-deck.arm:not(.in) .go,.ck .cpx-deck.arm:not(.in) .price,
+.ck .cpx-deck.arm:not(.in) .cpx-odo .dg > span,.ck .cpx-deck.arm:not(.in) .cpx-xl .xl,.ck .cpx-deck.arm:not(.in) .cpx-xl .more{animation-play-state:paused}
+.ck .cpx-deck.arm:not(.in) .cpx-xl .more{opacity:0}
+.ck .cpx-deck.arm .cpx-xl .more{transition:transform .4s var(--back),border-color .3s,opacity .5s .9s}
+.ck .cpx-deck:not(.set) .price{animation-delay:.45s}
+.ck .cpx-deck:not(.set) .cpx-odo .dg > span{animation-delay:.5s}
+.ck .cpx-deck:not(.set) .cpx-odo .dg:nth-of-type(2) > span{animation-delay:.56s}
+.ck .cpx-deck:not(.set) .cpx-odo .dg:nth-of-type(3) > span{animation-delay:.62s}
+.ck .cpx-deck:not(.set) .cpx-odo .dg:nth-of-type(4) > span{animation-delay:.68s}
+.ck .cpx-deck:not(.set) .cpx-xl .xl{animation-delay:calc(.7s + var(--i) * 60ms)}
+
+/* leaving: the table eases back as it scrolls out (scroll driven, so it can not get stuck) */
+@supports (animation-timeline: view()){
+  .ck .cpx-deck .table{animation:cpx-deck-exit linear both;animation-timeline:view();animation-range:exit 25% exit 100%}
+  @keyframes cpx-deck-exit{to{opacity:.25;scale:.94;translate:0 -4vh}}
+}
+
+/* light theme: the prints are cream like the page, so they get an edge and a warmer, softer shadow */
+[data-theme=light] .ck .cpx-deck .face,[data-theme=light] .ck .cpx-deck .rev{background-color:#fff;box-shadow:0 0 0 1px rgba(107,0,16,.1),0 30px 60px -26px rgba(107,0,16,.45)}
+[data-theme=light] .ck .cpx-deck .rev .cpx-peek .how li::before{box-shadow:0 0 0 3px #fff}
+[data-theme=light] .ck .cpx-deck .print.p1{filter:brightness(.94) saturate(.85)}
+[data-theme=light] .ck .cpx-deck .print.p2{filter:brightness(.88) saturate(.75)}
+[data-theme=light] .ck .cpx-deck .stamp{background:color-mix(in oklch,#fff 70%,transparent)}
+
+/* ---- sizing: the deck fills the screen at any size. Everything scales off the smaller of width and
+   height, so a 2560x1100 screen gets a big pile and a big till, and a short laptop does not overflow ---- */
+.ck .cpx{display:grid;grid-template-rows:auto;align-content:center;padding:clamp(84px,11vh,150px) clamp(16px,5vw,140px) clamp(40px,7vh,110px)}
+.ck .cpx-deck{--pw:min(27vw,calc(60svh * .77),700px);--odo:clamp(56px,min(6.6vw,11.5vh),156px);--xl:clamp(48px,min(3.4vw,5.8vh),80px);width:100%;max-width:2100px;margin:0 auto;display:grid;grid-template-rows:auto 1fr;min-height:calc(100svh - clamp(84px,11vh,150px) - clamp(40px,7vh,110px))}
+.ck .cpx-deck .sh2{font-size:clamp(56px,min(9vw,14vh),190px)}
+.ck .cpx-deck .table{grid-template-columns:clamp(120px,10vw,300px) minmax(0,1.2fr) minmax(320px,.8fr);gap:clamp(24px,4vw,130px);margin-top:clamp(12px,3vh,48px)}
+.ck .cpx-deck .pile{width:var(--pw);margin:0 auto}
+.ck .cpx-deck .cap b{font-size:clamp(28px,calc(var(--pw) * .1),64px)}
+.ck .cpx-deck .idx{margin-bottom:clamp(20px,5vh,64px)}
+.ck .cpx-deck .idx button{font-size:clamp(20px,min(2vw,3.4vh),42px)}
+.ck .cpx-deck .idx small{font-size:clamp(11px,.7vw,15px)}
+.ck .cpx-deck .cpx-odo{font-size:var(--odo)}
+.ck .cpx-deck .cpx-odo .from{font-size:clamp(14px,.9vw,20px)}
+.ck .cpx-deck .price small{font-size:clamp(13px,.85vw,18px)}
+.ck .cpx-deck .price .tick{top:calc(var(--odo) + 4px);width:min(100%,calc(var(--odo) * 2.4))}
+.ck .cpx-deck .cpx-xl .xl{width:var(--xl);height:var(--xl)}
+.ck .cpx-deck .cpx-xl .xl > svg{width:calc(var(--xl) * .56);height:calc(var(--xl) * .56)}
+.ck .cpx-deck .cpx-xl .more{font-size:clamp(13px,.8vw,17px)}
+.ck .cpx-deck .go{margin-top:clamp(20px,4vh,60px);font-size:clamp(20px,min(1.4vw,2.6vh),30px);padding:clamp(16px,1.8vh,24px) clamp(24px,1.8vw,40px)}
+.ck .cpx-deck .go svg{width:1em;height:1em}
+/* tablets and narrow laptops: one column, the pile centred; no room for her, she is hidden */
+@media (min-width:768px) and (max-width:1099px){
+  .ck .cpx-deck{--pw:min(46vw,calc(52svh * .77),420px)}
+  .ck .cpx-deck .table{grid-template-columns:1fr;gap:6vh}
+  .ck .cpx .side{display:none}
+  .ck .cpx-deck .till{justify-self:center;justify-items:center}
+  .ck .cpx-deck .idx{grid-auto-flow:column;gap:22px}
+  .ck .cpx-deck .idx::before{display:none}
+  .ck .cpx-deck .idx button.on{translate:0 0}
+}
+
+/* ---- phones: no mascot, one column ---- */
+@media (max-width:767px){
+  .ck .cpx{padding:14vh 16px 10vh}
+  .ck .cpx .side{display:none}
+  .ck .cpx-deck .table{grid-template-columns:1fr;gap:6vh}
+  .ck .cpx-deck{--pw:min(300px,72vw);min-height:0}
+  .ck .cpx-deck .pile{left:0}
+  .ck .cpx-deck .sh2{font-size:clamp(48px,15vw,72px)}
+  .ck .cpx-deck .idx{grid-auto-flow:column;gap:14px;overflow-x:auto;margin-bottom:3vh}
+  .ck .cpx-deck .idx::before{display:none}
+  .ck .cpx-deck .idx button{font-size:16px;white-space:nowrap}
+  .ck .cpx-deck .idx button.on{translate:0 0}
+  .ck .cpx-deck .table{animation:none}
+}
+
+/* reduced motion: kit.css already drops animations and transitions under .ck; the end states are the resting states */
+@media (prefers-reduced-motion:reduce){
+  .ck .cpx-deck .puff,.ck .cpx-deck .stamp,.ck .cpx-deck .price .tick{display:none}
+}

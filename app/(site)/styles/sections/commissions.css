@@ -74,3 +74,33 @@
 #commissions .bell{position:relative;left:auto;bottom:auto;order:5;align-self:flex-end;margin:12px 20px -62px}
 #commissions .counter{position:relative;order:6;height:96px;margin-top:0}
 }
+
+/* ---------- hand-off to #music: the shop pulls its shutter down at closing time (scroll-driven; no JS) ---------- */
+@media (prefers-reduced-motion:no-preference){
+  @supports (animation-timeline:view()){
+    #commissions{view-timeline:--rk-shop block}
+    #commissions:after{content:'';position:absolute;inset:0;z-index:20;pointer-events:none;transform:translateY(-100%);
+      background:linear-gradient(var(--night),var(--night)) 50% calc(100% - 4px)/110px 12px no-repeat,
+        linear-gradient(180deg,transparent calc(100% - 22px),var(--wine) calc(100% - 22px)),
+        repeating-linear-gradient(180deg,var(--rose) 0 44px,color-mix(in srgb,var(--rose) 60%,#000) 44px 50px);
+      box-shadow:0 14px 0 rgba(12,0,16,.35);
+      animation:commissions-shut linear both;animation-timeline:--rk-shop;animation-range:exit 0% exit 38%}
+    @keyframes commissions-shut{to{transform:none}}
+    /* and one at the start: the shop opens, its shutter rolls up as you arrive (short: the first 30 % of the entry) */
+    #commissions:before{content:'';position:absolute;left:0;right:0;top:0;height:min(100%,100svh);z-index:20;pointer-events:none;
+      background:linear-gradient(var(--night),var(--night)) 50% calc(100% - 4px)/110px 12px no-repeat,
+        linear-gradient(180deg,transparent calc(100% - 22px),var(--wine) calc(100% - 22px)),
+        repeating-linear-gradient(180deg,var(--rose) 0 44px,color-mix(in srgb,var(--rose) 60%,#000) 44px 50px);
+      box-shadow:0 14px 0 rgba(12,0,16,.35);
+      animation:commissions-open linear both;animation-timeline:--rk-shop;animation-range:entry 0% entry 30%}
+    @keyframes commissions-open{from{transform:none}to{transform:translateY(-100%)}}
+  }
+}
+@supports (height:100svh){#commissions{min-height:max(760px,100svh)}}
+
+/* desktop: the shop stays pinned for a little extra scroll (invisible wrapper on mobile) */
+#commissions .pin{display:contents}
+@media (min-width:768px){
+#commissions{height:calc(max(760px,100vh) + 25vh);overflow:clip} /* clip, not visible: the shutter parked above the shop (translateY(-100%)) must not show over the end of #stats */
+#commissions .pin{display:block;position:sticky;top:0;height:max(760px,100vh);overflow:hidden}
+}

@@ -42,3 +42,18 @@ public/mascot/.*.build
 .claude/settings.local.json
 /test
 *.rar
+.env.vercel
+
+# security review 2026-11-30: generated / raw local files
+tsconfig.tsbuildinfo
+# mocap: only what the site reads in production is published (public/anim/ready/*, slots.json, status.json, flags.json);
+# raw takes, baked clips and per-scene folders stay local
+public/anim/*
+!public/anim/ready/
+!public/anim/slots.json
+!public/anim/status.json
+!public/anim/flags.json
+.claude/settings.local.json
+
+# studio: deleted clips (recoverable)
+.anim-trash/

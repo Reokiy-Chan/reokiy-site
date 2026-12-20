@@ -538,7 +538,7 @@ function StandardReward({ reward }: { reward: Reward }) {
       {reward.rewardTitle && <div style={{ fontFamily:'var(--font-display)', fontStyle:'italic', fontSize:20, color:'var(--text)', marginBottom:8 }}>{reward.rewardTitle}</div>}
       {reward.rewardType === 'text' && <div style={{ ...S, fontSize:13, color:'var(--text)', lineHeight:1.6, whiteSpace:'pre-wrap', wordBreak:'break-word' }}>{reward.rewardContent}</div>}
       {reward.rewardType === 'link' && (
-        <a href={reward.rewardContent} target="_blank" rel="noopener noreferrer"
+        <a href={/^(https?:|mailto:)/i.test(reward.rewardContent.trim()) ? reward.rewardContent.trim() : '#'} target="_blank" rel="noopener noreferrer"
           style={{ ...S, display:'inline-block', marginTop:8, padding:'10px 22px', borderRadius:8, background:'rgba(196,20,40,0.18)', border:'1px solid rgba(196,20,40,0.4)', color:'var(--text)', textDecoration:'none', fontSize:12, letterSpacing:'0.1em', textTransform:'uppercase', transition: 'background 0.15s, color 0.15s, border-color 0.15s, opacity 0.15s, transform 0.15s' }}
           onMouseEnter={e=>(e.currentTarget.style.background='rgba(196,20,40,0.28)')}
           onMouseLeave={e=>(e.currentTarget.style.background='rgba(196,20,40,0.18)')}>

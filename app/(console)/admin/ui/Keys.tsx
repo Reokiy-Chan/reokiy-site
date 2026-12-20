@@ -7,6 +7,7 @@ const KEYS: { label: string; href: string }[] = [
   { label: 'home', href: '/admin' },
   { label: 'rewards', href: '/admin/rewards' },
   { label: 'raffles', href: '/admin/raffles' },
+  { label: 'collabs', href: '/admin/collabs' },
   { label: 'accounts', href: '/admin/accounts' },
   { label: 'commissions', href: '/admin/commissions' },
   { label: 'calendar', href: '/admin/calendar' },

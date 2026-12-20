@@ -1,0 +1,20 @@
+/* the collabs room: a list of people with reorder arrows, and the editor on the right. Builds on commissions.css / rooms.css. */
+.rm .cbx-list{display:grid;gap:4px;max-height:100%}
+.rm .cbx-row{padding:4px 8px 4px 4px;gap:4px}
+.rm .cbx-row.on{box-shadow:inset 0 0 0 1.5px var(--pink)}
+.rm .cbx-row.off{opacity:.6}
+.rm .cbx-pick{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left;padding:4px}
+.rm .cbx-pick b{white-space:nowrap}
+.rm .cbx-pick .dim{font:500 11px var(--fb);opacity:.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm .cbx-row .pfp{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none}
+.rm .cbx-row .open{margin-left:0;width:26px;height:26px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--glass-line)}
+.rm .cbx-row .open:disabled{opacity:.3}
+.rm .cbx-ed{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rm .cbx-ed label{display:grid;gap:3px;font:600 11px var(--fb);opacity:.9}
+.rm .cbx-ed .wide{grid-column:1/-1}
+.rm .cbx-av{display:flex;gap:8px;align-items:center}
+.rm .cbx-av .pfp{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none}
+.rm .cbx-av input:not([hidden]){flex:1;min-width:0;background:#0c0209;border:1px solid #3a1428;border-radius:8px;padding:7px 9px;font:13px var(--fb);color:var(--ink)}
+.rm .cbx-link input{min-width:0;background:#0c0209;border:1px solid #3a1428;border-radius:8px;padding:7px 9px;font:13px var(--fb);color:var(--ink);width:90px;flex:none}
+.rm .cbx-link input.cl{flex:1;width:auto}
+@media (max-width:720px){.rm .cbx-ed{grid-template-columns:1fr}}
