@@ -339,6 +339,51 @@ export const CHARACTERS: Record<string, CharacterAssets> = {
         "h": 720
       }
     ]
+  },
+  "kurumi": {
+    "folder": "Kurumi",
+    "main": {
+      "src": "/images/family/kurumi/01.webp",
+      "w": 1280,
+      "h": 720
+    },
+    "gallery": [
+      {
+        "src": "/images/family/kurumi/01.webp",
+        "w": 1280,
+        "h": 720
+      },
+      {
+        "src": "/images/family/kurumi/02.webp",
+        "w": 1280,
+        "h": 720
+      },
+      {
+        "src": "/images/family/kurumi/03.webp",
+        "w": 1280,
+        "h": 720
+      },
+      {
+        "src": "/images/family/kurumi/04.webp",
+        "w": 1280,
+        "h": 720
+      },
+      {
+        "src": "/images/family/kurumi/05.webp",
+        "w": 1280,
+        "h": 720
+      },
+      {
+        "src": "/images/family/kurumi/06.webp",
+        "w": 720,
+        "h": 1280
+      },
+      {
+        "src": "/images/family/kurumi/07.webp",
+        "w": 720,
+        "h": 1280
+      }
+    ]
   }
 }
 

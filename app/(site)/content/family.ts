@@ -40,7 +40,11 @@ const MEMBERS: FamilyMember[] = [
     story: 'Sakura is a soft-spoken, sensitive elf who often hides behind her oversized sleeves. Despite her melancholic expression, she has a warm heart and a quietly playful personality. She joined the elf family after years of wandering alone, finally finding somewhere she could feel safe and loved.',
     likes: 'Cherry blossoms, rainy nights, sweet treats, gentle affection and stargazing.'
   },
-  { ...base, name: 'Rin', color: 'rose', personality: 'run', habit: 'has the zoomies' },
+  {
+    ...base, name: 'Kurumi', height: '153 cm', color: 'rose', personality: 'peek', habit: 'harmless mischief', age: '23',
+    story: 'Kurumi is a playful, affectionate demon elf with a cheeky personality and an unexpectedly soft heart. She loves attention, cozy evenings and causing a little trouble. After discovering the elf sanctuary during her travels, she found a family that embraced her mischievous nature.',
+    likes: 'Shark onesies, sweet treats, cuddles, stargazing and harmless mischief.'
+  },
 ]
 
 export const FAMILY: FamilyMember[] = MEMBERS.map(withPhotos)
