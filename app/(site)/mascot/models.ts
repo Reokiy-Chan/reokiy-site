@@ -17,7 +17,7 @@ export const FAMILY_OUTFITS: Record<string, OutfitDef[]> = {
     { slug: 'ydelivery', label: 'delivery' },
     { slug: 'yblackpink', label: 'black pink' },
   ],
-  Rin: [{ slug: 'shark', label: 'shark pajamas' }],
+  Kurumi: [{ slug: 'shark', label: 'shark pajamas' }],
 }
 
 /** The two giveaway avatars shown on the commissions page. */
