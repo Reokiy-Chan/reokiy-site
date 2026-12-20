@@ -49,6 +49,35 @@ function split(left: number) {
   return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 }
 }
 
+/** A quiet way in for people who hold the early-access key: a small link in the corner opens a password field. */
+function EarlyKey() {
+  const [open, setOpen] = useState(false)
+  const [pw, setPw] = useState('')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const go = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!pw || busy) return
+    setBusy(true); setMsg('')
+    const r = await fetch('/api/preview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pw }) }).then(async (x) => ({ s: x.status, j: await x.json().catch(() => ({})) })).catch(() => ({ s: 0, j: {} as { error?: string } }))
+    setBusy(false)
+    if (r.s === 200) return location.replace(location.pathname)
+    setMsg(r.s === 429 ? 'too many tries, wait a while' : r.s === 404 ? '' : 'not that one')
+    if (r.s === 404) setOpen(false)
+  }
+  return (
+    <div className="earlykey">
+      {!open ? <button type="button" onClick={() => setOpen(true)}>have a key?</button> : (
+        <form onSubmit={go}>
+          <input type="password" autoFocus autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="the long one" aria-label="early access key" />
+          <button disabled={busy || !pw}>{busy ? '…' : 'enter'}</button>
+          {msg && <small role="status">{msg}</small>}
+        </form>
+      )}
+    </div>
+  )
+}
+
 /** The digits. Re-renders four times a second on its own so the room around it does not. */
 function Clock({ end, now, onSecond }: { end: number; now: number; onSecond: (left: number) => void }) {
   const [t, setT] = useState(now)
@@ -1055,6 +1084,7 @@ export default function Countdown({ end, now, onEnter }: Props) {
         <Clock end={end} now={now} onSecond={(l) => second.current(l)} />
         <button type="button" className="enter" onClick={() => enter.current()} tabIndex={open ? 0 : -1}>come in ♡</button>
       </div>
+      <EarlyKey />
       <div className="flood" /><div className="torch" /><div className="vig" />
       <div className="hand" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M14 40c-3-6-6-12-3-14s6 3 9 8V14c0-3 5-3 5 0v14-17c0-3 5-3 5 0v17-15c0-3 5-3 5 0v15-11c0-3 5-3 5 0v22c0 10-6 17-15 17-6 0-10-3-11-7z" /></svg></div>
       <span className="patc" aria-hidden="true" />
