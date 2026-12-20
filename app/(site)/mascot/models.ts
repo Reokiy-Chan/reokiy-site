@@ -12,7 +12,6 @@ export const FAMILY_OUTFITS: Record<string, OutfitDef[]> = {
   ],
   Sakura: [
     { slug: 'ymarine', label: 'marine kiss' },
-    { slug: 'ysucc', label: 'succubus' },
     { slug: 'ylatex', label: 'street latex' },
     { slug: 'ydelivery', label: 'delivery' },
     { slug: 'yblackpink', label: 'black pink' },
