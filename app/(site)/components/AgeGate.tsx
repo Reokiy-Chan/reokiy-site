@@ -58,6 +58,38 @@ function remember() {
   setAgeCookie()
 }
 
+function CookieTerms({ onClose }: { onClose: () => void }) {
+  const ok = useRef<HTMLButtonElement>(null)
+  useEffect(() => ok.current?.focus({ preventScroll: true }), [])
+  return (
+    <div className="gterms-veil" role="dialog" aria-modal="true" aria-label="Cookie and tracking policy" onClick={onClose}>
+      <div className="gterms-card" onClick={(e) => e.stopPropagation()}>
+        <h4>cookies &amp; tracking</h4>
+        <p>Short version: I count visits so I know what works. No ads, no third-party trackers, no selling anything about you.</p>
+        <h5>What I store on your device</h5>
+        <ul>
+          <li><b>rk_age</b> (cookie) and <b>rk-age</b> (local storage), 30 min: remembers you said you are 18+, so I do not ask again on every page.</li>
+          <li><b>rk_vid</b> (cookie, 1 year): a random anonymous id so a returning visitor is counted once. It holds nothing about you.</li>
+          <li><b>rk-sid</b> (session storage): a random id for this tab, renewed after 30 min of silence.</li>
+          <li><b>rk_client</b> and <b>rk_dstate</b> (cookies): only if you sign in with Discord on the commissions site, to keep you signed in (30 days).</li>
+          <li><b>cf_verified</b> (cookie, 6 h): only if a human check is shown to you.</li>
+          <li><b>rk-theme</b>, <b>rk-mute</b>, <b>rk-turned</b> (local storage): your own settings (theme, sound, small things she remembers).</li>
+        </ul>
+        <h5>What I record when you visit</h5>
+        <ul>
+          <li>The page, where you came from (referrer), and which section of the page you reached.</li>
+          <li>How long you stayed, and whether you are still here (a heartbeat every 15 s).</li>
+          <li>Your browser, system and device type, and an approximate place (country and city) from your connection.</li>
+          <li>Your IP address is only kept in a pseudonymised form, never as is.</li>
+        </ul>
+        <h5>Your choices</h5>
+        <p>You can delete these cookies and storage any time from your browser. Blocking them does not break the site: visits are then just counted per session instead of per visitor. If you sign in with Discord, your Discord name and id are used for your commissions, as the terms explain.</p>
+        <button type="button" className="btnp" ref={ok} onClick={onClose}>got it ♡</button>
+      </div>
+    </div>
+  )
+}
+
 export default function AgeGate({ onPass }: { onPass: () => void }) {
   const gate = useRef<HTMLDivElement>(null)
   const sign = useRef<HTMLDivElement>(null)
@@ -71,6 +103,13 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
     return () => { window.removeEventListener('resize', on); cancelAnimationFrame(raf) }
   }, [])
   const [denied, setDenied] = useState(false)
+  const [terms, setTerms] = useState(false)
+  useEffect(() => {
+    if (!terms) return
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setTerms(false) }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [terms])
   const [gone, setGone] = useState(false)
   const [glass, setGlass] = useState(false)
   const [cue, setCue] = useState(false)
@@ -407,7 +446,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
                 <button className="btnp" id="gyes" ref={yesBtn} onClick={yes}>yes, I’m 18+ ♡</button>
                 <button className="gno" id="gno" onClick={no}>no, get me out</button>
               </div>
-              <small>By clicking Yes, you accept our cookie policy [read here]</small>
+              <small>By clicking Yes, you accept our cookie and tracking policy <button type="button" className="gterms" onClick={() => setTerms(true)}>[read here]</button></small>
             </>
           )}
         </div>
@@ -415,6 +454,7 @@ export default function AgeGate({ onPass }: { onPass: () => void }) {
       {glass && (
         <MascotSlot id="gglass" intro shot="glass" w={innerWidth * (wide ? 2 : 1)} h={innerHeight} label="" style={{ transform: GLASS_FROM[pickVariant('glass', 3)], left: wide ? -innerWidth / 2 : undefined }} />
       )}
+      {terms && createPortal(<CookieTerms onClose={() => setTerms(false)} />, document.body)}
       {hurry && !glass && !denied && createPortal(<div className="gbub" ref={bub} role="status">hurry up ♡</div>, document.body) /* body: above her canvas (z 600), which the gate's own stacking context cannot beat */}
       {glass && cue && <div id="gglass-hit" className={held ? 'held' : undefined} onPointerDown={pd} onPointerMove={pm} onPointerUp={pu} onPointerCancel={pc} onPointerEnter={() => hover(true)} onPointerLeave={() => hover(false)} />}
       {glass &&

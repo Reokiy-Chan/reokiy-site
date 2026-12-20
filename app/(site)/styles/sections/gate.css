@@ -46,3 +46,13 @@ body > .gbub{position:fixed;left:0;top:0;visibility:hidden;z-index:620;pointer-e
 #gate-fx .gring{position:absolute;left:50%;top:56%;width:min(46vh,420px);aspect-ratio:1;translate:-50% -50%;border-radius:50%;border:3px solid rgba(240,160,184,.7);pointer-events:none;animation:gate-ring 1.6s ease-out infinite}
 @keyframes gate-ring{0%{transform:scale(.7);opacity:.9}100%{transform:scale(1.25);opacity:0}}
 @media (prefers-reduced-motion:reduce){#gate-fx .ghint,#gate-fx .gring{animation:none}}
+#gate .gsign small .gterms{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:2px;font-weight:700}
+#gate .gsign small .gterms:hover,#gate .gsign small .gterms:focus-visible{color:#c41428}
+body > .gterms-veil{position:fixed;inset:0;z-index:800;display:grid;place-items:center;padding:16px;background:rgba(12,0,16,.72);backdrop-filter:blur(6px)}
+.gterms-card{width:min(520px,100%);max-height:min(82vh,640px);overflow:auto;padding:24px 26px;border-radius:24px;background:#fde8ef;color:#2b0613;box-shadow:0 30px 70px rgba(0,0,0,.5);font:500 14px/1.45 var(--fb);overscroll-behavior:contain}
+.gterms-card h4{font:900 34px/.9 var(--fd);color:#c41428;margin:0 0 10px;letter-spacing:-.02em}
+.gterms-card h5{font:800 12px var(--fb);text-transform:uppercase;letter-spacing:.08em;margin:16px 0 6px;opacity:.65}
+.gterms-card p{margin:0 0 8px}
+.gterms-card ul{margin:0;padding-left:18px;display:grid;gap:5px}
+.gterms-card b{font-weight:800}
+.gterms-card .btnp{margin-top:16px}
