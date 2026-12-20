@@ -1,8 +1,9 @@
 'use client'
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { say } from '../mascot/bubble'
-import { getPose, setPose, type Pose } from '../mascot/director'
-import { claim, clearCross, glidePassed, isHolder, mascotOn, noteCross, onMascotOn, unclaim } from '../mascot/presence'
+import { hush, say } from '../mascot/bubble'
+import { getPose, type Pose } from '../mascot/director'
+import { gagPose } from '../mascot/flags'
+import { claim, clearCross, glidePassed, heldBySticky, isHolder, mascotOn, noteCross, onMascotOn, unclaim } from '../mascot/presence'
 import { isSleepy, markTrip } from '../mascot/trip'
 import { forced } from '../mascot/variant'
 import { isGliding, wait } from './motion'
@@ -59,9 +60,9 @@ export function useArrival(sectionId: Id, slot: RefObject<HTMLElement | null>, o
     el.setAttribute('data-away', '')
 
     const hold = (p: Pose, my: number) => {
-      setPose(p)
+      gagPose('gag:arrival', p)
       wait((HOLD[p] ?? 1600) + 100).then(() => {
-        if (my === run && isHolder(sectionId) && getPose() === p) setPose('idle')
+        if (my === run && isHolder(sectionId) && getPose() === p) gagPose('gag:arrival', 'idle')
       })
     }
 
@@ -77,6 +78,11 @@ export function useArrival(sectionId: Id, slot: RefObject<HTMLElement | null>, o
           await wait(4000)
           if (my !== run) return
         }
+        // the footer has her in bed: stay away (the next scroll tick re-tries once she leaves it)
+        if (heldBySticky()) {
+          state = 'away'
+          return
+        }
         const passed = glidePassed(sectionId)
         clearCross()
         state = 'here'
@@ -90,7 +96,8 @@ export function useArrival(sectionId: Id, slot: RefObject<HTMLElement | null>, o
           [{ translate: '0 -80vh', scale: '1' }, { translate: '0 0', scale: '1', offset: 0.7 }, { translate: '0 0', scale: '1.12 .88', offset: 0.82 }, { translate: '0 0', scale: '1' }],
           [{ translate: '60vw 0' }, { translate: '0 0' }],
         ]
-        moving = [el.animate(kf[v], { duration: v === 2 ? 1100 : 900, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' })]
+        // composite add: a slot whose translate is driven by its section's script (raffles' scene) keeps that position under the flight, instead of snapping to 0 0 for its length and then jumping back
+        moving = [el.animate(kf[v].map((k) => ({ ...k, composite: 'add' as const })), { duration: v === 2 ? 1100 : 900, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' })]
         el.removeAttribute('data-down')
         el.removeAttribute('data-chute')
         el.removeAttribute('data-away')
@@ -112,17 +119,18 @@ export function useArrival(sectionId: Id, slot: RefObject<HTMLElement | null>, o
       ctrl = null
       setSt({ here: false, cancel: null })
       if (was !== 'here') return
+      if (isHolder(sectionId)) hush() // her line must not outlive her visit (no orphan bubble over the next section)
       stopMoving()
       const out: Pose = o.current?.exitPose ?? 'walkOff'
-      if (isHolder(sectionId)) setPose(out)
-      const a = el.animate([{ translate: '0 0' }, { translate: EXIT[o.current?.exitTo ?? 'right'] }], { duration: 450, easing: 'ease-in', fill: 'forwards' })
+      if (isHolder(sectionId)) gagPose('gag:arrival', out)
+      const a = el.animate([{ translate: '0 0', composite: 'add' }, { translate: EXIT[o.current?.exitTo ?? 'right'], composite: 'add' }], { duration: 450, easing: 'ease-in', fill: 'forwards' })
       moving = [a]
       a.finished.then(
         () => {
           if (my !== run) return
           el.setAttribute('data-away', '')
           a.cancel()
-          if (isHolder(sectionId) && getPose() === out) setPose('idle')
+          if (isHolder(sectionId) && getPose() === out) gagPose('gag:arrival', 'idle')
         },
         () => {},
       )

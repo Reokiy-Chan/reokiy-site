@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { confetti, dust, reducedMotion, wait } from '../lib/motion'
 import { bindBall, collideBalls, jelly, kickSprings, makeBall, measureSprings, stepBall, stepSprings, type Ball, type Spring } from '../lib/physics'
 import { useMockupMode } from '../lib/useMockupMode'
-import type { Pose } from '../mascot/director'
+import { inLab, type Pose } from '../mascot/director'
 import type { Kind, ShadowRig } from '../mascot/shadow'
 import '../styles/sections/cd.css'
 
@@ -47,6 +47,35 @@ const pad = (n: number, l = 2) => String(n).padStart(l, '0')
 function split(left: number) {
   const s = Math.floor(left / 1000)
   return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 }
+}
+
+/** A quiet way in for people who hold the early-access key: a small link in the corner opens a password field. */
+function EarlyKey() {
+  const [open, setOpen] = useState(false)
+  const [pw, setPw] = useState('')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const go = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!pw || busy) return
+    setBusy(true); setMsg('')
+    const r = await fetch('/api/preview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pw }) }).then(async (x) => ({ s: x.status, j: await x.json().catch(() => ({})) })).catch(() => ({ s: 0, j: {} as { error?: string } }))
+    setBusy(false)
+    if (r.s === 200) return location.replace(location.pathname)
+    setMsg(r.s === 429 ? 'too many tries, wait a while' : r.s === 404 ? '' : 'not that one')
+    if (r.s === 404) setOpen(false)
+  }
+  return (
+    <div className="earlykey">
+      {!open ? <button type="button" onClick={() => setOpen(true)}>have a key?</button> : (
+        <form onSubmit={go}>
+          <input type="password" autoFocus autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="the long one" aria-label="early access key" />
+          <button disabled={busy || !pw}>{busy ? '…' : 'enter'}</button>
+          {msg && <small role="status">{msg}</small>}
+        </form>
+      )}
+    </div>
+  )
 }
 
 /** The digits. Re-renders four times a second on its own so the room around it does not. */
@@ -497,7 +526,7 @@ export default function Countdown({ end, now, onEnter }: Props) {
       void tween('slump', 0, 260).then(() => hop(44)).then(() => { busy = false })
     }
     const idle = setInterval(async () => {
-      if (!alive || opened || !full()) return
+      if (!alive || opened || !full() || inLab()) return
       const quiet = Date.now() - lastInput
       if (quiet > 30000 && knocked && !busy) return void sleep()
       if (quiet < 9000 || knocked || busy) return
@@ -666,6 +695,26 @@ export default function Countdown({ end, now, onEnter }: Props) {
       typed = (typed + e.key.toLowerCase()).slice(-12)
       for (const w in words) if (typed.endsWith(w)) { typed = ''; words[w](); break }
     })
+    // dev only: /lab/anim > Lugares > Gags fires the room's gags by hand (cd:<secret word>, cd:party, cd:knock, cd:door)
+    if (process.env.NODE_ENV !== 'production' && typeof BroadcastChannel !== 'undefined') {
+      const lab: Record<string, () => void> = {
+        ...Object.fromEntries(Object.entries(words).map(([k, f]) => ['cd:' + k, f])),
+        'cd:party': party,
+        'cd:door': () => { if (!opened) void openDoor() },
+        'cd:knock': async () => {
+          if (opened || busy) return
+          busy = true
+          say('knock knock? (she taps the door frame behind you)', 3000)
+          pose('her', 'knockScreen', 2200)
+          for (let i = 0; i < 3; i++) { thump(140, 0.12); shake(0.35); await tween('tilt', 6, 90); await tween('tilt', -3, 90) }
+          await tween('tilt', 0, 200)
+          busy = false
+        },
+      }
+      const ch = new BroadcastChannel('animlab')
+      ch.onmessage = (e) => { const g = (e.data as { gag?: string } | null)?.gag; if (g && lab[g]) { wake(); lab[g]() } }
+      offs.push(() => ch.close())
+    }
 
     // ---------- pointer: torch, lean toward you, letters react to the cursor, balls from the floor ----------
     let px = -1, py = -1, hitEl: HTMLElement | null = null
@@ -1035,6 +1084,7 @@ export default function Countdown({ end, now, onEnter }: Props) {
         <Clock end={end} now={now} onSecond={(l) => second.current(l)} />
         <button type="button" className="enter" onClick={() => enter.current()} tabIndex={open ? 0 : -1}>come in ♡</button>
       </div>
+      <EarlyKey />
       <div className="flood" /><div className="torch" /><div className="vig" />
       <div className="hand" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M14 40c-3-6-6-12-3-14s6 3 9 8V14c0-3 5-3 5 0v14-17c0-3 5-3 5 0v17-15c0-3 5-3 5 0v15-11c0-3 5-3 5 0v22c0 10-6 17-15 17-6 0-10-3-11-7z" /></svg></div>
       <span className="patc" aria-hidden="true" />

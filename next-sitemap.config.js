@@ -1,19 +1,21 @@
 /** @type {import('next-sitemap').IConfig} */
 module.exports = {
-  siteUrl: 'https://reokiy.vercel.app',
+  siteUrl: 'https://reokiy.com',
   generateRobotsTxt: true, // ahora él lo generará
   robotsTxtOptions: {
     policies: [
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/admin', '/api', '/forreo'] // rutas que quieras bloquear
+        disallow: ['/admin', '/api', '/forreo', '/lab'] // rutas que quieras bloquear
       }
     ],
     additionalSitemaps: [
-      'https://reokiy.vercel.app/sitemap.xml',
+      'https://reokiy.com/sitemap.xml',
     ],
   },
+  // private / unpublished routes never go in the sitemap
+  exclude: ['/admin', '/admin/*', '/lab', '/lab/*', '/forreo', '/forreo/*', '/api/*'],
   // resto de opciones igual
   changefreq: 'daily',
   priority: 0.7,

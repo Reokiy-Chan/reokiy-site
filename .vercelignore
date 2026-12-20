@@ -1,0 +1,16 @@
+docs
+.superpowers
+.claude
+workflow
+public/lab
+tsconfig.tsbuildinfo
+.env.vercel
+test
+*.rar
+*.zip
+.claude/settings.local.json
+# mocap: the site only reads public/anim/ready/*.json, slots.json, status.json and flags.json (raw takes, baked clips and scene folders never ship)
+public/anim/*/
+!public/anim/ready/
+public/anim/baked
+services

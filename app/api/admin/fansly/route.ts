@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { gate } from '@/app/lib/admin-guard'
 import { getSession } from '@/app/lib/auth'
 import {
   readLive, syncSchedule, updateConfig, startStream, endStream, sanitizeFanslyUrl, DEFAULT_MESSAGE,
@@ -47,15 +48,15 @@ function str(v: unknown, max: number): string | undefined {
 }
 
 export async function GET(req: NextRequest) {
-  const session = await getSession(req)
-  if (!canManage(session)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const session = await gate(req)
+  if (session instanceof NextResponse) return session
   return NextResponse.json(await snapshot())
 }
 
 // Edit configuration (title, link, banner, notifications, schedule, templates)
 export async function PATCH(req: NextRequest) {
-  const session = await getSession(req)
-  if (!canManage(session)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const session = await gate(req)
+  if (session instanceof NextResponse) return session
   const body = await req.json().catch(() => null) as Record<string, unknown> | null
   if (!body) return NextResponse.json({ error: 'Invalid body' }, { status: 400 })
 
@@ -112,14 +113,14 @@ export async function PATCH(req: NextRequest) {
   }
 
   await updateConfig(patch)
-  await audit(session!, Object.keys(patch).join(', '))
+  await audit(session, Object.keys(patch).join(', '))
   return NextResponse.json(await snapshot())
 }
 
 // Actions: start / end the stream, send a test notification
 export async function POST(req: NextRequest) {
-  const session = await getSession(req)
-  if (!canManage(session)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const session = await gate(req)
+  if (session instanceof NextResponse) return session
   const body = await req.json().catch(() => null) as Record<string, unknown> | null
   const action = body?.action
 
@@ -129,7 +130,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'URL must be an https://fansly.com link' }, { status: 400 })
     }
     const { state, changed } = await startStream({ title: str(body?.title, 80), url: url ?? undefined })
-    await audit(session!, 'go live', state.title)
+    await audit(session, 'go live', state.title)
     appendEvent({ kind: 'live', text: 'you went {obj} on fansly', obj: 'live' }).catch(() => {})
     // Announce right away so the admin can see what each channel answered
     const notifications = changed ? await announceLive(state) : {}
@@ -138,7 +139,7 @@ export async function POST(req: NextRequest) {
 
   if (action === 'end') {
     await endStream()
-    await audit(session!, 'end stream')
+    await audit(session, 'end stream')
     appendEvent({ kind: 'live', text: 'stream {obj}', obj: 'ended' }).catch(() => {})
     return NextResponse.json(await snapshot())
   }

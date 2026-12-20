@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Pose } from './director'
+import type { ClipData, ClipSeq, Pose } from './director'
 
 // Procedural "life" for the Airi mascot: arms-down rest pose, breathing, sway, blink, head/neck look-at,
 // and named intro poses (holdSign, leanIn, tapGlass, flail, stareTry, boopBack).
@@ -7,7 +7,7 @@ import type { Pose } from './director'
 // All motion is applied as WORLD-space deltas on top of each bone's rest quaternion, so it does not depend on
 // the bone's local axes (unknown for this export).
 
-export type Life = { update(dt: number, pointer: { x: number; y: number } | null): void; setPose(p: Pose): void }
+export type Life = { update(dt: number, pointer: { x: number; y: number } | null): void; setPose(p: Pose): void; play(s: ClipSeq | null): void }
 
 const DEG = Math.PI / 180
 const X = new THREE.Vector3(1, 0, 0)
@@ -47,12 +47,26 @@ type Side = 'Left' | 'Right'
 type Put = (name: string, ...rots: [THREE.Vector3, number][]) => void
 type Builder = (t: number, put: Put, s: (side: Side) => number) => void
 const SIDES: Side[] = ['Left', 'Right']
-const ROLE_POSES = new Set<string>(['runSkid', 'dropSquash', 'rideIn', 'outOfBreath', 'walkOff', 'sleepTurntable', 'yawnArrive', 'takeTag', 'readTag', 'ladderDown', 'countCash', 'slamDrawer', 'staple', 'dozeCounter', 'crank', 'catchCapsule', 'openCapsule', 'magnifier', 'digDome', 'kickCrank', 'rollAway', 'reachRow', 'plugCord', 'paperPlane', 'footFlick', 'cheekyCover', 'blush', 'holdCup', 'backAlready', 'sitWave', 'knockScreen', 'hangNav', 'dropFall', 'fishHold', 'fishWind', 'fishCast', 'fishReel', 'throwWind', 'throwIt'])
+const ROLE_POSES = new Set<string>(['runSkid', 'dropSquash', 'rideIn', 'outOfBreath', 'walkOff', 'sleepTurntable', 'yawnArrive', 'takeTag', 'readTag', 'ladderDown', 'countCash', 'slamDrawer', 'staple', 'dozeCounter', 'crank', 'catchCapsule', 'openCapsule', 'magnifier', 'digDome', 'kickCrank', 'rollAway', 'reachRow', 'plugCord', 'paperPlane', 'footFlick', 'cheekyCover', 'blush', 'holdCup', 'backAlready', 'sitWave', 'knockScreen', 'hangNav', 'dropFall', 'fishHold', 'fishWind', 'fishCast', 'fishReel', 'throwWind', 'throwIt', 'famShiro', 'famScarlet', 'famSakura'])
 const POSE_BONES = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'LeftUpperArm', 'RightUpperArm', 'LeftLowerArm', 'RightLowerArm', 'LeftUpperLeg', 'RightUpperLeg', 'LeftLowerLeg', 'RightLowerLeg', 'LeftHand', 'RightHand']
 
 export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Life {
   root.updateMatrixWorld(true)
   const bone = (n: string) => resolve(root, n)
+
+  // T-pose world rotation of every humanoid bone, captured once (mocap clips are deltas over it)
+  const hum = (root.userData.humanoid ?? {}) as Record<string, string>
+  if (!root.userData.tposeW) {
+    const m: Record<string, number[]> = {}
+    for (const n of Object.keys(hum)) {
+      const o = resolve(root, n)
+      if (o) m[n] = o.getWorldQuaternion(new THREE.Quaternion()).toArray()
+    }
+    root.userData.tposeW = m
+  }
+  const tposeW = root.userData.tposeW as Record<string, number[]>
+  const hipsRestLocal0 = resolve(root, 'Hips')?.position.clone()
+  const hipsRestWorld0 = resolve(root, 'Hips')?.getWorldPosition(new THREE.Vector3())
 
   // ---- rest pose: arms down (world-space swing about Z, direction taken from the upper->lower arm vector)
   const lowerPos = new THREE.Vector3()
@@ -672,6 +686,10 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
         put(`${side}LowerArm`, [Z, s(side) * -100 * sur * DEG])
       }
     },
+    // family sheet poses: a small head tilt as the fallback when no clip is assigned (/lab/anim > Family)
+    famShiro(t, put) { put('Head', [Z, 4 * DEG * Math.sin(t * 1.4)]) },
+    famScarlet(t, put) { put('Head', [Z, 4 * DEG * Math.sin(t * 1.4)]) },
+    famSakura(t, put) { put('Head', [Z, 4 * DEG * Math.sin(t * 1.4)]) },
     sitWave(t, put, s) {
       for (const side of SIDES) {
         put(`${side}UpperLeg`, [X, -88 * DEG], [Z, s(side) * -3 * DEG])
@@ -747,7 +765,179 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
     return [to + (dx + tmp) * e, (vel - w * tmp) * e]
   }
 
+  // ---- mocap clip playback: fades in over the procedural pose, drives every humanoid bone.
+  // A sequence chains clips: the last `fade` seconds of one overlap the start of the next (cross-blended), so one-shots join without a cut.
+  let seq: ClipSeq | null = null
+  let si = 0 // current clip index
+  let st = 0 // time inside it
+  let clipWt = 0
+  let clipVel = 0
+  const dur = (c: ClipData) => (c.frames - 1) / c.fps
+  const clipBones = Object.keys(hum)
+    .map((n) => ({ n, o: bone(n), rest: tposeW[n] ? new THREE.Quaternion().fromArray(tposeW[n]) : undefined }))
+    .filter((e): e is { n: string; o: THREE.Object3D; rest: THREE.Quaternion } => !!e.o && !!e.rest)
+    .map((e) => ({ ...e, depth: depthOf(e.o), local: e.o.quaternion.clone() }))
+    .sort((a, b) => a.depth - b.depth)
+  function depthOf(o: THREE.Object3D) {
+    let d = 0
+    for (let p = o.parent; p; p = p.parent) d++
+    return d
+  }
+  const cq = new THREE.Quaternion()
+  const cq2 = new THREE.Quaternion()
+  const cp = new THREE.Vector3()
+  const cp2 = new THREE.Vector3()
+  /** World delta of `name` in clip `c` at time `t` (seconds) into `out`. */
+  const sampleQ = (c: ClipData, name: string, t: number, out: THREE.Quaternion) => {
+    const arr = c.q[name]
+    if (!arr) return false
+    const x = Math.min(c.frames - 1, Math.max(0, t * c.fps))
+    const f0 = Math.floor(x)
+    const f1 = Math.min(c.frames - 1, f0 + 1)
+    out.set(arr[f0 * 4], arr[f0 * 4 + 1], arr[f0 * 4 + 2], arr[f0 * 4 + 3])
+    if (x > f0) out.slerp(cq2.set(arr[f1 * 4], arr[f1 * 4 + 1], arr[f1 * 4 + 2], arr[f1 * 4 + 3]), x - f0)
+    return true
+  }
+  const sampleH = (c: ClipData, t: number, out: THREE.Vector3) => {
+    const h = c.hips
+    if (!h) return false
+    const x = Math.min(c.frames - 1, Math.max(0, t * c.fps))
+    const f0 = Math.floor(x)
+    const f1 = Math.min(c.frames - 1, f0 + 1)
+    out.set(h[f0 * 3], h[f0 * 3 + 1], h[f0 * 3 + 2]).lerp(cp2.set(h[f1 * 3], h[f1 * 3 + 1], h[f1 * 3 + 2]), x - f0)
+    return true
+  }
+  // How different the end of `a` is from the start of `b` (worst body bone, degrees): the bigger the jump, the longer the blend.
+  const seams = new WeakMap<ClipData, Map<ClipData, number>>()
+  const seamDeg = (a: ClipData, b: ClipData) => {
+    let m = seams.get(a)
+    if (!m) seams.set(a, (m = new Map()))
+    let v = m.get(b)
+    if (v === undefined) {
+      v = 0
+      for (const n of Object.keys(a.q)) {
+        const x = a.q[n]
+        const y = b.q[n]
+        if (!y || /Thumb|Index|Middle|Ring|Little/.test(n)) continue
+        const i = (a.frames - 1) * 4
+        const dot = Math.abs(x[i] * y[0] + x[i + 1] * y[1] + x[i + 2] * y[2] + x[i + 3] * y[3])
+        v = Math.max(v, (2 * Math.acos(Math.min(1, dot)) * 180) / Math.PI)
+      }
+      m.set(b, v)
+    }
+    return v
+  }
+  /** Blend length (s): at least `base`, up to ~0.5 s longer for a 90° jump, never more than half of either clip. 0 = hard cut. */
+  const fadeFor = (a: ClipData, b: ClipData, base: number) => (base <= 0 ? 0 : Math.min(Math.min(1.5, base + (seamDeg(a, b) / 90) * 0.5), dur(a) * 0.5, dur(b) * 0.5))
+  const qB = new THREE.Quaternion()
+  const pB = new THREE.Vector3()
+  const applyClip = (dt: number) => {
+    ;[clipWt, clipVel] = damp(clipWt, seq ? 1 : 0, clipVel, dt, 0.35)
+    if (!seq) {
+      if (clipWt < 1e-3 && clipWt !== 0) {
+        clipWt = clipVel = 0
+        for (const e of clipBones) if (!bases.has(e.n)) e.o.quaternion.copy(e.local) // fingers etc. go back to rest
+      }
+      if (clipWt === 0) return
+    }
+    const w = THREE.MathUtils.clamp(clipWt, 0, 1)
+    let A: ClipData | null = null
+    let B: ClipData | null = null
+    let tA = 0
+    let tB = 0
+    let b = 0
+    if (seq) {
+      st += dt
+      const n = seq.clips.length
+      for (let guard = 0; guard < 8; guard++) {
+        const d = dur(seq.clips[si])
+        const nextI = si + 1 < n ? si + 1 : seq.loop ? 0 : -1
+        const f = nextI < 0 ? 0 : fadeFor(seq.clips[si], seq.clips[nextI], seq.fade)
+        if (st < d - f || (nextI < 0 && st < d)) break
+        if (nextI < 0) {
+          // sequence finished: hand the body back to the procedural poses
+          const end = seq.onEnd
+          seq = null
+          end?.()
+          break
+        }
+        if (f === 0 || st >= d) {
+          st -= d - f // the next clip started `f` seconds before this one ended
+          si = nextI
+          if (f === 0) st = Math.max(0, st)
+        } else break
+      }
+      if (seq) {
+        const d = dur(seq.clips[si])
+        const nextI = si + 1 < n ? si + 1 : seq.loop ? 0 : -1
+        A = seq.clips[si]
+        tA = Math.min(st, d)
+        if (nextI >= 0) {
+          const f = fadeFor(A, seq.clips[nextI], seq.fade)
+          if (f > 0 && st > d - f) {
+            B = seq.clips[nextI]
+            tB = st - (d - f)
+            b = THREE.MathUtils.smoothstep((st - (d - f)) / f, 0, 1)
+          }
+        }
+      }
+    }
+    const cur = A ?? lastA
+    if (!cur) return
+    lastA = cur
+    const xh = xf?.h ?? null
+    let xk = 1 // 0..1 progress of the hand-over from the previous clip's last pose (1 = done)
+    if (xf) {
+      xf.t += dt
+      xk = THREE.MathUtils.smoothstep(xf.t / XFADE, 0, 1)
+      if (xf.t >= XFADE) xf = null
+    }
+    for (const e of clipBones) {
+      if (!sampleQ(cur, e.n, A ? tA : lastT, cq)) continue
+      if (B && sampleQ(B, e.n, tB, qB)) cq.slerp(qB, b)
+      cq.multiply(e.rest)
+      e.o.parent?.updateWorldMatrix(true, false)
+      if (e.o.parent) e.o.parent.getWorldQuaternion(cq2)
+      else cq2.identity()
+      cq.premultiply(cq2.invert())
+      const from = xf?.q.get(e.n)
+      if (from) cq.copy(from).slerp(cq, xk)
+      e.o.quaternion.slerp(cq, w)
+      e.o.updateMatrix()
+    }
+    if (A) lastT = tA
+    if (hips && hipsRestLocal0 && hipsRestWorld0) {
+      if (sampleH(cur, A ? tA : lastT, cp)) {
+        if (B && sampleH(B, tB, pB)) cp.lerp(pB, b)
+        cp.sub(hipsRestWorld0)
+        hips.parent?.updateWorldMatrix(true, false)
+        if (hips.parent) hips.parent.getWorldQuaternion(cq2)
+        else cq2.identity()
+        cp.applyQuaternion(cq2.invert())
+        hips.position.copy(hipsRestLocal0).addScaledVector(cp, w)
+        if (xh) hips.position.copy(xh).lerp(hips.position, xk)
+      }
+    }
+  }
+  let lastA: ClipData | null = null
+  let lastT = 0
+  const XFADE = 0.35
+  let xf: { t: number; q: Map<string, THREE.Quaternion>; h: THREE.Vector3 | null } | null = null
+
   return {
+    play(s) {
+      if (s !== seq) {
+        // one clip replacing another (e.g. the sign's Sit -> the glass act's Idle): without this the body snaps to the new clip's first frame in a single frame.
+        // Remember how every bone stands right now and ease from it into the new clip.
+        if (s && seq && clipWt > 0.3) {
+          xf = { t: 0, q: new Map(clipBones.map((e) => [e.n, e.o.quaternion.clone()])), h: hips ? hips.position.clone() : null }
+        } else xf = null
+        si = 0
+        st = 0
+      }
+      if (s) lastA = null
+      seq = s
+    },
     setPose(p) {
       if (p !== target) poseT = time
       target = p
@@ -778,7 +968,7 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
       if (!opts.reduced) {
         // breathing
         if (chest && chestScale) {
-          chest.scale.set(chestScale.x, chestScale.y * (1 + BREATH.amp * Math.sin((time / BREATH.period) * Math.PI * 2)), chestScale.z)
+          chest.scale.set(chestScale.x, chestScale.y * (1 + BREATH.amp * (1 - THREE.MathUtils.clamp(clipWt, 0, 1)) * Math.sin((time / BREATH.period) * Math.PI * 2)), chestScale.z)
         }
 
         // sway: hips roll about world Z, spine counter-rotates
@@ -834,6 +1024,7 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
         if (iq) total.multiply(iq)
         setWorldDelta(b, base, total)
       }
+      applyClip(dt)
     },
   }
 }

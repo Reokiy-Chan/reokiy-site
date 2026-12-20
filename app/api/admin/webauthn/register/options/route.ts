@@ -1,16 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { generateRegistrationOptions } from '@simplewebauthn/server'
-import { getSession } from '@/app/lib/auth'
+import { gate } from '@/app/lib/admin-guard'
 import { ensureRoot, getUser } from '@/app/lib/users'
 import { getRpConfig, storeChallenge } from '@/app/lib/webauthn'
 
 export const runtime = 'nodejs'
 
 export async function POST(req: NextRequest) {
-  const session = await getSession(req)
-  if (!session || session.setup) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const session = await gate(req, 'staff')
+  if (session instanceof NextResponse) return session
 
   const user = session.uid === 'root' ? await ensureRoot() : await getUser(session.uid)
   if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 })

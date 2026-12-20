@@ -10,12 +10,15 @@ import { confetti, reducedMotion, wait } from '../lib/motion'
 import { useMockupMode } from '../lib/useMockupMode'
 import { isGameId, type GameId } from '@/app/lib/games'
 import type { Prize } from '../redeem/prize'
+import VrcPlusCard from '@/app/components/VrcPlusCard'
 import Popup, { type PopupHandle } from './Popup'
 import '../styles/sections/pRedeem.css'
 
 /** Success body of POST /api/redeem (fields the popup uses; the route sends more, see app/api/redeem/route.ts). */
 export interface RedeemReward {
-  rewardType: 'link' | 'text' | 'image' | 'fansly'
+  rewardType: 'link' | 'text' | 'image' | 'fansly' | 'vrcplus'
+  /** vrchat plus gift: months it is worth */
+  plusMonths?: number
   rewardContent: string
   rewardTitle: string | null
   giftAnimation: boolean
@@ -53,7 +56,7 @@ const STATUS_MSG: Record<number, string> = {
   503: 'Redeem is temporarily disabled.',
 }
 
-const TYPES = ['link', 'text', 'image', 'fansly']
+const TYPES = ['link', 'text', 'image', 'fansly', 'vrcplus']
 function parseReward(d: unknown): RedeemReward | null {
   const o = d as Partial<RedeemReward> | null
   if (!o || typeof o !== 'object' || !TYPES.includes(o.rewardType as string) || typeof o.rewardContent !== 'string') return null
@@ -61,6 +64,7 @@ function parseReward(d: unknown): RedeemReward | null {
     rewardType: o.rewardType as RedeemReward['rewardType'],
     rewardContent: o.rewardContent,
     rewardTitle: typeof o.rewardTitle === 'string' && o.rewardTitle ? o.rewardTitle : null,
+    ...(typeof o.plusMonths === 'number' && o.plusMonths > 0 ? { plusMonths: o.plusMonths } : {}),
     giftAnimation: o.giftAnimation === true,
     ...(typeof o.giftBoxColor === 'string' ? { giftBoxColor: o.giftBoxColor } : {}),
     ...(typeof o.giftRibbonColor === 'string' ? { giftRibbonColor: o.giftRibbonColor } : {}),
@@ -267,7 +271,8 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
 
   const title = reward?.rewardTitle ?? (reward?.rewardType === 'image' ? 'Exclusive photo ♡' : 'A little something ♡')
   const href = reward ? safeHref(reward.rewardContent) : null
-  const asText = reward && (reward.rewardType === 'text' || reward.rewardType === 'fansly' || reward.scratchCard || !href)
+  const isPlus = reward?.rewardType === 'vrcplus'
+  const asText = reward && !isPlus && (reward.rewardType === 'text' || reward.rewardType === 'fansly' || reward.scratchCard || !href)
   const isLink = !!reward && !asText && reward.rewardType !== 'image' && !!href
   const giftStyle = {
     '--gbox': isColor(reward?.giftBoxColor),
@@ -342,10 +347,11 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
           <span className="kick">you got</span>
           <h3>{title}</h3>
           {reward?.rewardType === 'image' && href && <div className="rimg" role="img" aria-label={title} style={{ backgroundImage: `url(${JSON.stringify(href)})` }} />}
+          {reward && isPlus && <VrcPlusCard months={reward.plusMonths ?? 1} code={href ? undefined : reward.rewardContent} />}
           {reward && asText && <div className="rtxt">{reward.rewardContent}</div>}
           {reward && !asText && href && (
             <a className="btnp" href={href} target="_blank" rel="noopener noreferrer">
-              open reward ↗
+              {isPlus ? 'claim your plus ↗' : 'open reward ↗'}
             </a>
           )}
         </div>
@@ -374,11 +380,12 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
             <span className="kick">redeemed ♡</span>
             <b className="rc-name" id="rcName">{title}</b>
             <small className="fine" id="rcMeta">code {prize?.code}</small>
+            {reward && isPlus && <VrcPlusCard months={reward.plusMonths ?? 1} code={href ? undefined : reward.rewardContent} />}
             {reward && asText && <div className="rtxt">{reward.rewardContent}</div>}
             <div className="row2">
               {isLink && href && (
                 <a className="btnp" href={href} target="_blank" rel="noopener noreferrer">
-                  open reward ↗
+                  {isPlus ? 'claim your plus ↗' : 'open reward ↗'}
                 </a>
               )}
               {reward?.rewardType === 'image' && href && (
@@ -404,7 +411,7 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
             </div>
           </>
         )}
-        <MascotSlot id="rdm" twin shot={prize && !side ? 'face' : 'bust'} w={prize && !side ? 96 : 200} h={prize && !side ? 84 : 210} away={!(open && (cheer || !!prize))} className="rdm" label="" />
+        <MascotSlot id="rdm" twin shot={!side ? 'face' : 'bust'} w={!side ? 120 : 200} h={!side ? 105 : 210} away={!open} className="rdm" label="" />
       </Popup>
     </RedeemCtx.Provider>
   )

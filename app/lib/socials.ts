@@ -3,9 +3,8 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
 import { USE_KV, getRedis } from './redis'
 import { dayKey } from './daily'
 
-export type Platform = 'discord' | 'bluesky' | 'youtube' | 'twitch' | 'x' | 'fansly'
-// twitch: Get Channel Followers needs a user access token (moderator:read:followers); an app token cannot read it.
-export const MANUAL: readonly Platform[] = ['x', 'fansly', 'twitch']
+export type Platform = 'discord' | 'bluesky' | 'youtube' | 'x' | 'fansly'
+export const MANUAL: readonly Platform[] = ['x', 'fansly']
 
 const AUTO_TIMEOUT = 8000
 const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
@@ -17,7 +16,7 @@ export function configuredPlatforms(): Platform[] {
   const e = process.env
   const out: Platform[] = ['discord', 'bluesky']
   if (e.YOUTUBE_API_KEY && e.YOUTUBE_CHANNEL_ID) out.push('youtube')
-  out.push('twitch', 'x', 'fansly')
+  out.push('x', 'fansly')
   return out
 }
 

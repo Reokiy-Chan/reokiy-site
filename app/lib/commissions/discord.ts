@@ -33,6 +33,12 @@ export function setClientCookie(res: NextResponse, c: { id: string; name: string
 export const discordConfigured = () => !!process.env.DISCORD_CLIENT_ID && !!process.env.DISCORD_CLIENT_SECRET
 export const devLogin = () => process.env.DISCORD_DEV_LOGIN === '1' && process.env.NODE_ENV !== 'production'
 
+/** The origin the browser used (Host header). `req.nextUrl.origin` can say localhost while the visitor is on commissions.localhost, which broke the state cookie. */
+export const originOf = (req: { headers: Headers; nextUrl: { origin: string; protocol: string } }) => {
+  const h = req.headers.get('x-forwarded-host') ?? req.headers.get('host')
+  return h ? `${req.headers.get('x-forwarded-proto')?.split(',')[0] ?? req.nextUrl.protocol.replace(':', '')}://${h}` : req.nextUrl.origin
+}
+
 export const redirectUri = (origin: string) => process.env.DISCORD_REDIRECT_URI || `${origin}/api/auth/discord/callback`
 
 /** The state cookie must be readable wherever the callback lands (it can be another subdomain in production). */

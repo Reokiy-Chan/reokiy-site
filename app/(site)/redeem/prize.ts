@@ -28,7 +28,7 @@ export const hashCode = (code: string): number => {
 }
 
 const short = (s: string, n = 26) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s)
-const CHIP: Record<string, string> = { link: 'link ↗', text: 'a note', fansly: 'fansly code', image: 'photo' }
+const CHIP: Record<string, string> = { link: 'link ↗', text: 'a note', fansly: 'fansly code', image: 'photo', vrcplus: 'vrchat plus' }
 
 /** The themed card for rewards that have no picture: palette --rose / --pink / --cherry on wine, 4:5. */
 export function prizeCard(title: string, type: string, fd: string, fb: string): string {

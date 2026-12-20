@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     const userKey = `login:u:${username}`, ipKey = `login:ip:${ip}`
     const [userFails, ipFails] = await Promise.all([getCount(userKey), getCount(ipKey)])
     if (userFails >= MAX_FAILS_USER || ipFails >= MAX_FAILS_IP) {
-      appendAudit({ action: 'login.locked', actorId: 'unknown', actorName: 'unknown', actorUsername: username, detail: `ip ${ip}` }).catch(() => {})
+      appendAudit({ action: 'login.locked', actorId: 'unknown', actorName: 'unknown', actorUsername: username, detail: `ip ${pseudonymizeIp(ip) ?? 'unknown'}` }).catch(() => {})
       recordThreat(pseudonymizeIp(ip) ?? 'unknown', 'failed admin logins', geoFromHeaders(request.headers)).catch(() => {})
       return NextResponse.json({ error: 'Too many attempts. Try again in 15 minutes.' }, { status: 429 })
     }

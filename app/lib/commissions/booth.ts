@@ -12,8 +12,9 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '')
 /** reads booth's public item json, cached for 24 h. null when it can not be read */
 export async function boothItem(id: string, fetcher: Fetcher = fetch, timeoutMs = 4000): Promise<BoothItem | null> {
   if (!/^\d{1,12}$/.test(id)) return null
-  const hit = await store.hget<{ at: number; item: BoothItem }>('booth', id)
-  if (hit && Date.now() - hit.at < DAY) return hit.item
+  const hit = await store.hget<{ at: number; item: BoothItem | null }>('booth', id)
+  // a miss is remembered too (10 min), so a wrong id does not cost a booth round trip every time it is asked
+  if (hit && Date.now() - hit.at < (hit.item ? DAY : 10 * 60_000)) return hit.item
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const ctl = new AbortController()
@@ -21,7 +22,8 @@ export async function boothItem(id: string, fetcher: Fetcher = fetch, timeoutMs 
       fetcher(`https://booth.pm/ja/items/${id}.json`, { signal: ctl.signal, headers: { accept: 'application/json' } }),
       new Promise<null>((r) => { timer = setTimeout(() => { ctl.abort(); r(null) }, timeoutMs) }),
     ])
-    if (!res || !res.ok) return null
+    if (!res) return hit?.item ?? null // booth too slow: an old copy is better than nothing
+    if (!res.ok) { if (res.status === 404) await store.hset('booth', id, { at: Date.now(), item: null }); return hit?.item ?? null }
     const j = (await res.json()) as Record<string, unknown>
     const prices = (Array.isArray(j.variations) ? j.variations : []).map((v) => (v as { price?: unknown })?.price).filter((p): p is number => typeof p === 'number' && Number.isFinite(p))
     const priceJpy = prices.length ? Math.min(...prices) : typeof j.price === 'number' && Number.isFinite(j.price) ? j.price : null
@@ -37,7 +39,7 @@ export async function boothItem(id: string, fetcher: Fetcher = fetch, timeoutMs 
     await store.hset('booth', id, { at: Date.now(), item })
     return item
   } catch {
-    return null
+    return hit?.item ?? null
   } finally {
     clearTimeout(timer)
   }

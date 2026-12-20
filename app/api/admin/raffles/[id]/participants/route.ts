@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { gate } from '@/app/lib/admin-guard'
 import { getSession } from '@/app/lib/auth'
 import { addParticipant, removeParticipant } from '@/app/lib/raffles'
 import type { SessionPayload } from '@/app/lib/auth'
@@ -9,9 +10,9 @@ function canManage(s: SessionPayload): boolean {
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const [session, { id }, body] = await Promise.all([getSession(req), params, req.json().catch(() => ({}))])
-  if (!session || session.setup) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (!canManage(session)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const session = await gate(req)
+  if (session instanceof NextResponse) return session
+  const [{ id }, body] = await Promise.all([params, req.json().catch(() => ({}))])
   const { discordUsername } = body
   if (!discordUsername?.trim()) return NextResponse.json({ error: 'discordUsername required' }, { status: 400 })
   const result = await addParticipant(id, discordUsername.trim())
@@ -20,9 +21,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const [session, { id }, body] = await Promise.all([getSession(req), params, req.json().catch(() => ({}))])
-  if (!session || session.setup) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (!canManage(session)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const session = await gate(req)
+  if (session instanceof NextResponse) return session
+  const [{ id }, body] = await Promise.all([params, req.json().catch(() => ({}))])
   const { discordUsername } = body
   if (!discordUsername?.trim()) return NextResponse.json({ error: 'discordUsername required' }, { status: 400 })
   const result = await removeParticipant(id, discordUsername.trim())

@@ -11,8 +11,8 @@ type Metric = 'visits' | 'people' | 'codes'
 const METRICS: Metric[] = ['visits', 'people', 'codes']
 const RANGES: Range[] = ['7d', '30d', '90d']
 const RANGE_LABEL: Record<Range, string> = { '7d': '7 days', '30d': '30 days', '90d': '90 days' }
-const COLORS: Record<string, string> = { x: '#f0a0b8', discord: '#8b95ff', fansly: '#3fb6ff', youtube: '#ff5a5a', bluesky: '#0085ff', twitch: '#9b59b6' }
-const ORDER = ['x', 'discord', 'fansly', 'youtube', 'bluesky', 'twitch']
+const COLORS: Record<string, string> = { x: '#f0a0b8', discord: '#8b95ff', fansly: '#3fb6ff', youtube: '#ff5a5a', bluesky: '#0085ff' }
+const ORDER = ['x', 'discord', 'fansly', 'youtube', 'bluesky']
 
 /** A follower count that falls to a fraction of the next one is a typo or test value, not a real day: it is left out of the lines and the totals. */
 function cleanSeries(vals: (number | null)[]): (number | null)[] {

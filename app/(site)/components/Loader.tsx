@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { anim, reducedMotion } from '../lib/motion'
 import MascotSlot from './MascotSlot'
 import { getLoad, onLoad } from '../mascot/progress'
-import { setPose } from '../mascot/director'
+import { gagPose } from '../mascot/flags'
 import { pickVariant } from '../mascot/variant'
 import '../styles/sections/loader.css'
 
@@ -90,7 +90,7 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
       ending = true
       clearInterval(iv)
       show(100)
-      later(() => { setPose('idle'); morph() }, 350)
+      later(() => { gagPose('gag:loader', 'idle'); morph() }, 350)
     }
     // 100 and she is ready: a beat to see her, then she gets booped on her own and is launched UP out of frame (the hero drops her back in from straight above, so the flight reads as one arc)
     const autoBoop = () => {
@@ -100,9 +100,9 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
       later(() => {
         if (!live) return
         setBooped(true)
-        setPose('boopBack')
+        gagPose('gag:loader', 'boopBack')
         const g = document.getElementById('lgm')
-        const fin = () => { if (!live) return; setPose('idle'); morph() }
+        const fin = () => { if (!live) return; gagPose('gag:loader', 'idle'); morph() }
         if (!g) return fin()
         g.animate(
           [{ transform: 'none', opacity: 1 }, { transform: 'scale(.96)', opacity: 1, offset: 0.1 }, { transform: 'translateY(-85vh) scaleY(1.25)', opacity: 0 }],
@@ -155,14 +155,14 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
 
     return () => {
       live = false
-      setPose('idle')
+      gagPose('gag:loader', 'idle')
       clearInterval(iv)
       off()
       timers.forEach(clearTimeout)
     }
   }, [heroPanel, heroTitle])
 
-  useEffect(() => { if (intro) setPose(lay === 2 ? 'sitLogo' : 'stareTry') }, [intro, lay])
+  useEffect(() => { if (intro) gagPose('gag:loader', lay === 2 ? 'sitLogo' : 'stareTry') }, [intro, lay])
   // sit layout: the slot rides on the word, hips on the top of the letters
   useEffect(() => {
     if (!intro || lay !== 2) return

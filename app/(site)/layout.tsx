@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { Gabarito, Onest } from 'next/font/google'
+import ScrollBars from '../components/ScrollBars'
 
 const gabarito = Gabarito({ subsets: ['latin'], weight: ['500', '700', '900'], variable: '--font-gabarito', display: 'swap' })
 const onest = Onest({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-onest', display: 'swap' })
@@ -7,7 +8,7 @@ const onest = Onest({ subsets: ['latin'], weight: ['400', '500', '600', '700'], 
 export const metadata: Metadata = {
   title: 'reokiy • links',
   description: 'reokiy — VRChat content creator, lewd elf, avatar maker. Links, socials, and more.',
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://reokiy.vercel.app'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://reokiy.com'),
   keywords: ['reokiy', 'VRChat', 'content creator', 'femboy', 'avatar', 'fansly', 'linktree'],
   authors: [{ name: 'reokiy' }],
   creator: 'reokiy',
@@ -49,7 +50,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       {/* locked until the loader/gate hands over (Portfolio removes it), so there is no pre-hydration scroll or nav flash */}
-      <body className="locked">{children}</body>
+      <body className="locked"><ScrollBars />{children}</body>
     </html>
   )
 }

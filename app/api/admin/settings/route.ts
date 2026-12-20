@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { gate } from '@/app/lib/admin-guard'
 import { getSession } from '@/app/lib/auth'
 import { readSettings, updateSettings, type SiteSettings } from '@/app/lib/settings'
 import { appendAudit } from '@/app/lib/audit'
@@ -18,19 +19,15 @@ function canManage(session: Awaited<ReturnType<typeof getSession>>): boolean {
 }
 
 export async function GET(req: NextRequest) {
-  const session = await getSession(req)
-  if (!session || session.setup) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const session = await gate(req)
+  if (session instanceof NextResponse) return session
   const settings = await readSettings()
   return NextResponse.json({ settings })
 }
 
 export async function PATCH(req: NextRequest) {
-  const session = await getSession(req)
-  if (!canManage(session)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-  }
+  const session = await gate(req)
+  if (session instanceof NextResponse) return session
   try {
     const body = await req.json() as Partial<SiteSettings>
     const patch: Partial<SiteSettings> = {}
@@ -43,7 +40,7 @@ export async function PATCH(req: NextRequest) {
     const settings = await updateSettings(patch)
     await appendAudit({
       action: 'settings.update',
-      actorId: session!.uid ?? 'unknown', actorName: session!.u ?? 'unknown', actorUsername: session!.u ?? 'unknown',
+      actorId: session.uid ?? 'unknown', actorName: session.u ?? 'unknown', actorUsername: session.u ?? 'unknown',
       target: Object.keys(patch).join(', '),
       detail: JSON.stringify(patch),
     }).catch(() => {})

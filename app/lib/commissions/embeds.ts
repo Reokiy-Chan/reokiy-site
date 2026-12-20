@@ -1,0 +1,75 @@
+// What the bot sends as DMs and what the owner's channel webhook receives: Discord embeds, built here so the bot stays dumb.
+import type { Order } from './orders'
+
+export type DmEmbed = {
+  title: string
+  description: string
+  color: number
+  fields?: { name: string; value: string; inline?: boolean }[]
+  footer?: string
+  /** animated banner the bot attaches (services/bot/assets/<banner>.gif) */
+  banner?: 'welcome' | 'quote' | 'message' | 'paid' | 'preview' | 'done' | 'update'
+  /** the little line above the title */
+  author?: string
+  button?: { label: string; url: string }
+}
+
+const PINK = 0xf0a0b8, GREEN = 0x7fe3a0, GOLD = 0xf5c35b, RED = 0xc41428, LILAC = 0xb69cff
+const eur = (c: number) => `€${(c / 100).toFixed(2).replace(/\.00$/, '')}`
+export const siteUrl = () => (process.env.COMMISSIONS_URL ?? process.env.NEXT_PUBLIC_COMMISSIONS_URL ?? (process.env.NODE_ENV === 'production' ? 'https://commissions.reokiy.com' : 'http://localhost:3475')).replace(/\/$/, '')
+const tag = (o: Order) => `#${String(o.number).padStart(4, '0')}`
+const link = (o: Order) => `${siteUrl()}/c?o=${o.id}`
+
+/** the order's own facts, the same on every message so each one reads as a card of that order */
+const facts = (o: Order, extra: { name: string; value: string; inline?: boolean }[] = []) => [
+  { name: 'order', value: tag(o), inline: true },
+  { name: 'total', value: o.quote && !o.totalCents ? eur(o.quote.cents) : eur(o.totalCents), inline: true },
+  ...extra,
+]
+
+export function dmEmbed(o: Order, n: { title: string; body: string; dm?: string; status?: string }): DmEmbed {
+  const button = { label: 'open your order', url: link(o) }
+  const footer = 'reokiy commissions · reply here to write to her'
+  switch (n.title) {
+    case 'your quote is ready':
+      return { banner: 'quote', author: 'reokiy commissions', title: `${tag(o)} · your quote is ready`, description: `she looked at your idea and her price is **${eur(o.quote?.cents ?? o.totalCents)}**.\nopen your order to accept it, or tell her what you would change.`, color: GOLD, fields: [{ name: 'quote', value: eur(o.quote?.cents ?? o.totalCents), inline: true }, { name: 'then', value: 'half up front, half after the preview', inline: true }], footer, button: { label: 'see the quote', url: link(o) } }
+    case 'new message':
+      return { banner: 'message', author: 'reokiy commissions', title: `${tag(o)} · she wrote to you`, description: `> ${(n.dm ?? n.body).replace(/\n/g, '\n> ').slice(0, 1800)}`, color: PINK, footer, button: { label: 'open the chat', url: link(o) } }
+    case 'payment received':
+      return { banner: 'paid', author: 'reokiy commissions', title: `${tag(o)} · payment received ♡`, description: n.body.includes('all paid') ? 'everything is paid. the files reach you with the delivery code when she is done.' : 'your deposit arrived, thank you! your spot is secured and she can start.', color: GREEN, fields: facts(o), footer, button }
+    case 'your preview is ready':
+      return { banner: 'preview', author: 'reokiy commissions', title: `${tag(o)} · your preview is ready`, description: `${n.body}. it has a watermark and is lowered on purpose.\nlook at it, then tell her if you want changes (two rounds are included).`, color: LILAC, fields: facts(o), footer, button: { label: 'see the preview', url: link(o) } }
+    case 'it is yours':
+      return { banner: 'done', author: 'reokiy commissions', title: `${tag(o)} · it is yours!`, description: 'your order is finished. open it to get your redeem code and the full-size files. please save them somewhere safe.', color: GREEN, fields: facts(o), footer: 'thank you for ordering ♡', button: { label: 'get your files', url: link(o) } }
+    case 'order update':
+      return { banner: 'update', author: 'reokiy commissions', title: `${tag(o)} · order update`, description: n.body.charAt(0).toUpperCase() + n.body.slice(1) + '.', color: PINK, fields: facts(o), footer, button }
+    case 'a note from reokiy':
+      return { title: 'a note from reokiy', description: n.body, color: PINK, footer: 'reokiy commissions', button: { label: 'open the shop', url: siteUrl() } }
+    default:
+      return { title: `${tag(o)} · ${n.title}`, description: n.dm ?? n.body, color: PINK, fields: facts(o), footer, button }
+  }
+}
+
+/** sent right after an order is placed */
+export function welcomeEmbed(o: Order, p: { ahead: number; estimate: number }): DmEmbed {
+  const spot = p.ahead === 0 ? 'you are next in line' : `${p.ahead} ${p.ahead === 1 ? 'order' : 'orders'} ahead of you`
+  const quote = o.status !== undefined && o.totalCents === 0
+  return {
+    banner: 'welcome', author: 'reokiy commissions',
+    title: `${tag(o)} · you are in ♡`,
+    description: `thank you for your order! i will message you here every time something changes: her price, payments, previews and delivery.\nyou can also write to her by replying to this chat.`,
+    color: PINK,
+    fields: [{ name: 'your spot', value: spot, inline: true }, { name: 'about', value: p.estimate ? `${p.estimate} days` : 'she will tell you', inline: true }, ...(quote ? [{ name: 'next', value: 'she sends you a price first', inline: false }] : [])],
+    footer: 'reokiy commissions',
+    button: { label: 'open your order', url: link(o) },
+  }
+}
+
+/** what the owner's channel sees (webhook): new orders, client messages, quote answers */
+export function ownerEmbed(kind: 'order' | 'message' | 'quote', o: Order, text = ''): { title: string; description: string; color: number; url: string; fields: { name: string; value: string; inline: boolean }[] } {
+  const url = `${siteUrl()}/admin/commissions`
+  const f = [{ name: 'client', value: o.client.name, inline: true }, { name: 'type', value: o.type, inline: true }, { name: 'total', value: eur(o.totalCents), inline: true }]
+  if (kind === 'order') return { title: `new order ${tag(o)}`, description: (o.draft.idea || 'no words, only references').slice(0, 300), color: PINK, url, fields: f }
+  if (kind === 'message') return { title: `${o.client.name} wrote on ${tag(o)}`, description: text.slice(0, 500), color: LILAC, url, fields: f }
+  return { title: `${tag(o)}: quote ${text}`, description: `${o.client.name} ${text} the quote of ${eur(o.quote?.cents ?? 0)}`, color: text === 'accepted' ? GREEN : RED, url, fields: f }
+}

@@ -6,20 +6,29 @@
 #avatars .fc{position:relative;flex:1 1 0;background:var(--c);overflow:hidden;cursor:pointer;transition:flex .9s var(--expo)}
 #avatars .fc + .fc{box-shadow:-1px 0 0 oklch(0.21 0.03 15 / .08)}
 #avatars:not(.open) .fc:hover{flex:1.7}
-#avatars .fc .nm{position:absolute;left:1.4vw;top:150px;font:900 clamp(40px,4.4vw,80px)/.85 var(--fd);letter-spacing:-.05em;z-index:3;writing-mode:vertical-rl;rotate:180deg;transition:opacity .4s}
+#avatars .fc .nm{position:absolute;left:1.4vw;top:150px;font:900 clamp(40px,calc(26vw / var(--n,6)),88px)/.85 var(--fd);letter-spacing:-.05em;z-index:3;writing-mode:vertical-rl;rotate:180deg;transition:opacity .4s}
 #avatars .fc .no{position:absolute;left:1.6vw;bottom:3vh;font:600 12px var(--fb);letter-spacing:.14em;opacity:.6;z-index:3}
 #avatars .fc .big{position:absolute;right:-6%;bottom:-6%;font:900 34vh/.8 var(--fd);letter-spacing:-.08em;color:oklch(1 0 0 / .28);z-index:1;transition:transform 1s var(--expo)}
 #avatars .fc:hover .big{transform:translateX(-12%)}
-#avatars .fc .who{position:absolute;bottom:0;left:64%;width:100%;height:62%;z-index:2;transform-origin:40% 100%;transition:left .8s var(--expo),transform .8s var(--back)}
+#avatars .fc .who{position:absolute;bottom:0;left:34%;width:100%;height:82%;z-index:2;transform-origin:40% 100%;transition:left .8s var(--expo),transform .8s var(--back)}
+#avatars .fc .who .cut{position:absolute;left:0;bottom:0;height:100%;width:auto;aspect-ratio:1/2;object-fit:contain;object-position:left bottom;pointer-events:none;filter:drop-shadow(0 10px 26px oklch(0.1 0.04 15 / .45))}
 #avatars .fc .who .cap3{position:absolute;left:0;bottom:0;height:100%;aspect-ratio:1/2.1;display:grid;place-items:center;text-align:center;font:600 13px/1.3 var(--fb);color:var(--ink);border:2px dashed var(--ink);border-radius:46% 46% 22px 22px;background:repeating-linear-gradient(135deg,oklch(0.21 0.03 15 / .12) 0 8px,transparent 8px 16px)}
-#avatars:not(.open) .fc:hover .who{left:8%;transform:scale(1.1)}
+#avatars:not(.open) .fc:hover .who{left:-6%;transform:scale(1.06)}
 #avatars.open .fc:not(.sel){flex:0 0 0}
 #avatars.open .fc.sel{flex:1 1 100%;cursor:default}
 #avatars.open .fc.sel .who{left:4%;width:34%;height:90%;transform:none}
 #avatars.open .fc.sel .nm{opacity:0}
-#avatars .fc .sheet{position:absolute;inset:14vh 4vw 6vh 40%;display:grid;grid-template-columns:1fr 1.15fr;grid-template-rows:auto 1fr;gap:28px 40px;row-gap:clamp(56px,11vh,96px);z-index:4;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,visibility 0s .4s}
+#avatars .fc .sheet{position:absolute;inset:14vh 4vw 6vh 40%;display:grid;grid-template-columns:1fr 1.15fr;grid-template-rows:auto auto 1fr;gap:28px 40px;row-gap:clamp(56px,11vh,96px);z-index:4;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,visibility 0s .4s}
 #avatars.open .fc.sel .sheet{opacity:1;visibility:visible;pointer-events:auto;transition-delay:.5s}
 #avatars .sheet h3{grid-column:1/-1;font-size:min(12vw,190px);line-height:.75}
+/* the outfit picker sits right under the name; the model itself stands in .who on the left */
+#avatars .sheet .outf{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:-18px}
+#avatars .sheet .outf .lb{font:600 12px var(--fb);letter-spacing:.14em;text-transform:uppercase;opacity:.6;margin-right:4px}
+#avatars .sheet .outf button{border:0;border-radius:999px;padding:8px 14px;font:600 13px var(--fb);cursor:pointer;color:var(--ink);opacity:.72;transition:opacity .2s,transform .2s}
+#avatars .sheet .outf button.on{opacity:1;box-shadow:0 0 0 2px var(--c)}
+#avatars .sheet .outf button:hover{opacity:1;transform:translateY(-1px)}
+#avatars .fc .who .m{inset:0;width:100%;height:100%}
+#avatars .fc .who .m .body{width:100%;height:100%;border:0;background:none}
 #avatars .fc .sheet .info{border-radius:22px;padding:22px 24px;align-self:start;position:relative;width:auto;right:auto;top:auto;bottom:auto;display:block}
 #avatars .sheet dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;font-size:14px}
 #avatars .sheet dt{opacity:.6}#avatars .sheet dd{font-weight:600}
@@ -33,6 +42,9 @@
 /* ---- chibis: capsule placeholders with their own habit ---- */
 #avatars .chibi{position:absolute;right:auto;bottom:auto;display:block;width:64px;height:84px;cursor:pointer;z-index:6;color:var(--ink);user-select:none}
 #avatars .chibi .cb{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:600 10px/1.2 var(--fb);border:2px dashed currentColor;border-radius:46% 46% 18px 18px;background:repeating-linear-gradient(135deg,oklch(0.21 0.03 15 / .12) 0 6px,transparent 6px 12px);animation:none;transform-origin:50% 100%}
+/* 3D mini (stage.ts drawMini): the capsule stays as the moving box, its drawing goes; the canvas is bigger than the capsule (MINI in stage.ts) */
+#avatars .chibi.has-3d .cb{border-color:transparent;background:none;color:transparent}
+#avatars .chibi .mini3d{position:absolute;left:-53px;top:-80px;width:170px;height:200px;pointer-events:none}
 #avatars .chibi .fx{position:absolute;left:50%;top:-18px;translate:-50% 0;font:900 18px var(--fd);color:var(--ink);opacity:0;pointer-events:none;white-space:nowrap}
 #avatars .cbtag{position:absolute;left:0;bottom:-34px;font:600 12px var(--fb);opacity:.75}
 #avatars .cbtag b{font-weight:700;color:var(--pink)}
@@ -87,7 +99,7 @@
 /* no mascot below tablet width */
 /* mobile: no mascot, the strips become stacked cards and a sheet opens full screen */
 @media (max-width:767px){
-#avatars .chibi,#avatars .fc .who,#avatars .cbtag{display:none}
+#avatars .chibi,#avatars .fc .who,#avatars .cbtag,#avatars .sheet .outf{display:none}
 #avatars{height:auto;min-height:0;overflow:visible;flex-direction:column;gap:10px;padding:96px 16px 56px}
 #avatars .label{position:static;align-self:flex-start;margin-bottom:6px}
 #avatars .fc{flex:none;height:112px;border-radius:22px;transition:none}
@@ -109,3 +121,32 @@
 #avatars .fc:not(.sel) .sheet{display:none}
 #avatars.open .fc:not(.sel){visibility:hidden}
 }
+
+/* ---------- hand-off: the strips rise like blinds as the hero iris closes (useSectionIn sets data-in), then go dark into #journey ---------- */
+@media (prefers-reduced-motion:no-preference){
+  #avatars .fc{transition:flex .9s var(--expo),clip-path 1s var(--inout) calc(320ms + var(--i,0)*90ms)}
+  #avatars:not([data-in]) .fc{clip-path:inset(100% 0 0 0)}
+  #avatars[data-in] .fc{clip-path:inset(0)}
+  /* leaving: the lights go down to the same dark #journey starts in (its scene:before), so the seam is one room */
+  @supports (animation-timeline:view()){
+    #avatars{view-timeline:--rk-family block}
+    #avatars:after{content:'';position:absolute;inset:0;z-index:30;pointer-events:none;background:#05000a;opacity:0;animation:avatars-lights linear both;animation-timeline:--rk-family;animation-range:exit 15% exit 100%}
+    @keyframes avatars-lights{to{opacity:.85}}
+    /* light theme: dusk wine, the same shade #journey's light entrance starts in */
+    #avatars:where([data-theme=light] *):after{background:#3a0a1e}
+  }
+}
+@supports (height:100svh){#avatars{min-height:100svh}}
+
+/* desktop: the strips pin for a stretch of extra scroll so the section doesn't fly past (the pin is invisible on mobile) */
+#avatars .pin{display:contents}
+@media (min-width:768px){
+#avatars{height:calc(100vh + 70vh);overflow:visible;display:block}
+#avatars .pin{display:flex;position:sticky;top:0;height:100vh;overflow:hidden}
+}
+
+/* drag the open figure sideways to turn her; the hint shows until the first drag */
+#avatars .fc .who.turnable{cursor:grab;touch-action:pan-y}#avatars .fc .who.turnable:active{cursor:grabbing}
+#avatars .turnhint{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:3;pointer-events:none;white-space:nowrap;font:600 12px/1 var(--fb);letter-spacing:.04em;color:var(--ink);opacity:.8;animation:turnhint 1.6s ease-in-out infinite}
+@keyframes turnhint{0%,100%{transform:translateX(calc(-50% - 10px))}50%{transform:translateX(calc(-50% + 10px))}}
+@media (prefers-reduced-motion:reduce){#avatars .turnhint{animation:none}}

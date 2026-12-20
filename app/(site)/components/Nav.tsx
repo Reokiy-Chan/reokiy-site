@@ -5,7 +5,7 @@ import ThemeToggle from './ThemeToggle'
 import ProfileMenu from './ProfileMenu'
 import '../styles/sections/nav.css'
 
-const LINKS = ['home', 'avatars', 'journey', 'collabs', 'stats', 'commissions', 'raffles', 'music', 'links']
+const LINKS = ['home', 'avatars', 'collabs', 'stats', 'commissions', 'raffles', 'music', 'links']
 
 export default function Nav() {
   const ref = useRef<HTMLElement>(null)

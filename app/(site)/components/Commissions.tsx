@@ -5,11 +5,12 @@ import { backend, type ShopStatus } from '../lib/backend'
 import { ORDER_STEPS } from '../../lib/commissions/steps'
 import { discountedPrice } from '../../lib/commissions/promos'
 import { useLivePrices } from '../../lib/commissions/useLivePrices'
-import { COMMISSIONS_URL } from '../lib/commissionsUrl'
+import { commissionsUrl, useCommissionsUrl } from '../lib/commissionsUrl'
 import { anim, reducedMotion, wait } from '../lib/motion'
 import { useArrival } from '../lib/useArrival'
 import { hush, say } from '../mascot/bubble'
 import { getPose, setPose } from '../mascot/director'
+import { gagPose } from '../mascot/flags'
 import { isHolder, mascotOn, onMascotOn } from '../mascot/presence'
 import { markTrip } from '../mascot/trip'
 import { pickVariant } from '../mascot/variant'
@@ -79,7 +80,7 @@ export default function Commissions() {
     if (!here || !cancel || v !== 2 || !mascotOn() || reducedMotion()) return
     const sig = cancel
     const t = setTimeout(() => {
-      if (!sig.aborted && first.current) setPose('countCash')
+      if (!sig.aborted && first.current) gagPose('commissions:count', 'countCash')
     }, 1700)
     return () => clearTimeout(t)
   }, [here, cancel, v])
@@ -140,7 +141,7 @@ export default function Commissions() {
       acting.current++
       const sig = cancel
       const my = acting.current
-      if (!closed) wait(450).then(() => !sig?.aborted && alive.current && acting.current === my && setPose('dozeCounter'))
+      if (!closed) wait(450).then(() => !sig?.aborted && alive.current && acting.current === my && gagPose('commissions:sign', 'dozeCounter'))
       else setPose('idle')
     }
   }
@@ -163,7 +164,7 @@ export default function Commissions() {
     if (first.current) {
       first.current = false
       if (v === 1 && el && !el.hasAttribute('data-down')) {
-        setPose('ladderDown')
+        gagPose('commissions:tag', 'ladderDown')
         const a = el.getBoundingClientRect()
         el.setAttribute('data-down', '')
         const b = el.getBoundingClientRect()
@@ -171,12 +172,12 @@ export default function Commissions() {
         await wait(900)
         if (!ok()) return false
       } else if (v === 2) {
-        setPose('slamDrawer')
+        gagPose('commissions:tag', 'slamDrawer')
         await wait(550)
         if (!ok()) return false
       }
     }
-    setPose('takeTag')
+    gagPose('commissions:tag', 'takeTag')
     say(TAG_LINES[i])
     const c = document.querySelector<HTMLElement>('#commissions .counter')?.getBoundingClientRect()
     const s = el?.getBoundingClientRect()
@@ -187,7 +188,7 @@ export default function Commissions() {
       await tag.animate([{ transform: 'none' }, { transform: `translate(${dx}px,${dy}px) scale(.7)` }, { transform: 'none' }], { duration: 500, easing: 'cubic-bezier(.4,0,.2,1)' }).finished.catch(() => {})
     } else await wait(500)
     if (!ok()) return false
-    setPose('readTag')
+    gagPose('commissions:tag', 'readTag')
     return true
   }
 
@@ -231,12 +232,12 @@ export default function Commissions() {
   /** "request a slot" / "request this": the commissions site opens in a new tab right in the click (a later window.open is blocked), then she hands over the ticket */
   const openShop = (e: MouseEvent<HTMLElement>) => {
     e.preventDefault()
-    window.open(`${COMMISSIONS_URL}/${sel == null ? '' : `?type=${KINDS[sel]}`}`, '_blank')
+    window.open(`${commissionsUrl()}/${sel == null ? '' : `?type=${KINDS[sel]}`}`, '_blank')
     markTrip({ commissioned: sel == null ? 'any' : KINDS[sel] })
     setCap('Tears the ticket off the pad and hands it over. "Off you go ♡"')
     if (acts()) {
       acting.current++
-      setPose('staple')
+      gagPose('commissions:send', 'staple')
       const sig = cancel
       const my = acting.current
       wait(1400).then(() => !sig?.aborted && alive.current && acting.current === my && setPose('idle'))
@@ -297,6 +298,7 @@ export default function Commissions() {
 
   return (
     <section id="commissions" ref={root} data-v={v ?? undefined} data-on={on ? '' : undefined}>
+      <div className="pin">
       <div className="head">
         <span className="kick">the shop is</span>
         <h2 className={split ? 'sh2 split in' : 'sh2 split'} ref={head} aria-label="commissions">
@@ -401,6 +403,7 @@ export default function Commissions() {
           <span><b id="qq">{status.queued}</b><small>in queue</small></span>
           <span><b>{status.slotsLeft}</b><small>slots left</small></span>
         </div>
+      </div>
       </div>
     </section>
   )

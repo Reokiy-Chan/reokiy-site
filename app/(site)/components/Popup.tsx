@@ -1,6 +1,6 @@
 'use client'
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react'
-import { reducedMotion } from '../lib/motion'
+import { fold, mascotAnchor, unfold, type PopFrom } from '../lib/popFx'
 import '../styles/sections/popup.css'
 
 export interface PopupHandle {
@@ -28,6 +28,7 @@ interface Props {
 export default function Popup({ id, open, onClose, onClosing, origin, initialStep, wide, mascotLabel, ref, children }: Props) {
   const dlg = useRef<HTMLDialogElement>(null)
   const opener = useRef<HTMLElement | null>(null)
+  const from = useRef<PopFrom>(null) // what it unfolded out of (and folds back into)
   const closing = useRef(false)
   const [stepName, setStep] = useState<string | undefined>(initialStep)
 
@@ -48,10 +49,8 @@ export default function Popup({ id, open, onClose, onClosing, origin, initialSte
     closing.current = true
     onClosing?.()
     try {
-      const kf = reducedMotion()
-        ? [{ opacity: 1 }, { opacity: 0 }]
-        : [{ transform: 'none', opacity: 1 }, { transform: 'scale(.85) translateY(20px)', opacity: 0 }]
-      await d.animate(kf, { duration: reducedMotion() ? 120 : 220, easing: 'ease-in' }).finished.catch(() => {})
+      const f = from.current
+      await fold(d, f instanceof Element && !f.isConnected ? null : f)
       d.close()
       const back = opener.current
       opener.current = null
@@ -73,19 +72,8 @@ export default function Popup({ id, open, onClose, onClosing, origin, initialSte
     opener.current = origin ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
     setStep(initialStep)
     d.showModal()
-    const r = origin?.getBoundingClientRect()
-    const b = d.getBoundingClientRect()
-    d.style.transformOrigin = `${r ? r.left + r.width / 2 - b.left : b.width / 2}px ${r ? r.top + r.height / 2 - b.top : b.height / 2}px`
-    if (reducedMotion()) d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120 })
-    else
-      d.animate(
-        [
-          { transform: 'scale(.15)', opacity: 0 },
-          { transform: 'scale(1.04)', opacity: 1, offset: 0.6 },
-          { transform: 'none' },
-        ],
-        { duration: 520, easing: 'cubic-bezier(.34,1.56,.64,1)' },
-      )
+    from.current = origin ?? mascotAnchor()
+    unfold(d, from.current)
   }, [open, origin, initialStep])
 
   const onClick = (e: MouseEvent<HTMLDialogElement>) => {

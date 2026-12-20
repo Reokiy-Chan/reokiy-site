@@ -25,17 +25,21 @@ type Props = {
   twin?: boolean
   /** Starts out of the stage's pick (the owner removes data-away when it wants her). */
   away?: boolean
+  /** Another published model (public/mascot/<slug>) instead of hers: the stage swaps to it while she is drawn here. */
+  model?: string
+  /** The canvas is drawn INSIDE this slot (rides the page's compositor scroll) instead of on the fixed layer one frame behind it: no jitter on a scrolling page. */
+  host?: boolean
   /** The slot's own element, for sections that move her in and out. */
   slotRef?: { current: HTMLElement | null }
 }
 
 /** Dashed capsule standing in for the 3D mascot. The .act caption only shows with ?mockup. */
-export default function MascotSlot({ id, w, h, caption, label = '3D mascot', className, style, bodyRef, captionRef, shot, fade, intro, overlay, twin, away, slotRef }: Props) {
+export default function MascotSlot({ id, w, h, caption, label = '3D mascot', className, style, bodyRef, captionRef, shot, fade, intro, overlay, twin, away, model, host, slotRef }: Props) {
   const mockup = useMockupMode()
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => (root.current ? registerSlot(id, root.current) : undefined), [id])
   return (
-    <div ref={(n) => { root.current = n; if (slotRef) slotRef.current = n }} id={id} className={className ? `m ${className}` : 'm'} data-shot={shot} data-fade={fade} data-intro={intro ? '' : undefined} data-overlay={overlay ? '' : undefined} data-twin={twin ? '' : undefined} data-away={away ? '' : undefined} data-mock={mockup ? '' : undefined} style={{ '--w': `${w}px`, '--h': `${h}px`, ...style } as CSSProperties}>
+    <div ref={(n) => { root.current = n; if (slotRef) slotRef.current = n }} id={id} className={className ? `m ${className}` : 'm'} data-shot={shot} data-fade={fade} data-intro={intro ? '' : undefined} data-overlay={overlay ? '' : undefined} data-twin={twin ? '' : undefined} data-away={away ? '' : undefined} data-model={model} data-host={host ? '' : undefined} data-mock={mockup ? '' : undefined} style={{ '--w': `${w}px`, '--h': `${h}px`, ...style } as CSSProperties}>
       <div className="body" ref={bodyRef}>{label}</div>
       {mockup && <div className="act" id={`${id}a`} ref={captionRef}>{caption ?? '…'}</div>}
     </div>

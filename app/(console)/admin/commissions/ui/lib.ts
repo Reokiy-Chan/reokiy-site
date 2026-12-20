@@ -5,7 +5,7 @@ import type { ShopConfig, Status, TypeConfig } from '@/app/lib/commissions/types
 export type { Order, ShopConfig, Status, TypeConfig }
 export type BoardOrder = Order & { note: string; banned: boolean }
 export type Board = {
-  shop: { open: boolean; used: number; max: number; waiting: number; bot: string }
+  shop: { open: boolean; used: number; max: number; waiting: number; bot: string; dmsWaiting?: number; dmsFailed?: number }
   columns: { status: Status; orders: BoardOrder[] }[]
 }
 export type Detail = {
@@ -49,6 +49,23 @@ export const ago = (t: number) => {
 export const typeName = (cfg: ShopConfig | undefined, key: string) => cfg?.types.find((t) => t.key === key)?.name ?? key
 
 export const waitingQuote = (cfg: ShopConfig | undefined, o: Order) => cfg?.types.find((t) => t.key === o.type)?.pricing === 'quote' && o.quote?.state !== 'accepted'
+/** what she should do with this order right now, in one line */
+export function nextStep(cfg: ShopConfig | undefined, o: Order): { n: number; text: string } | null {
+  if (o.status === 'cancelled') return null
+  const dep = o.payments.deposit, rest = o.payments.rest
+  const fin = cfg?.statuses.find((s) => s.finished)
+  if (o.status === fin?.id) return { n: 6, text: 'delivered. nothing left to do ♡' }
+  if (waitingQuote(cfg, o)) {
+    if (!o.quote) return { n: 1, text: 'send your price: the lines on the receipt show what the options add up to. type the quote under it and press send. they pay half up front after accepting.' }
+    if (o.quote.state === 'declined') return { n: 1, text: `they declined €${(o.quote.cents / 100).toFixed(0)}. send another quote or write to them.` }
+    return { n: 1, text: `they have your quote of €${(o.quote.cents / 100).toFixed(0)}. waiting for them to accept it.` }
+  }
+  if (!dep.paid) return { n: 2, text: `the deposit is €${(dep.cents / 100).toFixed(2)} (half). when the money reaches you, press "mark paid" under payments.${dep.claimed ? ' they say they already paid.' : ''}` }
+  if (!o.previews.length) return { n: 3, text: 'deposit received. work on it, then drop a preview in the preview box.' }
+  if (!rest.paid) return { n: 4, text: `preview sent. when they pay the rest (€${(rest.cents / 100).toFixed(2)}) press "mark paid".${rest.claimed ? ' they say they already paid.' : ''}` }
+  if (!o.delivery) return { n: 5, text: 'paid in full. make the delivery code so the files reach them.' }
+  return { n: 6, text: 'delivered. nothing left to do ♡' }
+}
 export const paidCents = (o: Order) => (o.payments.deposit.paid ? o.payments.deposit.cents : 0) + (o.payments.rest.paid ? o.payments.rest.cents : 0)
 export const paidCount = (o: Order) => Number(o.payments.deposit.paid) + Number(o.payments.rest.paid)
 /** clients messages after her last one: what is waiting for an answer */

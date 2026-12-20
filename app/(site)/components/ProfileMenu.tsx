@@ -7,8 +7,9 @@ import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import MascotSlot from './MascotSlot'
 import { setTwinPose } from '../mascot/director'
+import { gagOff } from '../mascot/flags'
 import { say } from '../mascot/bubble'
-import { COMMISSIONS_URL } from '../lib/commissionsUrl'
+import { useCommissionsUrl } from '../lib/commissionsUrl'
 import { markReturning } from '../lib/returning'
 import '../styles/sections/profile.css'
 
@@ -24,6 +25,7 @@ const AUTH_MSG: Record<string, string> = {
 const num = (n: number) => `#${String(n).padStart(4, '0')}`
 
 export default function ProfileMenu() {
+  const COMMISSIONS_URL = useCommissionsUrl()
   const [me, setMe] = useState<Me | null | undefined>(undefined) // undefined: still asking
   const [open, setOpen] = useState(false)
   const [here, setHere] = useState('')
@@ -53,7 +55,7 @@ export default function ProfileMenu() {
 
   useEffect(() => {
     if (!open) return
-    setTwinPose('hangNav')
+    if (!gagOff('gag:profile')) setTwinPose('hangNav')
     const t = setTimeout(() => say('hngh. here', { ms: 1800 }), 500)
     panel.current?.querySelector<HTMLElement>('a,button')?.focus({ preventScroll: true })
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }

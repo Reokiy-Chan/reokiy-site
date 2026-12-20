@@ -21,7 +21,7 @@ public static class WebSpikePrepare
     static string Arg(string name, string def)
     {
         var a = Environment.GetCommandLineArgs();
-        for (int i = 0; i < a.Length - 1; i++) if (a[i] == name) return a[i + 1];
+        for (int i = 0; i < a.Length - 1; i++) if (a[i] == name) { var v = a[i + 1]; if (v.Length > 1 && v[0] == '@' && System.IO.File.Exists(v.Substring(1))) v = System.IO.File.ReadAllText(v.Substring(1), System.Text.Encoding.UTF8).Trim(); return v; } // '@file' = read the value from a UTF-8 file (non-ASCII object names)
         return def;
     }
     static string outDirOverride;
@@ -33,7 +33,8 @@ public static class WebSpikePrepare
     // All-outfits mode: every clothing/accessory renderer is activated before the NDMF bake and tagged "<group>|<name>" so the exporter
     // can emit one node per item (inactive ones included). Output: Assets/WebSpike/SpikeAll.unity, three/airi-all.glb, three/mats-all.json.
     static bool AllMode;
-    static readonly string[] OutfitRoots = { "Gradation 2", "Black", "Airi_Black", "Black_Red", "5.Black", "Red", "Wholesome Lollipop" };
+    static string[] BaseRoots = new string[0]; // other projects: parts of the base look kept in every outfit (e.g. the hair prefab), tagged "base|..."
+    static string[] OutfitRoots = { "Gradation 2", "Black", "Airi_Black", "Black_Red", "5.Black", "Red", "Wholesome Lollipop" };
     static readonly Dictionary<string, string> BaseNames = new Dictionary<string, string> {
         {"earrings","base"},{"ELF EARS","base"},{"Dragon_horns","base"},{"back","base"},{"back side","base"},{"flont","base"},{"side","base"},{"side low","base"},{"Body","base"},{"Body all","base"},{"Plane","base"} };
     static readonly Dictionary<Material, string> OrigShader = new Dictionary<Material, string>();
@@ -43,16 +44,33 @@ public static class WebSpikePrepare
 
     // slug -> top-level object (child of the avatar root) that is kept; every other outfit root is DELETED before the bake.
     // "base" keeps nothing; "halo" keeps the halo object under the head.
-    static readonly Dictionary<string, string> SlugRoot = new Dictionary<string, string> {
+    static Dictionary<string, string> SlugRoot = new Dictionary<string, string> {
         {"base",""},{"neko","Black"},{"comfy","Airi_Black"},{"serene","Black_Red"},{"succubus","5.Black"},{"santa","Red"},
         };
+
+    // Other avatar projects (e.g. "airi white"): -scene <path>, -deleteRoots a,b,c (outfit roots present in that scene, all removed unless kept),
+    // -root <name> (slug root to keep; with -prefab <path> that prefab is instantiated under the avatar as <name>).
+    static string ScenePath { get { return Arg("-scene", "Assets/scene.unity"); } }
+    static void ConfigureFromArgs()
+    {
+        var br = Arg("-baseRoots", null); if (br != null) BaseRoots = br.Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries);
+        var del = Arg("-deleteRoots", null);
+        var root = Arg("-root", null);
+        if (del != null) OutfitRoots = del.Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries);
+        if (root != null)
+        {
+            SlugRoot = new Dictionary<string, string>(SlugRoot);
+            SlugRoot[Slug] = root == "-" ? "" : root;
+            if (root != "-" && Array.IndexOf(OutfitRoots, root) < 0) OutfitRoots = OutfitRoots.Concat(new[] { root }).ToArray();
+        }
+    }
 
     // Batchmode entry: WebSpikePrepare.Outfit -outfit <slug>. Bake + strip + export one outfit on its own.
     public static void Outfit()
     {
         try
         {
-            Slug = Arg("-outfit", null); if (Slug == null || !SlugRoot.ContainsKey(Slug)) throw new Exception("bad -outfit " + Slug);
+            Slug = Arg("-outfit", null); ConfigureFromArgs(); if (Slug == null || !SlugRoot.ContainsKey(Slug)) throw new Exception("bad -outfit " + Slug);
             AllMode = true;
             RunInner();
             ExportGlbInner();
@@ -121,6 +139,21 @@ public static class WebSpikePrepare
     static void SetupOutfit(GameObject avatar)
     {
         var keep = SlugRoot[Slug];
+        // other projects keep outfit prefabs under a container; bring every outfit root up to be a direct child of the avatar (as in Airi Crimson)
+        foreach (var n in OutfitRoots)
+        {
+            Transform found = null;
+            foreach (var t in avatar.GetComponentsInChildren<Transform>(true)) if (t != avatar.transform && t.name == n && t.parent != avatar.transform) { found = t; break; }
+            if (found && !avatar.transform.Find(n)) { Debug.Log("WebSpike: OUTFIT reparent " + n + " from " + Path_(found.parent)); found.SetParent(avatar.transform, true); }
+        }
+        foreach (var n in BaseRoots)
+        {
+            Transform found = null;
+            foreach (var t in avatar.GetComponentsInChildren<Transform>(true)) if (t != avatar.transform && t.name == n && t.parent != avatar.transform) { found = t; break; }
+            if (found && !avatar.transform.Find(n)) { Debug.Log("WebSpike: BASE reparent " + n + " from " + Path_(found.parent)); found.SetParent(avatar.transform, true); }
+            var bt = avatar.transform.Find(n);
+            if (bt && Arg("-sceneState", null) != null) bt.gameObject.SetActive(true); // a base part that is off in the scene (e.g. always-on gloves)
+        }
         // 1. delete (not deactivate) every other outfit, so none of their MA/AAO body-hiding components can run
         foreach (var n in OutfitRoots)
         {
@@ -139,6 +172,7 @@ public static class WebSpikePrepare
                 if (c && c.name.EndsWith(" Toggled") && !clipByName.ContainsKey(c.name)) clipByName[c.name] = c;
             }
             var root = avatar.transform.Find(keep);
+            if (root && Arg("-sceneState", null) != null) for (var up = root; up && up != avatar.transform; up = up.parent) up.gameObject.SetActive(true); // the kept root may be inactive in the scene (other projects)
             if (root)
                 foreach (var t in root.GetComponentsInChildren<Transform>(true))
                 {
@@ -157,12 +191,14 @@ public static class WebSpikePrepare
         }
         // Heeled footwear (Santa boots) is modelled for the "High heels_ON" foot pose: the avatar's heel toggle sets that blendshape on the
         // body, and the outfits' Blendshape Sync / Shape Changer assume it. The FX toggle clips do not carry it, so apply it here (before the NDMF bake).
-        if (Slug == "santa" || Slug == "serene")
+        // -heels on|off (other projects): same thing for any slug. off = flat shoes (the default Airi foot points its toes 3.3 cm down and they poke through flat soles).
+        var heelsArg = Arg("-heels", null);
+        if (Slug == "santa" || Slug == "serene" || heelsArg != null)
             foreach (var smr in avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 var mesh = smr.sharedMesh; if (!mesh) continue;
                 // santa: heeled boots -> ON=100. serene: platform sandals with a flat footbed -> the foot must be flat: ON=0, OFF=100 (OFF lifts the toes 3.3 cm).
-                bool on = Slug == "santa";
+                bool on = heelsArg != null ? heelsArg == "on" : Slug == "santa";
                 int hi = mesh.GetBlendShapeIndex("High heels_ON");
                 if (hi >= 0) { smr.SetBlendShapeWeight(hi, on ? 100f : 0f); Debug.Log("WebSpike: OUTFIT heels_ON=" + (on ? 100 : 0) + " on " + smr.name); }
                 int ho = mesh.GetBlendShapeIndex("High heels_OFF");
@@ -186,9 +222,11 @@ public static class WebSpikePrepare
             var top = rel.Contains("/") ? rel.Substring(0, rel.IndexOf('/')) : rel;
             string group = null;
             if (Array.IndexOf(OutfitRoots, top) >= 0) group = top;
+            else if (Array.IndexOf(BaseRoots, top) >= 0) group = "base";
             else if ((top == "Body" || top == "Body all" || top == "Armature") && BaseNames.ContainsKey(rd.name)
                      && !(top == "Armature" && !rel.Contains("/Head/")) && !rel.Contains("RealKiss") && !rel.Contains("Nameplate")) group = BaseNames[rd.name];
             if (group == null) continue;
+            if (Arg("-sceneState", null) != null && !rd.gameObject.activeInHierarchy) continue; // other projects: keep what is on in the scene (default VRChat state), not every variant
             if (rd is ParticleSystemRenderer || rd is TrailRenderer || rd is LineRenderer) continue;
             for (var t = rd.transform; t && t != avatar.transform; t = t.parent) t.gameObject.SetActive(true);
             rd.enabled = true;
@@ -206,7 +244,7 @@ public static class WebSpikePrepare
 
     static void RunInner()
     {
-        var scene = EditorSceneManager.OpenScene("Assets/scene.unity", OpenSceneMode.Single);
+        var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         // 1. find avatar root
         var candidates = new List<GameObject>();
         foreach (var root in scene.GetRootGameObjects())
@@ -223,6 +261,24 @@ public static class WebSpikePrepare
         clone.name = "Airi_Baked";
         clone.SetActive(true);
         clone.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        var prefabArg = Arg("-prefab", null);
+        if (prefabArg != null && Slug != null)
+        {
+            if (prefabArg.Length == 32) prefabArg = AssetDatabase.GUIDToAssetPath(prefabArg); // a guid avoids non-ASCII folder names on the command line
+            var pf = AssetDatabase.LoadAssetAtPath<GameObject>(prefabArg); if (!pf) throw new Exception("prefab not found " + prefabArg);
+            var inst = (GameObject)PrefabUtility.InstantiatePrefab(pf, clone.transform);
+            inst.name = SlugRoot[Slug]; inst.SetActive(true); inst.transform.localPosition = Vector3.zero; inst.transform.localRotation = Quaternion.identity;
+            Debug.Log("WebSpike: OUTFIT instantiated " + prefabArg + " as " + inst.name);
+        }
+        var basePf = Arg("-basePrefab", null); // guid:Name|guid:Name -> prefabs instantiated as base parts (hair etc.), name them in -baseRoots
+        if (basePf != null)
+            foreach (var item in basePf.Split('|'))
+            {
+                var kv = item.Split(':'); var bpath = kv[0].Length == 32 ? AssetDatabase.GUIDToAssetPath(kv[0]) : kv[0];
+                var bpf = AssetDatabase.LoadAssetAtPath<GameObject>(bpath); if (!bpf) throw new Exception("base prefab not found " + bpath);
+                var binst = (GameObject)PrefabUtility.InstantiatePrefab(bpf, clone.transform);
+                binst.name = kv[1]; if (kv.Length > 2 && kv[2].Contains('=')) { foreach (var pr in kv[2].Split(',')) { var nm = pr.Split('='); var bm = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(nm[1])); if (!bm) continue; foreach (var br in binst.GetComponentsInChildren<Renderer>(true)) if (br.name == nm[0]) { var ms = br.sharedMaterials; for (int mi = 0; mi < ms.Length; mi++) ms[mi] = bm; br.sharedMaterials = ms; } } } else if (kv.Length > 2) { var bmat = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(kv[2])); if (bmat) foreach (var br in binst.GetComponentsInChildren<Renderer>(true)) { var ms = br.sharedMaterials; for (int mi = 0; mi < ms.Length; mi++) ms[mi] = bmat; br.sharedMaterials = ms; } } binst.SetActive(true); binst.transform.localPosition = Vector3.zero; binst.transform.localRotation = Quaternion.identity;
+            }
         if (Slug != null) SetupOutfit(clone); else if (AllMode) TagAndActivate(clone);
         var preTagged = new HashSet<string>(clone.GetComponentsInChildren<Renderer>(true).Where(x => x.name.Contains("|")).Select(x => x.name));
 
@@ -572,7 +628,7 @@ public static class WebSpikePrepare
             var sub = c.FindPropertyRelative("subMenu");
             var par = c.FindPropertyRelative("parameter");
             var ty = c.FindPropertyRelative("type");
-            r.menus.Add(new InvMenu { menu = menu.name, name = c.FindPropertyRelative("name").stringValue, type = ty.enumDisplayNames[ty.enumValueIndex],
+            r.menus.Add(new InvMenu { menu = menu.name, name = c.FindPropertyRelative("name").stringValue, type = (ty.enumValueIndex >= 0 && ty.enumValueIndex < ty.enumDisplayNames.Length) ? ty.enumDisplayNames[ty.enumValueIndex] : "?",
                 parameter = par != null ? par.FindPropertyRelative("name").stringValue : "", subMenu = sub != null && sub.objectReferenceValue ? sub.objectReferenceValue.name : "" });
             if (sub != null && sub.objectReferenceValue) CollectMenu(sub.objectReferenceValue, r, seen, depth + 1);
         }
@@ -608,7 +664,7 @@ public static class WebSpikePrepare
 
     static void InventoryInner()
     {
-        var scene = EditorSceneManager.OpenScene("Assets/scene.unity", OpenSceneMode.Single);
+        var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         var all = new InvAll();
         var found = new List<GameObject>();
         foreach (var root in scene.GetRootGameObjects())
@@ -881,7 +937,7 @@ public static class WebSpikePrepare
     {
         try
         {
-            Slug = Arg("-outfit", null); if (Slug == null || !SlugRoot.ContainsKey(Slug)) throw new Exception("bad -outfit " + Slug);
+            Slug = Arg("-outfit", null); ConfigureFromArgs(); if (Slug == null || !SlugRoot.ContainsKey(Slug)) throw new Exception("bad -outfit " + Slug);
             var outDir = Arg("-out", null); if (outDir == null) throw new Exception("missing -out <dir>");
             Directory.CreateDirectory(outDir);
             outDirOverride = Path.Combine(outDir, "_bake"); // RunInner's materials-<slug>.json diagnostics land here, not in docs/avatar-spike
@@ -1027,7 +1083,17 @@ public static class WebSpikePrepare
         var cloneOf = new Dictionary<Material, Material>(); var clones = new List<Material>();
         foreach (var m in origMats)
         {
-            var c = new Material(m); c.name = UName(m); UniqueName[c] = c.name;
+            Material c;
+            try { c = new Material(m); c.name = UName(m); }
+            catch (Exception)
+            {
+                // A material variant whose parent material is missing from the project (e.g. comfy's under_LIne: "missing parent with GUID") cannot be
+                // copy-constructed (Unity throws a NullReference inside the name setter). Rebuild it from its shader and copy the properties by hand.
+                if (!m.shader) throw;
+                c = new Material(m.shader); c.CopyPropertiesFromMaterial(m); c.shaderKeywords = m.shaderKeywords; c.renderQueue = m.renderQueue; c.name = UName(m);
+                Debug.Log("WebSpike: material '" + m.name + "' rebuilt from its shader (its parent material is missing)");
+            }
+            UniqueName[c] = c.name;
             OrigShader[c] = OrigShader.ContainsKey(m) ? OrigShader[m] : (m.shader ? m.shader.name : "");
             cloneOf[m] = c; clones.Add(c);
         }

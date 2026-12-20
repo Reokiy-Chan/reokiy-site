@@ -7,9 +7,9 @@ export const runtime = 'nodejs'
 
 /** the plans and the secret of the phone feed (admin sessions only) */
 export async function GET(req: NextRequest) {
-  const s = await gate(req)
+  const [s, plans, token] = await Promise.all([gate(req), listPlans(), feedToken()])
   if (!('uid' in s)) return s
-  return reply({ plans: await listPlans(), token: await feedToken() })
+  return reply({ plans, token })
 }
 
 /** { date, time?, who: { name, avatar? }, what? } adds a plan; { action: 'rotate' } makes a new feed address */

@@ -9,10 +9,10 @@ type Opts = {
   signal: AbortSignal
 }
 
-// cubic-bezier(.16,1,.3,1), the site's --expo
-const X1 = 0.16
-const Y1 = 1
-const X2 = 0.3
+// cubic-bezier(.4,0,.2,1): eases in AND out (the old --expo ease left in a snap, which read as a jump between scenes)
+const X1 = 0.4
+const Y1 = 0
+const X2 = 0.2
 const Y2 = 1
 const cub = (a: number, b: number, t: number) => 3 * a * (1 - t) * (1 - t) * t + 3 * b * (1 - t) * t * t + t * t * t
 export const expo = (x: number): number => {
@@ -70,8 +70,8 @@ export function travel(from: DOMRect | null, to: DOMRect | (() => DOMRect), opts
   const ac = { x: a.left + a.width / 2, y: a.top + a.height / 2 }
   const bc0 = { x: t0.left + t0.width / 2, y: t0.top + t0.height / 2 }
   const dist = Math.hypot(bc0.x - ac.x, bc0.y - ac.y)
-  const dur = clamp(450 + dist / 3, 450, 700)
-  const arc = Math.min(120, dist / 4)
+  const dur = clamp(750 + dist / 2, 750, 1250)
+  const arc = Math.min(160, dist / 4)
   return new Promise((resolve) => {
     if (opts.signal.aborted) return resolve()
     const start = performance.now()

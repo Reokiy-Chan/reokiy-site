@@ -10,8 +10,16 @@ import { readSettings, attackRateLimit, getTrueClientIp } from '@/app/lib/settin
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json() as { page?: string; referrer?: string; sessionId?: string; type?: string; duration?: number; section?: string }
-    const { page = '/', referrer = '', sessionId, type = 'pageview', duration, section } = body
+    const body = await request.json().catch(() => ({})) as { page?: string; referrer?: string; sessionId?: string; type?: string; duration?: number; section?: string }
+    // untrusted input: types and lengths are forced before anything is stored
+    const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : undefined)
+    const page = text(body.page, 300) || '/'
+    const referrer = text(body.referrer, 500) ?? ''
+    const sid = text(body.sessionId, 80)
+    const sessionId = sid && /^[w.-]{8,80}$/.test(sid) ? sid : undefined
+    const type = ['pageview', 'heartbeat', 'leave', 'duration', 'section'].includes(body.type as string) ? (body.type as string) : 'pageview'
+    const duration = typeof body.duration === 'number' && Number.isFinite(body.duration) ? Math.min(Math.max(body.duration, 0), 86_400) : undefined
+    const section = text(body.section, 40)
 
     if (page.startsWith('/admin')) return NextResponse.json({ ok: true })
 
@@ -114,7 +122,7 @@ export async function POST(request: NextRequest) {
     const response = NextResponse.json({ ok: true })
     if (!existingRk && !isBot) {
       response.cookies.set('rk_vid', visitorId, {
-        httpOnly: true, sameSite: 'lax', maxAge: 60 * 60 * 24 * 365, path: '/',
+        httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 60 * 60 * 24 * 365, path: '/',
       })
     }
     return response

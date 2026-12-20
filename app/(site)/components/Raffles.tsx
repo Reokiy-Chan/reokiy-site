@@ -1,300 +1,229 @@
 'use client'
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
-import { DEFAULT_RAFFLE, RAFFLE_ENDS_IN_MS, RAFFLE_IDLE_CAPTION, WINNER_COLORS } from '../content/raffles'
+import { useEffect, useRef, useState } from 'react'
+import { RAFFLE_ENDS_IN_MS } from '../content/raffles'
 import { backend, type RaffleView } from '../lib/backend'
-import CapsuleMachine, { type MachineHandle } from './CapsuleMachine'
+import { mountRaffles, type RaffleData, type RaffleStage } from '../lib/sections/raffles'
+import { useArrival } from '../lib/useArrival'
+import { useMockupMode } from '../lib/useMockupMode'
+import { useSectionIn } from '../lib/useSectionIn'
+import { useUnpinned } from '../lib/useUnpinned'
+import { markTrip, rememberedLine } from '../mascot/trip'
 import MascotSlot from './MascotSlot'
 import RafflePopup from './RafflePopup'
-import { useRedeem, type RedeemHooks } from './RedeemPopup'
-import { anim, reducedMotion, wait } from '../lib/motion'
-import { useArrival } from '../lib/useArrival'
-import { hush, say } from '../mascot/bubble'
-import { getPose, setPose } from '../mascot/director'
-import { isHolder, mascotOn, onMascotOn } from '../mascot/presence'
-import { markTrip, rememberedLine } from '../mascot/trip'
-import { pickVariant } from '../mascot/variant'
+import { useRedeem } from './RedeemPopup'
 import '../styles/sections/raffles.css'
 
+const EMPTY: RaffleView = { id: '', prize: '', endsAt: '', entries: 0, winners: [] }
 const pad = (n: number) => String(n).padStart(2, '0')
-
-/** [days, hours, min, sec] left until `endsAt`. */
-function left(endsAt: number): number[] {
+function left(endsAt: number | null): string {
+  if (endsAt == null) return 'soon'
   const s = Math.max(0, Math.floor((endsAt - Date.now()) / 1000))
-  return [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60]
+  return `${Math.floor(s / 86400)}d ${pad(Math.floor(s / 3600) % 24)}h ${pad(Math.floor(s / 60) % 60)}m ${pad(s % 60)}s`
 }
 
-/** Her bubble stays hidden behind a modal popup, so her acts wait until the visitor closes it. */
-async function dialogClosed(live: () => boolean): Promise<boolean> {
-  for (let i = 0; i < 200 && live(); i++) {
-    if (!document.querySelector('dialog[open]')) return true
-    await wait(150)
-  }
-  return false
-}
-
+/**
+ * #raffles · the real draw + the warm-up show, on one plain stage with a single spotlight. Left: the real draw (backend
+ * raffle, Discord popup, sealed jar). Right: a toy capsule machine that is only a show (no prize, never touches the draw).
+ */
 export default function Raffles() {
   const root = useRef<HTMLElement>(null)
-  const head = useRef<HTMLHeadingElement>(null)
-  const machine = useRef<MachineHandle>(null)
   const slotEl = useRef<HTMLElement>(null)
-  const { here, cancel } = useArrival('raffles', slotEl, { exitTo: 'right', exitPose: 'rollAway', line: () => rememberedLine('raffles') })
+  const stage = useRef<RaffleStage | null>(null)
+  const unpinned = useUnpinned()
+  const mockup = useMockupMode()
   const redeem = useRedeem()
-  const [v, setV] = useState<number | null>(null)
-  const [on, setOn] = useState(false)
-  const acting = useRef(0)
-  const flying = useRef<HTMLElement | null>(null)
-  const alive = useRef(true)
+  useSectionIn(root)
+  useArrival('raffles', slotEl, { exitTo: 'right', exitPose: 'walkOff', line: () => rememberedLine('raffles') })
 
-  const [split, setSplit] = useState(false)
-  const [raffle, setRaffle] = useState<RaffleView>(DEFAULT_RAFFLE)
-  const [none, setNone] = useState(false)
-  // Until the backend answers the countdown shows the mockup's 02:14:33:08.
+  // nothing is shown as running until the backend says so (no mock prize or winners on the real site)
+  const [raffle, setRaffle] = useState<RaffleView>(EMPTY)
+  const [none, setNone] = useState(true)
   const [endsAt, setEndsAt] = useState<number | null>(null)
-  const [time, setTime] = useState([2, 14, 33, 8])
-  const [entries, setEntries] = useState(DEFAULT_RAFFLE.entries)
+  const [entries, setEntries] = useState(0)
   const [entered, setEntered] = useState(false)
   const [entryNumber, setEntryNumber] = useState<number | null>(null)
-  const [cap, setCap] = useState(RAFFLE_IDLE_CAPTION)
-  const [code, setCode] = useState('')
   const [popOpen, setPopOpen] = useState(false)
   const [origin, setOrigin] = useState<HTMLElement | null>(null)
+  const [clock, setClock] = useState('soon')
+  const lastWinner = useRef<string | null>(null)
+  const raffleId = useRef('')
 
-  useEffect(() => {
-    setV(pickVariant('raffle', 3))
-    setOn(mascotOn())
-    return onMascotOn(setOn)
-  }, [])
+  const data: RaffleData = { none, prize: raffle.prize, endsAt, entries, winners: raffle.winners, joined: entered, entryNumber }
+  const dataRef = useRef(data)
+  dataRef.current = data
 
-  useEffect(() => {
-    alive.current = true
-    return () => {
-      alive.current = false
+  // the active raffle (and whether this visitor already joined); refreshed every 30 s while the tab is visible
+  const load = useRef<() => Promise<RaffleView | null>>(async () => null)
+  load.current = async () => {
+    const r = await backend.getActiveRaffle().catch(() => undefined)
+    if (r === undefined) return null
+    if (!r) {
+      setNone(true)
+      setRaffle(EMPTY)
+      return null
     }
-  }, [])
-
-  // When she leaves mid-act: drop the pose, the bubble, a capsule in flight, and the chute spot.
-  useEffect(() => {
-    if (!cancel) return
-    slotEl.current?.removeAttribute('data-chute')
-    const stop = () => {
-      acting.current++
-      flying.current?.remove()
-      flying.current = null
-      if (!isHolder('raffles')) return
-      setPose('idle')
-      hush()
-    }
-    cancel.addEventListener('abort', stop)
-    return () => cancel.removeEventListener('abort', stop)
-  }, [cancel])
-
+    setNone(false)
+    setRaffle(r)
+    setEntries((n) => (r.id === raffleId.current ? Math.max(n, r.entries) : r.entries))
+    raffleId.current = r.id
+    const t = Date.parse(r.endsAt)
+    setEndsAt(Number.isNaN(t) ? Date.now() + RAFFLE_ENDS_IN_MS : t)
+    return r
+  }
   useEffect(() => {
     let live = true
-    backend
-      .getActiveRaffle()
-      .then((r) => {
-        if (!live) return
-        if (!r) {
-          setNone(true)
-          return
-        }
-        setRaffle(r)
-        setEntries(r.entries)
-        const t = Date.parse(r.endsAt)
-        setEndsAt(Number.isNaN(t) ? Date.now() + RAFFLE_ENDS_IN_MS : t)
-      })
-      .catch(() => {})
+    load.current().then((r) => {
+      if (!live) return
+      lastWinner.current = r?.winners[0]?.name ?? null
+      if (!r) return
+      backend.getRaffleSession().then((s) => {
+        if (!live || !s.entered) return
+        setEntered(true)
+        setEntryNumber(s.entryNumber ?? null)
+      }, () => {})
+    })
+    const id = setInterval(() => !document.hidden && load.current(), 30000)
     return () => {
       live = false
+      clearInterval(id)
     }
   }, [])
 
-  // Counts down to endsAt; before the backend answers it runs from the mockup's 02:14:33:08.
-  const fallbackEnd = useRef(0)
+  // the phone card's clock (the stage has its own)
   useEffect(() => {
-    if (!fallbackEnd.current) fallbackEnd.current = Date.now() + RAFFLE_ENDS_IN_MS
-    const end = endsAt ?? fallbackEnd.current
-    const id = setInterval(() => setTime(left(end)), 1000)
+    if (!unpinned) return
+    const id = setInterval(() => setClock(none ? 'soon' : left(endsAt)), 1000)
     return () => clearInterval(id)
-  }, [endsAt])
+  }, [unpinned, none, endsAt])
 
-  useEffect(() => {
-    const el = head.current
-    if (!el) return
-    const io = new IntersectionObserver((es) => es.forEach((x) => x.isIntersecting && setSplit(true)), { threshold: 0.3 })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [])
-
-  const openPop = (e: MouseEvent<HTMLElement>) => {
-    setOrigin(e.currentTarget)
+  const openPop = (from: HTMLElement) => {
+    setOrigin(from)
     setPopOpen(true)
   }
+  const openRedeem = (code: string, from: HTMLElement) => redeem.open(from, code)
 
-  const acts = () => here && !!cancel && mascotOn() && !reducedMotion() && matchMedia('(min-width:768px)').matches
-  const actsRef = useRef(acts)
-  actsRef.current = acts
-  const sigRef = useRef(cancel)
-  sigRef.current = cancel
-
-  // She checks the code with a magnifier, then reacts.
-  const hooks: RedeemHooks = {
-    onCheck: () => {
-      if (!actsRef.current()) return
-      acting.current++
-      setPose('magnifier')
-    },
-    onAbort: () => {
-      if (isHolder('raffles') && getPose() === 'magnifier') setPose('idle')
-    },
-    onResult: (ok) => {
-      const sig = sigRef.current
-      if (!actsRef.current() || !sig) return
-      const my = acting.current
-      dialogClosed(() => !sig.aborted && alive.current && acting.current === my).then((shut) => {
-        if (shut) say(ok ? 'yay ♡' : 'nope…')
+  // the stage: mounted once on wide screens, fed with every data change
+  const hooks = useRef({ join: openPop, redeem: openRedeem, zero: () => {} })
+  hooks.current.join = openPop
+  hooks.current.redeem = openRedeem
+  hooks.current.zero = () => {
+    // the clock hit zero: the backend picks the winner; ask again until it shows up, then she plays the draw
+    let tries = 0
+    const ask = () => {
+      load.current().then((r) => {
+        const w = r?.winners[0]?.name ?? null
+        if (w && w !== lastWinner.current) {
+          lastWinner.current = w
+          stage.current?.draw(w)
+        } else if (++tries < 6) setTimeout(ask, 5000)
       })
-      wait(1200).then(() => !sig.aborted && alive.current && getPose() === 'magnifier' && setPose('idle'))
-    },
+    }
+    setTimeout(ask, 3000)
   }
-  const openRedeem = (from: HTMLElement) => redeem.open(from, code.trim(), hooks)
-
-  /** She turns the crank, catches the capsule and opens it: the number comes out of it. */
-  const runMachine = async (n: number, sig: AbortSignal) => {
-    const my = ++acting.current
-    const ok = () => !sig.aborted && alive.current && acting.current === my
-    const el = slotEl.current
-    // The machine cranks right away, whatever she is doing; only her pose and her say wait for the popup to close.
-    const crank = machine.current?.crank(n)
-    if (!el || !crank) return
-    const st = { landed: false, got: null as HTMLElement | null }
-    void crank.then((c) => {
-      st.landed = true
-      st.got = c
+  useEffect(() => {
+    const el = root.current
+    if (!el || unpinned) return
+    const s = mountRaffles(el, dataRef.current, {
+      join: (b) => hooks.current.join(b),
+      redeem: (c, b) => hooks.current.redeem(c, b),
+      zero: () => hooks.current.zero(),
     })
-    if (!(await dialogClosed(ok))) return
-    if (st.landed) {
-      // the capsule already came and went while the popup was up: she only opens the number
-      if (!st.got) return
-      setPose('openCapsule')
-      say(`#${n} ♡`)
-      await wait(1800)
-      if (ok() && getPose() === 'openCapsule') setPose('idle')
-      return
+    stage.current = s
+    // dev only: play the winner ceremony without a live raffle, e.g. __rafflesDraw('someone')
+    const w = window as unknown as { __rafflesDraw?: (n: string) => void }
+    if (process.env.NODE_ENV !== 'production') w.__rafflesDraw = (n) => s.draw(n)
+    return () => {
+      s.destroy()
+      stage.current = null
+      delete w.__rafflesDraw
     }
-    let move: Promise<void> = Promise.resolve()
-    if (v === 1) {
-      setPose('digDome')
-      // inside the dome she digs, then slides down to the chute
-      move = (async () => {
-        await wait(900)
-        if (!ok() || el.hasAttribute('data-chute')) return
-        const a = el.getBoundingClientRect()
-        el.setAttribute('data-chute', '')
-        const b = el.getBoundingClientRect()
-        await anim(el, [{ translate: `${a.left - b.left}px ${a.top - b.top}px` }, { translate: '0 0' }], { duration: 700, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'none' }).catch(() => {})
-      })()
-    } else setPose(v === 2 ? 'kickCrank' : 'crank')
-    const o = await crank
-    if (!o) {
-      if (ok()) setPose('idle')
-      return
-    }
-    o.dataset.keep = ''
-    flying.current = o
-    await move
-    if (!ok()) return o.remove()
-    setPose('catchCapsule')
-    const a = o.getBoundingClientRect()
-    const s = el.getBoundingClientRect()
-    const dx = s.left + s.width / 2 - (a.left + a.width / 2)
-    const dy = s.top + s.height * 0.55 - (a.top + a.height / 2)
-    await anim(o, [{ translate: '0 0', scale: '1' }, { translate: `${dx}px ${dy}px`, scale: '.6' }], { duration: 450, easing: 'ease-in-out' }).catch(() => {})
-    o.remove()
-    if (flying.current === o) flying.current = null
-    if (!ok()) return
-    setPose('openCapsule')
-    say(`#${n} ♡`)
-    await wait(1800)
-    if (ok() && getPose() === 'openCapsule') setPose('idle')
-  }
+  }, [unpinned])
+  useEffect(() => {
+    stage.current?.set(data)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [none, raffle, endsAt, entries, entered, entryNumber])
 
   return (
-    <section id="raffles" ref={root} data-v={v ?? undefined} data-on={on ? '' : undefined}>
-      <div className="head">
-        <span className="kick">free stuff, lucky you</span>
-        <h2 className={split ? 'sh2 split in' : 'sh2 split'} ref={head} aria-label="raffles">
-          {[...'raffles'].map((ch, i) => (
-            <span className="ch" key={i} aria-hidden="true">
-              <i style={{ transitionDelay: `${i * 45}ms` }}>{ch}</i>
-            </span>
-          ))}
-        </h2>
-        <div className="prize glass">
-          <span className="kick">{none ? 'next one soon' : 'now running'}</span>
-          <h4 aria-level={3}>{none ? 'Nothing running right now' : raffle.prize}</h4>
-          {!none && (
-            <>
-            <div className="cd" id="cd">
-              {[['days', 0], ['hours', 1], ['min', 2], ['sec', 3]].map(([label, i]) => (
-                <span key={label}>
-                  <b>{pad(time[i as number])}</b>
-                  <small>{label}</small>
-                </span>
-              ))}
+    <section id="raffles" ref={root} aria-label="raffles: the real draw and the warm-up show">
+      {!unpinned && (
+        <div className="scene">
+          <div className="floor" aria-hidden="true" />
+          <div className="stage">
+            <div className="shake">
+              <div className="abs spot" aria-hidden="true" />
+
+              <div className="abs head">
+                <span className="kick">draw night</span>
+                <h2 className="sh2 split" aria-label="raffles">
+                  {[...'raffles'].map((ch, i) => (
+                    <span className="ch" key={i} aria-hidden="true">
+                      <i style={{ transitionDelay: `${i * 45}ms` }}>{ch}</i>
+                    </span>
+                  ))}
+                </h2>
+              </div>
+              <div className="abs rcol" role="region" aria-label="the real draw">
+                <span className="kick">{none ? 'the real draw' : 'the real draw is in'}</span>
+                <div className="clock" role="timer" aria-live="off" />
+                <p className="entries">{none ? 'nothing to join yet · watch discord ♡' : <><b>{entries}</b> entered · <span className="prize-l">{raffle.prize.toLowerCase()}</span></>}</p>
+                <button type="button" className="join" />
+                <div className="row">
+                  <button type="button" className="code">got a code?</button>
+                  <p className="last" />
+                </div>
+              </div>
+              <div className="abs jarback" aria-hidden="true" />
+              <div className="abs jarglass" aria-hidden="true" />
+              <div className="abs jarcap" aria-hidden="true"><i className="lock" /></div>
+              <div className="abs jarbase">sealed :3</div>
+
+              <div className="abs mach">
+                <div className="domeback" />
+                <div className="base">
+                  <p className="playk"><span className="kick">warm-up show</span><small></small></p>
+                  <div className="energy" aria-hidden="true"><i /></div>
+                  <div className="chute"><i className="flap" /></div>
+                </div>
+                <button type="button" className="crank" aria-label="turn the crank for a surprise :3)"><i className="hub" /><i className="arm"><b className="knob" /></i></button>
+              </div>
+              <canvas className="abs phys" aria-hidden="true" />
+              <div className="abs dglass" aria-hidden="true" />
+              <div className="abs lid" aria-hidden="true" />
+              <div className="abs tray" />
+
+              <MascotSlot id="rm" slotRef={slotEl} w={140} h={270} label={<>3D<br />mascot</>} shot="full" />
+              {mockup && <div className="abs say" aria-hidden="true"><em>pose</em><span /></div>}
+              <div className="abs tip" />
+              <div className="abs toast" role="status" />
+              <div className="abs dim" aria-hidden="true" />
             </div>
-            <div className="row">
-              <button className="btnp" id="enter" type="button" disabled={none} onClick={openPop}>
-                enter the raffle →
-              </button>
-              <span className="ents">
-                <b id="ents">{entries}</b> entries
-              </span>
-            </div>
-            </>
-          )}
-          <div className="row">
-            <span className="redeem">
-              <input
-                placeholder="got a code?"
-                aria-label="Redeem code"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-                  if (e.key === 'Enter') openRedeem(e.currentTarget)
-                }}
-              />
-              <button type="button" onClick={(e) => openRedeem(e.currentTarget)}>
-                redeem
-              </button>
-            </span>
-            <span className="hint">Discord login, one entry per person.</span>
+            <div className="fx" aria-hidden="true" />
           </div>
         </div>
+      )}
+
+      <div className="mob">
+        <span className="kick">draw night</span>
+        <h2>raffles</h2>
+        <div className="card">
+          <span className="kick">{none ? 'the real draw · next one soon' : `the real draw · ${raffle.prize.toLowerCase()}`}</span>
+          <div className="clockm">{none ? 'soon ♡' : clock}</div>
+          {!none && <p><b>{entries}</b> entered · only through the button</p>}
+          <button type="button" className={entered ? 'join in' : 'join'} disabled={none} onClick={(e) => openPop(e.currentTarget)}>
+            <span>{none ? 'no draw right now' : entered ? `you're in${entryNumber ? ` · entry #${entryNumber}` : ''}` : 'join the real draw'}</span>
+          </button>
+          <button type="button" className="code" onClick={(e) => openRedeem('', e.currentTarget)}>got a code?</button>
+        </div>
+        <div className="card play">
+          <span className="kick">warm-up show · just for fun · not the draw · no prize</span>
+          <p>the toy machine lives on the big screen. joining = the real draw. playing = just the show.</p>
+        </div>
+        <div className="card">
+          <span className="kick">last winners</span>
+          {raffle.winners.length ? raffle.winners.map((w) => <div className="row" key={`${w.name}-${w.month}`}><b>{w.name}</b><span>{w.prize.toLowerCase()} · {w.month}</span></div>) : <p>the first winner goes here ♡</p>}
+        </div>
       </div>
-      <CapsuleMachine
-        ref={machine}
-        host={root}
-        entries={entries}
-        onEntries={setEntries}
-        onCaption={setCap}
-      />
-      <MascotSlot id="rm" slotRef={slotEl} w={240} h={470} label={<>3D mascot<br />hugging the machine</>} caption={cap} />
-      <div className="winners">
-        <span className="lbl">past winners</span>
-        {raffle.winners.slice(0, 4).map((w, i) => (
-          <span
-            className="wcap"
-            key={`${w.name}-${w.month}`}
-            onMouseEnter={() => actsRef.current() && getPose() === 'idle' && setPose('reachRow')}
-            onMouseLeave={() => getPose() === 'reachRow' && setPose('idle')}
-            style={{ '--cc': WINNER_COLORS[i % WINNER_COLORS.length] } as CSSProperties}>
-            <span>
-              {w.name} · {w.prize} · {w.month}
-            </span>
-          </span>
-        ))}
-      </div>
+
       <RafflePopup
         open={popOpen}
         onClose={() => setPopOpen(false)}
@@ -307,10 +236,8 @@ export default function Raffles() {
         onEntered={(n) => {
           setEntered(true)
           setEntryNumber(n)
-          setEntries(n)
+          setEntries((e) => Math.max(e + 1, n))
           markTrip({ rafflEntered: true })
-          if (cancel && acts()) void runMachine(n, cancel)
-          else void machine.current?.crank(n)
         }}
         onSession={(s) => {
           const me = s.user?.username.replace(/^@/, '').toLowerCase()

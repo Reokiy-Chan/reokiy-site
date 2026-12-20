@@ -4,7 +4,13 @@ import { USE_KV, getRedis } from './redis'
 
 // ─── RP config ────────────────────────────────────────────────────────────────
 
+/** One source of truth for the relying party (login options, login verify, registration). WEBAUTHN_RPID / WEBAUTHN_ORIGIN override it. */
 export function getRpConfig(): { rpID: string; origin: string } {
+  const c = baseRpConfig()
+  return { rpID: process.env.WEBAUTHN_RPID || c.rpID, origin: process.env.WEBAUTHN_ORIGIN || c.origin }
+}
+
+function baseRpConfig(): { rpID: string; origin: string } {
   if (process.env.NODE_ENV === 'production') {
     // NEXT_PUBLIC_SITE_URL is the canonical URL (e.g. https://reokiy.vercel.app)
     if (process.env.NEXT_PUBLIC_SITE_URL) {

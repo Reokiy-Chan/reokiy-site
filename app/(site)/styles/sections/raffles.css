@@ -1,60 +1,144 @@
-/* ================= #raffles: capsule machine ================= */
-#raffles{min-height:760px;height:100vh;overflow:hidden;background:var(--lilac)}
-#raffles .head{position:absolute;left:4vw;top:11vh;z-index:3;width:42vw}
-#raffles .prize{margin-top:24px;border-radius:28px;padding:22px 24px;display:grid;gap:14px}
-#raffles .prize h4{font:900 34px/.95 var(--fd);letter-spacing:-.03em}
-#raffles .cd{display:flex;gap:10px}
-#raffles .cd span{display:grid;justify-items:center;padding:10px 12px;border-radius:14px;background:var(--night);color:var(--pink);min-width:72px}
-#raffles .cd b{font:900 40px/1 var(--fd);font-variant-numeric:tabular-nums}
-#raffles .cd small{font:600 11px var(--fb);opacity:.7}
-#raffles .prize .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-#raffles .ents{font:600 14px var(--fb);opacity:.75}
-#raffles .hint{font:500 13px var(--fb);opacity:.6}
-#raffles .redeem{display:flex;align-items:stretch;min-height:44px;padding:3px;gap:3px;border-radius:16px;overflow:hidden;border:2px dashed var(--pink)}
-#raffles .redeem input{background:transparent;border:0;color:var(--ink);font:600 14px var(--fb);padding:0 14px;width:150px;min-height:36px;outline:0}
-#raffles .redeem input::placeholder{color:var(--ink);opacity:.62}
-#raffles .redeem button{border:0;background:var(--pink);color:var(--night);font:700 13px var(--fb);padding:0 16px;border-radius:12px;cursor:pointer}
-#raffles .winners{position:absolute;left:4vw;bottom:5vh;z-index:3;display:flex;gap:14px;align-items:flex-end}
-#raffles .winners .lbl{font:700 12px var(--fb);letter-spacing:.14em;text-transform:uppercase;opacity:.6;margin-right:6px}
-#raffles .mach{position:absolute;right:12vw;bottom:0;z-index:4;width:min(380px,30vw);transform-origin:50% 100%}
-#raffles .mach.shake{animation:raffles-shake .12s linear 10}
-@keyframes raffles-shake{25%{transform:translateX(-10px) rotate(-2deg)}75%{transform:translateX(10px) rotate(2deg)}}
-#raffles .dome{position:relative;width:100%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.35),transparent 30%),rgba(240,160,184,.12);border:4px solid var(--pink);overflow:hidden}
-#raffles .dome .cp{position:absolute;left:0;top:0;width:54px;height:54px;border-radius:50%;background:linear-gradient(var(--cc) 0 50%,var(--ink) 50%)}
-#raffles .mbody{position:relative;height:200px;margin:-14px 6% 0;border-radius:18px 18px 0 0;background:var(--cherry);display:flex;justify-content:space-between;align-items:center;padding:0 26px}
-#raffles .cslot{width:16px;height:46px;border-radius:8px;background:var(--night)}
-#raffles .crank{width:84px;height:84px;border-radius:50%;background:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.25)}
-#raffles .crank i{width:72px;height:16px;border-radius:8px;background:var(--rose)}
-#raffles .crank.turn{animation:raffles-turn .9s var(--back)}
-@keyframes raffles-turn{to{transform:rotate(360deg)}}
-#raffles .chute{position:absolute;left:24px;bottom:22px;width:80px;height:60px;border-radius:12px;background:var(--night)}
-#raffles .out{position:absolute;z-index:9;width:54px;height:54px;pointer-events:none}
-#raffles .out i{position:absolute;left:0;width:54px;height:27px;background:var(--cc)}
-#raffles .out i:first-child{top:0;border-radius:27px 27px 0 0}
-#raffles .out i:last-child{top:27px;border-radius:0 0 27px 27px;background:var(--ink)}
-#raffles .ticket{position:absolute;z-index:10;padding:16px 22px;border-radius:14px;background:var(--ink);color:var(--night);font:900 26px var(--fd);letter-spacing:-.03em;white-space:nowrap;pointer-events:none}
-#raffles .ticket small{display:block;font:600 12px var(--fb);letter-spacing:0;opacity:.7}
-#raffles .spill{position:absolute;z-index:9;width:54px;height:54px;border-radius:50%;background:linear-gradient(var(--cc) 0 50%,var(--ink) 50%);pointer-events:none}
-#raffles #rm{right:calc(12vw + min(380px,30vw) - 40px);bottom:0;z-index:5}
-/* variants: 0 hugs the machine (above); 1 digs inside the dome, then slides to the chute; 2 sits on top of the dome */
-#raffles[data-on][data-v="1"] #rm{right:calc(12vw + min(380px,30vw) / 2 - 120px);bottom:calc(186px + min(380px,30vw) * .12)}
-#raffles[data-on][data-v="1"] #rm[data-chute]{right:calc(12vw + min(380px,30vw) - 40px);bottom:0}
-#raffles[data-on][data-v="2"] #rm{right:calc(12vw + min(380px,30vw) / 2 - 120px);bottom:min(calc(min(380px,30vw) + 140px),calc(100vh - 546px))}
-@media (max-width:767px){#raffles #rm{display:none}}
-#raffles .confetti{position:absolute;z-index:20;width:8px;height:12px;border-radius:2px;pointer-events:none}
-@media (prefers-reduced-motion:reduce){#raffles .confetti{display:none}}
-/* mobile: no mascot; head, machine and winners in one column */
-@media (max-width:767px){
-#raffles{min-height:0;height:auto;display:flex;flex-direction:column;padding:96px 16px 0}
-#raffles .head{position:static;width:auto}
-#raffles .head .sh2{font-size:15vw}
-#raffles .prize{padding:20px}
-#raffles .prize h4{font-size:28px}
-#raffles .cd{gap:8px}
-#raffles .cd span{min-width:0;flex:1}
-#raffles .cd b{font-size:34px}
-#raffles .redeem input{width:130px}
-#raffles .mach{position:relative;right:auto;bottom:auto;align-self:center;width:min(300px,78vw);margin-top:36px}
-#raffles .winners{position:static;flex-wrap:wrap;margin:28px 0 36px}
-#raffles .winners .lbl{flex:0 0 100%}
+/* ================= #raffles: the real draw + the warm-up show, simplified ================= */
+/* one plain stage that follows the theme (like #commissions above it), one spotlight as the only theatre gesture,
+   two halves: the real draw (left, sealed jar) and the warm-up show (right, the toy machine with the crank) */
+#raffles{--play:#e9c46a;--glassin:#12030c;position:relative;min-height:100vh;min-height:100svh;background:var(--dusk);color:var(--ink)}
+#raffles button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+#raffles #rm{left:0;top:0;z-index:12;transform-origin:50% 100%;will-change:translate,transform}
+#raffles #rm .act{display:none}
+#raffles .scene{position:relative;height:100vh;height:100svh;min-height:560px;overflow:hidden;z-index:0}
+#raffles .stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0}
+#raffles .shake{position:absolute;inset:0}
+#raffles .abs{position:absolute}
+#raffles .fx{position:absolute;inset:0;pointer-events:none;z-index:60}
+/* the floor: one flat band, full width, from the stage's floor line down (fit() sets --floor) */
+#raffles .floor{position:absolute;left:0;right:0;top:var(--floor,89%);bottom:0;background:var(--lilac)}
+
+/* ---------- the one light ---------- */
+#raffles .spot{left:440px;top:-60px;width:520px;height:820px;z-index:2;pointer-events:none;transform-origin:50% 0;transform:rotate(-15deg);
+  background:linear-gradient(rgba(253,232,239,.2),rgba(253,232,239,.04) 85%,transparent);clip-path:polygon(47% 0,53% 0,100% 100%,0 100%);
+  transition:transform 1.4s var(--inout),opacity .6s}
+#raffles .spot.hot{opacity:1;background:linear-gradient(rgba(253,232,239,.3),rgba(253,232,239,.06) 85%,transparent)}
+#raffles .spot.jar{transform:rotate(21deg)}
+#raffles:not([data-in]) .spot{opacity:0;transition:none}
+#raffles[data-in] .spot{animation:raffles-on .9s steps(1) .35s backwards}
+@keyframes raffles-on{0%{opacity:0}30%{opacity:.6}45%{opacity:0}60%{opacity:1}}
+#raffles .dim{inset:0;background:#0c0010;opacity:0;z-index:5;pointer-events:none;transition:opacity .8s var(--inout)}
+#raffles .dim.on{opacity:.5}
+
+/* ---------- title + the real draw (left half) ---------- */
+#raffles .head{left:72px;top:84px;z-index:6}
+#raffles .head .sh2{font-size:156px;margin-top:6px}
+#raffles[data-in] .split .ch i{transform:none}
+#raffles .rcol{left:76px;top:284px;width:318px;z-index:6;display:grid;gap:10px;align-content:start}
+#raffles .rcol .kick{font-size:11px}
+#raffles .clock{font:900 44px/1 var(--fd);letter-spacing:-.06em;color:var(--pink);display:flex;align-items:baseline;gap:5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#raffles .clock .u{display:flex;align-items:baseline}
+#raffles .clock .u em{font-style:normal;font-size:.42em;letter-spacing:0;margin-left:1px;opacity:.7;color:var(--ink)}
+#raffles .clock span.d{display:inline-block}
+#raffles .entries{font:500 13px/1.4 var(--fb);opacity:.85}
+#raffles .entries b{font:900 18px/1 var(--fd);letter-spacing:-.04em;display:inline-block}
+#raffles .join{height:62px;margin-top:6px;border-radius:16px;background:var(--pink);color:var(--night);box-shadow:0 6px 0 var(--wine);display:grid;place-content:center;text-align:center;transition:transform .25s var(--back),box-shadow .2s}
+#raffles .join span{font:900 22px/1 var(--fd);letter-spacing:-.045em}
+#raffles .join small{font:600 10px var(--fb);opacity:.75}
+#raffles .join:hover{transform:translateY(-3px) rotate(-1deg)}
+#raffles .join:active{transform:translateY(4px);box-shadow:0 2px 0 var(--wine)}
+#raffles .join.in{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 3px var(--pink)}
+#raffles .join:disabled{cursor:default;background:var(--lilac);color:var(--ink);box-shadow:inset 0 0 0 2px var(--glass-line)}
+#raffles .join:disabled:hover{transform:none}
+#raffles .join:disabled span{font-size:19px}
+#raffles .rcol .row{display:flex;align-items:center;gap:14px;margin-top:4px}
+#raffles .code{flex:none;font:900 15px var(--fd);letter-spacing:-.03em;padding:7px 13px;border-radius:12px;background:#fde8ef;color:#0c0010;box-shadow:0 4px 0 var(--wine);transition:transform .25s var(--back)}
+#raffles .code:hover{transform:translateY(-2px) rotate(-2deg)}
+#raffles .last{font:500 12px/1.3 var(--fb);opacity:.7}
+#raffles .last b{font-weight:700}
+
+/* the sealed jar: glass, a cap with a padlock, one line under it */
+#raffles .jarback,#raffles .jarglass{left:416px;top:364px;width:168px;height:168px;border-radius:50%}
+#raffles .jarback{z-index:6;background:var(--glassin)}
+#raffles .jarglass{z-index:9;pointer-events:none;box-shadow:inset 0 0 0 6px rgba(240,160,184,.6),0 0 0 3px #0c0010;background:radial-gradient(ellipse 34% 22% at 32% 22%,rgba(255,255,255,.28),transparent 70%)}
+#raffles .jarcap{left:467px;top:348px;width:66px;height:22px;z-index:10;border-radius:10px 10px 4px 4px;background:var(--pink);box-shadow:0 4px 0 var(--wine)}
+#raffles .lock{position:absolute;left:23px;top:12px;width:20px;height:16px;border-radius:4px;background:#fde8ef;box-shadow:0 0 0 2px #0c0010}
+#raffles .lock:before{content:"";position:absolute;left:3px;top:-10px;width:10px;height:10px;border:3px solid #fde8ef;border-bottom:0;border-radius:8px 8px 0 0}
+#raffles .jarbase{left:400px;top:546px;width:200px;z-index:6;text-align:center;font:600 11px var(--fb);opacity:.65}
+
+/* ---------- the warm-up show (right half) ---------- */
+#raffles .playk{position:absolute;left:0;right:0;top:28px;display:grid;justify-items:center;gap:1px;text-align:center}
+#raffles .playk .kick{font-size:11px;opacity:.9}
+#raffles .playk small{font:500 11px var(--fb);opacity:.7}
+#raffles .mach{left:650px;top:110px;width:340px;height:530px;z-index:6}
+#raffles .domeback{position:absolute;left:20px;top:12px;width:300px;height:300px;border-radius:50%;background:var(--glassin)}
+#raffles .base{position:absolute;left:30px;top:296px;width:280px;height:234px;background:var(--rose);border-radius:26px 26px 8px 8px;box-shadow:inset 0 6px 0 rgba(255,255,255,.12)}
+#raffles .energy{position:absolute;left:56px;right:56px;top:74px;height:8px;border-radius:4px;background:rgba(12,0,16,.35);overflow:hidden}
+#raffles .energy i{position:absolute;inset:0;background:var(--play);transform-origin:0 50%;transform:scaleX(.2);transition:transform .45s var(--back)}
+#raffles .chute{position:absolute;left:100px;top:110px;width:80px;height:64px;background:var(--glassin);border-radius:14px 14px 30px 30px;overflow:hidden}
+#raffles .flap{position:absolute;left:8px;right:8px;top:6px;height:24px;background:var(--play);border-radius:6px;transform-origin:50% 0}
+#raffles .crank{position:absolute;left:298px;top:344px;width:52px;height:52px;border-radius:50%;cursor:grab;touch-action:none;z-index:2}
+#raffles .crank:focus-visible{outline:3px solid var(--pink);outline-offset:4px}
+#raffles .crank .hub{position:absolute;inset:0;border-radius:50%;background:#fde8ef;box-shadow:0 6px 0 var(--wine)}
+#raffles .crank .arm{position:absolute;left:21px;top:26px;width:10px;height:58px;margin-top:-58px;background:var(--play);border-radius:5px;transform-origin:50% 100%}
+#raffles .crank .knob{position:absolute;left:-9px;top:-14px;width:28px;height:28px;border-radius:50%;background:#fde8ef;box-shadow:0 4px 0 var(--wine),inset 0 0 0 3px var(--play)}
+#raffles .phys{left:0;top:0;width:1280px;height:720px;z-index:8;pointer-events:none}
+#raffles .dglass{left:670px;top:122px;width:300px;height:300px;border-radius:50%;z-index:9;pointer-events:none;box-shadow:inset 0 0 0 7px rgba(253,232,239,.3),0 0 0 3px #0c0010;background:radial-gradient(ellipse 36% 24% at 32% 22%,rgba(255,255,255,.28),transparent 70%)}
+#raffles .lid{left:777px;top:102px;width:86px;height:30px;z-index:10;border-radius:43px 43px 8px 8px;background:var(--play);box-shadow:0 5px 0 var(--wine)}
+#raffles .tray{left:766px;top:562px;width:108px;height:48px;z-index:10;pointer-events:none}
+
+/* ---------- capsules, cards, bubbles, fx ---------- */
+#raffles .dcap{position:absolute;width:48px;height:48px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 3px #0c0010,inset -6px -6px 0 rgba(0,0,0,.2);z-index:11;background:#fde8ef}
+#raffles .dcap span{position:absolute;inset:0;display:grid;place-items:center;font:900 15px var(--fd);color:#fde8ef;z-index:2}
+#raffles .dcap .t,#raffles .dcap .b{position:absolute;left:0;right:0;height:50%}
+#raffles .dcap .t{top:0;background:var(--c);border-bottom:2px solid rgba(0,0,0,.25)}
+#raffles .dcap .b{bottom:0;background:rgba(253,232,239,.1)}
+#raffles .dcap.toy{border:2px dashed #0c0010;box-shadow:none}
+#raffles .dcap.real{background:#2a0d2e;box-shadow:0 0 0 3px #fde8ef,0 0 0 6px #f0a0b8}
+#raffles .prize{position:absolute;z-index:13;background:#fde8ef;color:#0c0010;border-radius:14px;padding:10px 14px;font:600 13px/1.3 var(--fb);box-shadow:6px 6px 0 var(--wine);width:230px;text-align:center}
+#raffles .prize b{display:block;font:900 22px/1 var(--fd);letter-spacing:-.04em;margin-bottom:4px}
+#raffles .prize small{display:block;font-size:11px;opacity:.7;margin-top:4px}
+#raffles .prize em{display:inline-block;font:800 10px var(--fb);font-style:normal;letter-spacing:.12em;text-transform:uppercase;padding:2px 8px;border-radius:999px;margin-bottom:6px}
+#raffles .prize.toyc{border:2px dashed #0c0010}
+#raffles .prize.toyc em{background:var(--play)}
+#raffles .prize.realc{box-shadow:0 0 0 4px #f0a0b8,8px 8px 0 var(--wine);width:250px}
+#raffles .prize.realc em{background:#f0a0b8}
+#raffles .say{left:0;top:0;z-index:40;background:#fde8ef;color:#0c0010;font:600 13px/1.3 var(--fb);padding:8px 12px 9px;border-radius:10px;width:max-content;max-width:250px;pointer-events:none;transition:opacity .25s;box-shadow:4px 4px 0 rgba(0,0,0,.35)}
+#raffles .say em{display:block;font:700 9px var(--fb);letter-spacing:.14em;text-transform:uppercase;font-style:normal;color:#c41428;margin-bottom:2px}
+#raffles .tip{left:0;top:0;z-index:41;background:#0c0010;color:#fde8ef;font:600 12px var(--fb);padding:5px 10px;border-radius:8px;pointer-events:none;opacity:0;transition:opacity .15s;white-space:nowrap;box-shadow:3px 3px 0 #6b0010}
+#raffles .tip.on{opacity:1}
+#raffles .toast{left:640px;top:112px;z-index:42;background:#fde8ef;color:#0c0010;font:600 14px/1.35 var(--fb);padding:11px 16px;border-radius:14px;box-shadow:6px 6px 0 #6b0010;max-width:420px;opacity:0;transform:translate(-50%,-14px) rotate(-2deg) scale(.8);transition:opacity .25s,transform .5s var(--back);pointer-events:none;text-align:center}
+#raffles .toast.on{opacity:1;transform:translate(-50%,0) rotate(-1deg)}
+#raffles .toast b{font:900 17px var(--fd);letter-spacing:-.03em}
+#raffles .dst{position:absolute;width:34px;height:34px;margin:-17px;border-radius:50%;background:#fde8ef;opacity:.55}
+#raffles .bang{position:absolute;font:900 30px var(--fd);letter-spacing:-.04em;color:#fde8ef;white-space:nowrap;text-shadow:3px 3px 0 #6b0010}
+#raffles .conf{position:absolute;width:8px;height:12px;border-radius:2px}
+#raffles .glyph{position:absolute;font:900 24px var(--fd);color:var(--play);text-shadow:2px 2px 0 #6b0010}
+
+/* ---------- light theme: the page goes pink, the glass and the light adjust ---------- */
+#raffles:where([data-theme=light] *){--glassin:#2a0d2e}
+#raffles:where([data-theme=light] *) .spot{background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,.12) 85%,transparent)}
+#raffles:where([data-theme=light] *) .clock{color:var(--wine)}
+#raffles:where([data-theme=light] *) .jarbase,#raffles:where([data-theme=light] *) .last{opacity:.8}
+
+/* ---------- hand-off: the shop above is warm wine, the top of the stage starts in that colour ---------- */
+#raffles:before{content:"";position:absolute;left:0;right:0;top:0;height:14vh;z-index:1;pointer-events:none;background:linear-gradient(var(--amber),transparent)}
+
+/* ---------- phone and reduced motion: cards ---------- */
+#raffles .mob{display:none}
+@media (max-width:767px),(prefers-reduced-motion:reduce){
+  #raffles{background:var(--milk)}
+  #raffles:before{display:none}
+  #raffles .mob{display:grid;gap:14px;padding:88px 16px 48px;max-width:720px;margin:0 auto}
+  #raffles .mob h2{font:900 clamp(56px,16vw,110px)/.85 var(--fd);letter-spacing:-.065em;color:var(--pink)}
+  #raffles:where([data-theme=light] *) .mob h2{color:var(--ink)}
+  #raffles .mob .card{background:var(--straw);border-radius:22px;padding:16px;display:grid;gap:8px}
+  #raffles .mob .card.play{background:var(--lilac);border:2px dashed var(--glass-line)}
+  #raffles .mob .clockm{font:900 40px/1 var(--fd);letter-spacing:-.06em;color:var(--pink);font-variant-numeric:tabular-nums}
+  #raffles:where([data-theme=light] *) .mob .clockm{color:var(--wine)}
+  #raffles .mob p{font-size:13px}
+  #raffles .mob .row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--glass-line);font-size:14px}
+  #raffles .mob .join{width:100%;padding:14px 10px}
+  #raffles .mob .code{justify-self:center;padding:10px 18px;font-size:17px}
+}
+
+/* desktop: the theatre stays pinned for a little extra scroll */
+@media (min-width:768px) and (prefers-reduced-motion:no-preference){
+#raffles{min-height:calc(100vh + 45vh)}
+#raffles .scene{position:sticky;top:0}
 }

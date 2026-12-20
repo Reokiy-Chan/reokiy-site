@@ -9,6 +9,7 @@ import type { RedeemCode, RewardType } from '@/app/lib/codes'
 import { GAME_INFO, isGameId } from '@/app/lib/games'
 import { detect, makeCode } from './detect'
 import WrapPicker, { Thumb, WRAPS, wrapOf, wrapFields, defaultCfgs, type WrapId, type WrapCfgs } from './WrapPicker'
+import VrcPlusCard, { plusLabel } from '@/app/components/VrcPlusCard'
 import '../commissions/commissions.css'
 import '../rooms.css'
 
@@ -18,8 +19,10 @@ const KINDS: { id: Kind; label: string; hint: string }[] = [
   { id: 'text', label: 'text', hint: 'a code or a message' },
   { id: 'image', label: 'image', hint: 'a picture url' },
   { id: 'fansly', label: 'fansly code', hint: 'shown with the fansly look' },
+  { id: 'vrcplus', label: 'vrchat plus', hint: 'a gift card' },
   { id: 'discount', label: 'discount', hint: 'off a commission' },
 ]
+const MONTHS = [1, 3, 6, 12]
 const USES: { label: string; v: number | null }[] = [{ label: '1', v: 1 }, { label: '5', v: 5 }, { label: '25', v: 25 }, { label: 'unlimited', v: null }]
 const CFG_KEY = 'console.rewards.wrapcfg'
 const usesLabel = (c: RedeemCode) => { const m = c.maxUses === undefined ? 1 : c.maxUses; return `${c.useCount ?? 0}/${m === null ? '∞' : m}` }
@@ -38,6 +41,9 @@ export default function RewardsRoom() {
   const [picking, setPicking] = useState(false)
   const [euros, setEuros] = useState('')
   const [percent, setPercent] = useState('')
+  const [months, setMonths] = useState(1)
+  // a discount normally travels inside a redeem code: they redeem R, get the discount code D, spend D on the order
+  const [viaRedeem, setViaRedeem] = useState(true)
   const [busy, setBusy] = useState(false)
   const [made, setMade] = useState<string | null>(null)
 
@@ -55,8 +61,25 @@ export default function RewardsRoom() {
 
   const make = async () => {
     setBusy(true)
+    if (type === 'discount' && viaRedeem) {
+      const off = Number(euros) > 0 ? { cents: Math.round(Number(euros) * 100) } : { percent: Math.round(Number(percent)) }
+      const nice = Number(euros) > 0 ? `€${euros}` : `${percent}%`
+      const d = await call('/api/admin/codes', 'POST', { code: `OFF-${makeCode(6)}`, label: `${label.trim() || nice + ' off'} (discount)`, rewardType: 'discount', rewardContent: '', discount: off, maxUses: uses === null ? 'unlimited' : uses, giftAnimation: false, scratchCard: false })
+      if (!d.ok) { setBusy(false); return toast(d.error ?? 'that did not work') }
+      const dc = (d as unknown as { code: { code: string } }).code.code
+      const r = await call('/api/admin/codes', 'POST', {
+        code: code.trim().toUpperCase(), label: label.trim() || `${nice} off, via redeem`, rewardType: 'text', rewardContent: dc,
+        rewardTitle: title.trim() || `${nice} off a commission: type this code when you order`, maxUses: uses === null ? 'unlimited' : uses, giftAnimation: false, scratchCard: false, ...wrapFields(wrap, cfgs[wrap]),
+      })
+      setBusy(false)
+      if (!r.ok) return toast(r.error ?? 'that did not work')
+      setMade(`${code.trim().toUpperCase()} → ${dc}`)
+      act('openCapsule', 2600); say(`give them ${code.trim().toUpperCase()}. they redeem it and get ${dc} ♡`)
+      setEuros(''); setPercent(''); setLabel(''); setTitle(''); setCode(makeCode()); list.refresh()
+      return
+    }
     const r = await call('/api/admin/codes', 'POST', {
-      code: code.trim().toUpperCase(), label: label.trim() || undefined, rewardType: type, rewardContent: content.trim(), rewardTitle: title.trim() || undefined,
+      code: code.trim().toUpperCase(), label: label.trim() || undefined, rewardType: type, rewardContent: content.trim(), rewardTitle: title.trim() || (type === 'vrcplus' ? `VRChat Plus · ${plusLabel(months)}` : undefined), ...(type === 'vrcplus' ? { plusMonths: months } : {}),
       maxUses: uses === null ? 'unlimited' : uses, giftAnimation: false, scratchCard: false, ...(type === 'discount' ? {} : wrapFields(wrap, cfgs[wrap])),
       ...(type === 'discount' ? { discount: Number(euros) > 0 ? { cents: Math.round(Number(euros) * 100) } : { percent: Math.round(Number(percent)) } } : {}),
     })
@@ -87,11 +110,11 @@ export default function RewardsRoom() {
           <div className="shop">
             <section>
               <span className="step">step 1 · what do they get?</span>
-              <div className="big">{type === 'discount' ? <>name the <em>discount.</em></> : <>paste <em>anything.</em></>}</div>
+              <div className="big">{type === 'discount' ? <>name the <em>discount.</em></> : type === 'vrcplus' ? <>gift some <em>plus.</em></> : <>paste <em>anything.</em></>}</div>
               {type !== 'discount' && (
                 <div className="tedit one">
-                  <label>a link, a code or a message
-                    <input value={content} placeholder="paste a drive, mega, fansly or booth link…" onChange={(e) => { setContent(e.target.value); setKind(null) }} />
+                  <label>{type === 'vrcplus' ? 'the gift link or code from the vrchat store' : 'a link, a code or a message'}
+                    <input value={content} placeholder={type === 'vrcplus' ? 'paste the gift link they will claim…' : 'paste a drive, mega, fansly or booth link…'} onChange={(e) => { setContent(e.target.value); setKind(null) }} />
                   </label>
                 </div>
               )}
@@ -99,11 +122,17 @@ export default function RewardsRoom() {
               <div className="kinds">
                 {KINDS.map((k) => <button key={k.id} className={type === k.id ? 'on' : ''} onClick={() => setKind(k.id)}>{k.label}<small>{k.hint}</small></button>)}
               </div>
+              {type === 'vrcplus' && (
+                <div className="row wrap"><small className="dim" style={{ flex: 1 }}>worth</small>{MONTHS.map((m) => <button key={m} className={'chip' + (months === m ? ' on' : '')} onClick={() => setMonths(m)}>{plusLabel(m)}</button>)}</div>
+              )}
               {type === 'discount' ? (
                 <div className="tedit">
                   <label>euros off<input inputMode="decimal" value={euros} placeholder="5" onChange={(e) => { setEuros(e.target.value); setPercent('') }} /></label>
                   <label>or percent off<input inputMode="numeric" value={percent} placeholder="10" onChange={(e) => { setPercent(e.target.value); setEuros('') }} /></label>
                 </div>
+              ) : null}
+              {type === 'discount' ? (
+                <div className="row wrap" style={{ marginTop: 8 }}><button className={'chip' + (viaRedeem ? ' on' : '')} onClick={() => setViaRedeem(!viaRedeem)}>{viaRedeem ? '✓ ' : ''}hand it out through a redeem code</button><small className="dim" style={{ flex: 1 }}>{viaRedeem ? 'you give the redeem code below; they redeem it and get a discount code to use on their order' : 'the code below is the discount code itself, typed straight into the order'}</small></div>
               ) : (
                 <div className="tedit">
                   <label>title they see (optional)<input maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
@@ -118,7 +147,7 @@ export default function RewardsRoom() {
                 <label className="tedit one" style={{ padding: 0, background: 'none' }}>or type your own<input maxLength={40} value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/\s/g, ''))} /></label>
                 <div className="row wrap"><small className="dim" style={{ flex: 1 }}>uses</small>{USES.map((u) => <button key={u.label} className={'chip' + (uses === u.v ? ' on' : '')} onClick={() => setUses(u.v)}>{u.label}</button>)}</div>
               </div>
-              {type !== 'discount' && (
+              {(type !== 'discount' || viaRedeem) && (
                 <>
                 <span className="kick">the unwrapping</span>
                 <button type="button" className="wpick" onClick={() => setPicking(true)} aria-haspopup="dialog">
@@ -165,7 +194,8 @@ export default function RewardsRoom() {
           </div>
           <div className="mod">
             <span className="kick"><span>what they see</span><span>{wrapOf(wrap).label}</span></span>
-            <div className="ticket"><div><b>{title.trim() || (type === 'discount' ? 'a commission discount' : found.title || 'your reward')}</b><small>{type === 'discount' ? (Number(euros) > 0 ? `€${euros} off` : Number(percent) > 0 ? `${percent}% off` : 'set an amount') : found.meta || 'paste something first'}</small></div></div>
+            {type === 'vrcplus' && <VrcPlusCard months={months} code={content.trim() && !/^https?:/i.test(content.trim()) ? content.trim() : 'XXXX-XXXX'} />}
+            {type !== 'vrcplus' && <div className="ticket"><div><b>{title.trim() || (type === 'discount' ? 'a commission discount' : found.title || 'your reward')}</b><small>{type === 'discount' ? (Number(euros) > 0 ? `€${euros} off` : Number(percent) > 0 ? `${percent}% off` : 'set an amount') : found.meta || 'paste something first'}</small></div></div>}
             <span className="hint">codes and raffle wins reveal the same way. discounts are spent on commissions.reokiy.com, not on the redeem page.</span>
           </div>
         </div>

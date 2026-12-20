@@ -17,12 +17,10 @@
 #gate .gno:hover{background:#2b0613;color:#fde8ef}
 @media (max-width:700px){#gate .gwrap{flex-direction:column;align-items:center}#gate .gm{display:none}#gate .gsign{margin:0}}
 /* 3D sign holder: bubble, fourth-wall glass act, smudges, cue */
-#gate .gbub{position:absolute;left:8px;top:-6px;z-index:3;padding:8px 14px;border-radius:18px 18px 18px 4px;background:#fde8ef;color:#2b0613;font:900 18px var(--fd);letter-spacing:-.02em;white-space:nowrap;box-shadow:0 10px 24px rgba(0,0,0,.4);animation:gate-bub .5s var(--back)}
+body > .gbub{position:fixed;left:0;top:0;visibility:hidden;z-index:620;pointer-events:none;padding:8px 14px;border-radius:18px 18px 4px 18px;background:#fde8ef;color:#2b0613;font:900 18px var(--fd);letter-spacing:-.02em;white-space:nowrap;box-shadow:0 10px 24px rgba(0,0,0,.4);animation:gate-bub .5s var(--back)}
 @keyframes gate-bub{from{transform:scale(.4);opacity:0}}
 #gate #gglass{position:fixed;left:0;top:0;z-index:5}
-#gate #gglass-hit{position:fixed;inset:0;z-index:6;cursor:grab;touch-action:none}
-#gate #gglass-hit:active{cursor:grabbing}
-#gate-fx{position:fixed;inset:0;z-index:460;pointer-events:none}
+#gate-fx{position:fixed;inset:0;z-index:700;pointer-events:none} /* above her canvas (600): the cue must never be hidden behind her face */
 #gate-fx .smudge{position:absolute;width:150px;height:150px;border-radius:50%;translate:-50% -50%;background:radial-gradient(circle,rgba(255,255,255,.34) 0 28%,rgba(255,255,255,.14) 52%,transparent 70%);animation:gate-smudge 2.4s ease-out forwards}
 #gate-fx .smudge.s0{left:90%;top:66%}
 #gate-fx .smudge.s1{left:87%;top:61%;scale:.8}
@@ -30,8 +28,21 @@
 #gate-fx .gcue{position:absolute;left:50%;top:26px;translate:-50% 0;font:900 22px var(--fd);letter-spacing:-.02em;color:#fde8ef;padding:10px 22px;border-radius:999px;background:rgba(18,2,12,.62);backdrop-filter:blur(6px);animation:gate-cue 1.2s ease-in-out infinite}
 @keyframes gate-cue{50%{transform:translateY(-8px)}}
 #gate-fx .glaunch{position:absolute;left:50%;top:92px;translate:-50% 0;pointer-events:auto}
-@media (max-width:767px){#gate .gbub{display:none}}
+@media (max-width:767px){body > .gbub{display:none}}
 /* press act: two flat palm prints (bigger, rounder than the knuckle smudges) */
 #gate-fx .smudge.p0,#gate-fx .smudge.p1{width:260px;height:260px}
 #gate-fx .smudge.p0{left:16%;top:70%}
 #gate-fx .smudge.p1{left:84%;top:68%}
+
+/* grab her anywhere: the whole glass is the handle; only a tiny hint says so */
+#gate #gglass-hit{position:fixed;inset:0;z-index:6;cursor:grab;touch-action:none}
+#gate #gglass-hit:active,#gate #gglass-hit.held{cursor:grabbing}
+#gate-fx .ghint{position:absolute;left:50%;bottom:9vh;translate:-50% 0;display:grid;justify-items:center;gap:2px;padding:10px 18px 8px;border-radius:22px;font:900 15px/1 var(--fd);color:#fde8ef;background:rgba(18,2,12,.55);backdrop-filter:blur(6px);pointer-events:none;animation:gate-hint 1.4s ease-in-out infinite}
+#gate-fx .ghint i{display:grid;font-style:normal;line-height:1}
+#gate-fx .ghint b{display:grid;line-height:1;color:#f0a0b8}
+#gate-fx .ghint u{text-decoration:none;letter-spacing:.14em;text-transform:uppercase;font-size:11px;opacity:.8}
+@keyframes gate-hint{0%,100%{translate:-50% 0}50%{translate:-50% -16px}}
+/* a ring that breathes around her: the thing to touch */
+#gate-fx .gring{position:absolute;left:50%;top:56%;width:min(46vh,420px);aspect-ratio:1;translate:-50% -50%;border-radius:50%;border:3px solid rgba(240,160,184,.7);pointer-events:none;animation:gate-ring 1.6s ease-out infinite}
+@keyframes gate-ring{0%{transform:scale(.7);opacity:.9}100%{transform:scale(1.25);opacity:0}}
+@media (prefers-reduced-motion:reduce){#gate-fx .ghint,#gate-fx .gring{animation:none}}

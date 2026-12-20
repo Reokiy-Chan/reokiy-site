@@ -1,0 +1,67 @@
+// Catalogue of the mascot's gags that are more than "take a pose": scripted bits, DOM/CSS stunts, easter eggs, scroll- or click-driven acts.
+// Pure data: the studio (/lab/anim > Lugares > Gags) lists it and, where `lab` is set, fires it in the real-site preview over the
+// 'animlab' BroadcastChannel (dev only, see clips.ts / RhythmBreakers / Countdown). Full prose catalogue: docs/mascot-gags.md.
+import type { Pose } from './director'
+
+export type GagKind = 'pose' | 'dom' | 'mixto'
+/** Messages sent to the preview, in order (700 ms apart), after switching to `route` when the preview is on another page. */
+export type LabFire = { route: string; msgs: Record<string, unknown>[] }
+export type GagDef = {
+  id: string
+  group: string
+  name: string
+  where: string
+  trigger: string
+  /** pose = only mascot poses (and the DOM around them is decoration); dom = CSS/DOM stunt with the placeholder or no mascot; mixto = both */
+  kind: GagKind
+  poses?: Pose[]
+  /** Fires it in the preview; without it the gag is manual (`how` says how) */
+  lab?: LabFire
+  how?: string
+}
+
+const HOME = '/'
+const CD = '/?end=36000'
+
+export const GAGS: GagDef[] = [
+  // ---- sitio principal ----
+  { id: 'knock', group: 'Gags de página', name: 'Idle knock («¿sigues ahí?»)', where: 'Cualquier sección de la home', trigger: '9 s sin tocar nada (desktop, sin popups ni viajes)', kind: 'mixto', poses: ['knockScreen'], lab: { route: HOME, msgs: [{ gag: 'knock' }] } },
+  { id: 'slowdown', group: 'Gags de página', name: 'Scroll demasiado rápido: «slow down!»', where: 'Home (escritorio)', trigger: 'Más de ~2600 px/s sostenidos casi 1 s; máx. 3 veces por visita y 25 s entre ellas', kind: 'mixto', poses: ['leanSign'], how: 'Rueda fuerte o arrastrar la barra de scroll de arriba abajo' },
+  { id: 'navswing', group: 'Gags de página', name: 'Columpio del menú', where: 'Home, al entrar en #collabs (una vez)', trigger: 'Scroll hasta Collabs; se aborta al hacer scroll/tocar', kind: 'mixto', poses: ['hangNav', 'dropFall'], lab: { route: HOME, msgs: [{ gag: 'navswing' }] } },
+  { id: 'profile', group: 'Gags de página', name: 'Menú de perfil: cuelga y tira del panel', where: 'Home, avatar del nav', trigger: 'Abrir el menú de perfil (mientras está abierto)', kind: 'mixto', poses: ['hangNav'], how: 'Requiere sesión de Discord (avatar en el nav): ábrelo a mano.' },
+  { id: 'arrival', group: 'Gags de página', name: 'Llegadas y salidas de sección', where: 'Commissions, Raffles, Links', trigger: 'Sección medio visible = llega (3 variantes por sección); al salir de pantalla, sale', kind: 'pose', poses: ['runSkid', 'dropSquash', 'rideIn', 'outOfBreath', 'walkOff', 'yawnArrive'], how: 'Haz scroll por la home en la vista previa (si ya está en ese sitio, sal y vuelve a entrar).' },
+  { id: 'travel', group: 'Gags de página', name: 'Viaje entre secciones (vuelo en arco)', where: 'Toda la home', trigger: 'Al cambiar de hueco (slot) de mascota', kind: 'dom', how: 'Geometría en travel.ts; se ve al hacer scroll. No es una pose.' },
+  { id: 'loader', group: 'Gags de página', name: 'Pantalla de carga: boop y lanzamiento arriba', where: 'Carga de la home (4 disposiciones)', trigger: 'Al llegar a 100 %: se hace boop sola y sale disparada hacia arriba', kind: 'mixto', poses: ['stareTry', 'sitLogo', 'boopBack'], how: 'Botón ↻ Recargar (la carga se ve antes de que acabe).' },
+  { id: 'agegate', group: 'Gags de página', name: 'Alerta +18: cristal, golpecitos y lanzamiento', where: 'Primera visita / cookie caducada (30 min)', trigger: 'Carga; tras «sí» se apoya en el cristal (3 variantes) y espera el flick', kind: 'mixto', poses: ['holdSign', 'leanSign', 'leanIn', 'tapGlass', 'pressGlass', 'waveGlass', 'flail'], how: 'Elige «Inicio con alerta +18» y pulsa ↻ Recargar.' },
+  { id: 'agegate-hurry', group: 'Gags de página', name: 'Alerta +18: «hurry up ♡» (impaciente)', where: 'Alerta +18, fase del cartel', trigger: 'A los 8 s sin pulsar nada aparece «hurry up ♡» y ella se impacienta', kind: 'pose', poses: ['holdSign', 'leanSign'], how: 'Elige «Inicio con alerta +18», ↻ Recargar y espera 8 s sin aceptar.' },
+  { id: 'herofall', group: 'Gags de página', name: 'Hero: cae del cielo, rebota en las letras', where: 'Home, tras la carga', trigger: 'Una vez al entrar (variante A/B: se frota la cabeza y saluda)', kind: 'mixto', poses: ['rubHead', 'waveHero', 'flail'], how: 'Botón ↻ Recargar. Las letras del título son muelles en código.' },
+  { id: 'links', group: 'Gags de página', name: 'Links: alcanza la fila, entrega al visitante, vuelve', where: 'Home > Links', trigger: 'Hover de fila; clic en un link (plugCord / paperPlane / footFlick); volver a la pestaña; fin de lista', kind: 'pose', poses: ['reachRow', 'cheekyCover', 'blush', 'holdCup', 'plugCord', 'paperPlane', 'footFlick', 'backAlready', 'sitWave'], how: 'Pasa el ratón por las filas de Links o haz clic en una.' },
+  { id: 'music', group: 'Gags de página', name: 'Música: se duerme en el plato y el disco vuela', where: 'Home > Música', trigger: 'Sección visible al 50 % sin haber dado play nunca; el disco vuela al platter al dar play', kind: 'mixto', poses: ['sleepTurntable'], how: 'Baja hasta Música antes de dar play. El disco es DOM puro.' },
+  // ---- gags DOM/CSS con la mascota de relleno ----
+  { id: 'bonk', group: 'Gags DOM/CSS de sección', name: 'Collabs: tirón del cordel, saltan las chinchetas y vuelve con el martillo', where: 'Home > Collabs (tablero de cordeles)', trigger: 'Botón «tug ♡», tecla T o arrastrar la borla; fuerte = saltan chinchetas y re-clava con el martillo', kind: 'mixto', poses: ['crank', 'rubHead', 'staple', 'runSkid'], lab: { route: HOME, msgs: [{ goto: 'collabs', at: 0 }, { click: '#collabs .tug' }] } },
+  { id: 'stomp', group: 'Gags DOM/CSS de sección', name: 'Stats: pucheros, pataletas y lanza el número que bajó', where: 'Home > Stats, paso «watching» (cifra en negativo)', trigger: 'Scroll al paso 2 cuando acaba de rodar; una vez por visita (luego silba)', kind: 'mixto', poses: ['stareTry', 'blush', 'flail', 'reachRow', 'paperPlane', 'cheekyCover'], lab: { route: HOME, msgs: [{ goto: 'stats', at: 0.4 }] } },
+  { id: 'bell', group: 'Gags DOM/CSS de sección', name: 'Commissions: la campanilla (5 toques) y lanzamiento al techo', where: 'Home > Commissions', trigger: '5.º clic en la campana: la lanza, vuelve y le cae en la cabeza', kind: 'dom', lab: { route: HOME, msgs: [{ goto: 'commissions', at: 0 }, { click: '#bell', times: 5, gap: 450 }] } },
+  { id: 'shake', group: 'Gags DOM/CSS de sección', name: 'Raffles: 3.ª vuelta de la manivela, salta la tapa, barre y le cae en la cabeza', where: 'Home > Raffles > máquina del warm-up show', trigger: '3.ª vuelta completa de la manivela (12 cuartos de vuelta con teclado)', kind: 'mixto', poses: ['flail', 'walkOff', 'reachRow', 'rubHead'], lab: { route: HOME, msgs: [{ goto: 'raffles', at: 0 }, { click: '#raffles .crank', times: 12, gap: 360 }] } },
+  { id: 'raffles', group: 'Gags de página', name: 'Raffles: sorteo real (tarro sellado) y warm-up show', where: 'Home > Raffles', trigger: 'Unirse (señala tu cápsula), reloj a cero (sorteo solemne), ronda warm-up al llenar la energía, «shake», corazones', kind: 'pose', poses: ['crank', 'kickCrank', 'catchCapsule', 'openCapsule', 'readTag', 'holdCup', 'waveHero', 'reachRow', 'pressGlass', 'blush'], how: 'Gira la manivela, lanza juguetes o únete al sorteo en la vista previa.' },
+  { id: 'commissions', group: 'Gags de página', name: 'Commissions: mostrador, escalera y caja', where: 'Home > Commissions', trigger: 'Abrir/cerrar tienda, elegir tarifa, enviar (3 variantes)', kind: 'pose', poses: ['takeTag', 'readTag', 'ladderDown', 'countCash', 'slamDrawer', 'staple', 'dozeCounter'], how: 'Interactúa con la sección de Commissions.' },
+  // ---- 404 ----
+  { id: 'dig', group: 'Otras páginas', name: '404: cava el camino a casa por el 0', where: '/no-existe-esta-pagina', trigger: 'Clic en el agujero (el 0 del 404)', kind: 'mixto', poses: ['magnifier', 'digDome', 'holdSign'], lab: { route: '/no-existe-esta-pagina', msgs: [{ click: '.hole' }] } },
+  // ---- sala de cuenta atrás (todo es la sombra + DOM) ----
+  { id: 'cd-knock', group: 'Sala de cuenta atrás', name: 'Cuenta atrás: toca el marco de la puerta', where: '/?end=… (antes del lanzamiento)', trigger: '9 s sin tocar nada; a los 30 s se duerme', kind: 'mixto', poses: ['knockScreen'], lab: { route: CD, msgs: [{ gag: 'cd:knock' }] } },
+  { id: 'cd-sleep', group: 'Sala de cuenta atrás', name: 'Cuenta atrás: se duerme (zzz) y «NO estaba durmiendo»', where: '/?end=…', trigger: '30 s sin tocar nada; al volver, flail + hop', kind: 'mixto', poses: ['dozeCounter', 'flail'], lab: { route: CD, msgs: [{ gag: 'cd:sleep' }] } },
+  { id: 'cd-throw', group: 'Sala de cuenta atrás', name: 'Cuenta atrás: te lanza una pelota', where: '/?end=…', trigger: 'Evento aleatorio cada 25-45 s (50 %)', kind: 'mixto', poses: ['throwWind', 'throwIt'], lab: { route: CD, msgs: [{ gag: 'cd:catch' }] } },
+  { id: 'cd-fish', group: 'Sala de cuenta atrás', name: 'Cuenta atrás: pesca la pelota que rueda desde la puerta', where: '/?end=…', trigger: 'Evento aleatorio (50 %) o escribir «fish»', kind: 'mixto', poses: ['fishHold', 'fishWind', 'fishCast', 'fishReel'], lab: { route: CD, msgs: [{ gag: 'cd:fish' }] } },
+  { id: 'cd-crew', group: 'Sala de cuenta atrás', name: 'Cuenta atrás: la banda de sombras', where: '/?end=…', trigger: 'Escribir «crew» o 4 clics en el botón de la luz (hasta 5 sombras)', kind: 'mixto', poses: ['stareTry', 'holdCup', 'waveGlass', 'idle', 'outOfBreath'], lab: { route: CD, msgs: [{ gag: 'cd:crew' }, { gag: 'cd:crew' }, { gag: 'cd:crew' }] } },
+  { id: 'cd-boo', group: 'Sala de cuenta atrás', name: 'Cuenta atrás: «boo» (susto)', where: '/?end=…', trigger: 'Escribir «boo»', kind: 'mixto', poses: ['flail'], lab: { route: CD, msgs: [{ gag: 'cd:boo' }] } },
+  { id: 'cd-party', group: 'Sala de cuenta atrás', name: 'Cuenta atrás: código Konami (fiesta)', where: '/?end=…', trigger: '↑↑↓↓←→←→BA', kind: 'mixto', poses: ['waveHero'], lab: { route: CD, msgs: [{ gag: 'cd:party' }] } },
+  { id: 'cd-open', group: 'Sala de cuenta atrás', name: 'Cuenta atrás: «open» (la puerta se cierra de golpe)', where: '/?end=…', trigger: 'Escribir «open»', kind: 'mixto', poses: ['flail'], lab: { route: CD, msgs: [{ gag: 'cd:open' }] } },
+  { id: 'cd-please', group: 'Sala de cuenta atrás', name: 'Cuenta atrás: «please» / «time» (asoma la hora)', where: '/?end=…', trigger: 'Escribir «please» (responde «no ♡») o «time»', kind: 'mixto', poses: ['leanIn'], lab: { route: CD, msgs: [{ gag: 'cd:please' }] } },
+  { id: 'cd-ball', group: 'Sala de cuenta atrás', name: 'Cuenta atrás: lluvia de pelotas, «reokiy», «love», «sleep»', where: '/?end=…', trigger: 'Escribir «ball» · «reokiy» (letras rebotan) · «love» (caricias) · «sleep»', kind: 'dom', lab: { route: CD, msgs: [{ gag: 'cd:ball' }] } },
+  { id: 'cd-door', group: 'Sala de cuenta atrás', name: 'Cuenta atrás: llega a cero, la puerta se abre y todos corren', where: '/?end=…', trigger: 'Al llegar a 0 (waveHero y luego runSkid de todas las sombras)', kind: 'mixto', poses: ['waveHero', 'runSkid'], lab: { route: CD, msgs: [{ gag: 'cd:door' }] } },
+  { id: 'cd-dom', group: 'Sala de cuenta atrás', name: 'Cuenta atrás: luna, póster, reloj frágil, cometa, headpats', where: '/?end=…', trigger: 'Clics en la luna (la 5.ª cae y se hace pelota), el póster, 6 pinchazos al reloj; caricias sobre su sombra (blush)', kind: 'dom', poses: ['blush'], how: 'Haz clic en la luna / el póster / el reloj en la vista previa de la sala.' },
+  // ---- popups y otras zonas ----
+  { id: 'redeem', group: 'Otras páginas', name: 'Popup de canje: su gemela reacciona al minijuego', where: 'Home > popup de canje (≥ 1100 px)', trigger: 'Cada reacción del juego (squint→magnifier, lean→leanIn, gasp→boopBack, cheer/clap→waveHero)', kind: 'mixto', poses: ['magnifier', 'leanIn', 'boopBack', 'waveHero'], how: 'Abre el popup de canje. 11 minijuegos (claw, fireworks, fish, gacha, gift, pachinko, safe, scratch, sling, slots, tower). Poses extra del diseño (hop, no, slump, bite, whistle, inhale/blow…) sólo existen como DOM.' },
+  { id: 'c', group: 'Otras páginas', name: 'Web de commissions /c: reacciones al leer y pulsar', where: '/c, /c/tos', trigger: 'Scroll por escenas, procesos, productos, pedido, FAQ, reseñas, popup de pedido', kind: 'pose', poses: ['leanIn', 'blush', 'dozeCounter', 'countCash', 'magnifier', 'readTag', 'openCapsule', 'waveHero', 'sitWave', 'reachRow', 'holdSign', 'paperPlane', 'boopBack', 'slamDrawer', 'plugCord', 'cheekyCover', 'footFlick', 'takeTag', 'leanSign', 'staple', 'rubHead', 'flail'], how: 'Elige «Commissions» en el selector de página y recórrela.' },
+  { id: 'login', group: 'Otras páginas', name: 'Login de admin «on air»: estados del formulario', where: '/admin/login', trigger: 'Escribir (readTag), error (slamDrawer), llave de seguridad (crank), primer día (waveHero), éxito (staple), contraseña oculta (blush)', kind: 'pose', poses: ['readTag', 'slamDrawer', 'crank', 'waveHero', 'staple', 'blush'], how: 'Escribe en el formulario de la vista previa.' },
+  { id: 'console', group: 'Otras páginas', name: 'Consola de admin: reposo por modo y actos cortos', where: '/admin (con sesión)', trigger: 'Modo ataque = flail, mantenimiento = dozeCounter; acciones: staple, openCapsule, waveHero', kind: 'pose', poses: ['flail', 'dozeCounter', 'staple', 'openCapsule', 'waveHero'], how: 'Requiere sesión de admin; no se ve en la vista previa sin ella.' },
+]

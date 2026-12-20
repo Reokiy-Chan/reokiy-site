@@ -55,3 +55,11 @@
 
 /* Below 768px: no mascot (spec), so no story bar either */
 @media (max-width:767px){#home #hm,#home .story,#home .hint2{display:none}}
+
+/* ---------- hero close: the iris (scroll-driven by lib/useHeroIris.ts; spec: transitions, zone 1) ---------- */
+/* a cartoon iris-out onto her: the circle shrinks, the rest goes night, a pink rim rides the edge */
+#home[data-iris]{background:var(--night)}
+#home[data-iris]>*{clip-path:circle(var(--iris-r) at var(--iris-x) var(--iris-y))}
+#home[data-iris]:after{content:'';position:absolute;left:var(--iris-x);top:var(--iris-y);width:calc(var(--iris-r0)*2);height:calc(var(--iris-r0)*2);translate:-50% -50%;scale:var(--iris-k);border-radius:50%;border:14px solid var(--pink);pointer-events:none;z-index:6;will-change:scale}
+/* every page/section is at least one screen (small viewport on phones; the vh heights above are the fallback) */
+@supports (height:100svh){#home{min-height:100svh}}

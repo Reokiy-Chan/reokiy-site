@@ -8,13 +8,15 @@ import { Shell, setPose, say } from './kit'
 import { TopBar, Hero, Models, Flow, Constellation, AskMe, type Avatar } from './cine'
 import { Products, OrderRoom, Footer, ProductsProvider, ConfigProvider, buildProducts, type ClientInfo } from './cine2'
 import OrderPopup from './OrderPopup'
+import TermsSheet from './TermsSheet'
+import Loader from '../../../(site)/components/Loader'
 import PromoPopup from '../../../(site)/components/PromoPopup'
 import './studio.css'
 
 // Avatars made through commissions. Their 3D files arrive later; an empty 3d slot stands in.
 const AVATARS: Avatar[] = [
-  { id: 'a', name: '[COLLAB ONE]', for: '@[client]', kind: 'avatar edit', tone: 'var(--straw)', pics: [2, 4, 6], scene: 'high five', pose: 'boopBack', line: 'up top! ♡' },
-  { id: 'b', name: '[COLLAB TWO]', for: '@[client]', kind: 'custom build', tone: 'var(--lilac)', pics: [1, 3, 5], scene: 'back to back', pose: 'cheekyCover', line: 'we look sooo good' },
+  { id: 'a', model: 'sdive', name: '[COLLAB ONE]', for: '@', kind: 'custom avatar', tone: 'var(--straw)', pics: [2, 4, 6], photos: ['/images/collabs/one-1.webp', '/images/collabs/one-2.webp', '/images/collabs/one-3.webp'], scene: 'high five', pose: 'boopBack', line: 'up top! ♡' },
+  { id: 'b', model: 'gfoxy', name: '[COLLAB TWO]', for: '@', kind: 'custom build', tone: 'var(--lilac)', pics: [1, 3, 5], scene: 'back to back', pose: 'cheekyCover', line: 'we look sooo good' },
 ]
 
 export type Mine = { id: string; number: number; unread: number }
@@ -24,10 +26,14 @@ export default function Landing({ config: served, gated, client, draft, startOpe
   const offset = live?.offset ?? 0
   const [gateOpen, setGateOpen] = useState(gated)
   // like the main site: the page is locked while the 18+ gate is up; a remembered age skips it
+  // the loader comes after the gate (as on the main site): the page stays locked until the mascot is ready too
+  const [loading, setLoading] = useState(true)
+  const noRef = useRef<HTMLElement>(null) // no hero title/panel to morph into here: the loader just fades out
+  const loaderUp = !gateOpen && loading
   useLayoutEffect(() => {
-    if (gateOpen) document.body.classList.add('locked')
+    if (gateOpen || loaderUp) document.body.classList.add('locked')
     return () => document.body.classList.remove('locked')
-  }, [gateOpen])
+  }, [gateOpen, loaderUp])
   useLayoutEffect(() => {
     if (gated && ageRemembered()) { setGateOpen(false); setAgeCookie() }
   }, [gated])
@@ -72,21 +78,23 @@ export default function Landing({ config: served, gated, client, draft, startOpe
   return (
     <ProductsProvider value={products}>
       <ConfigProvider value={{ config, client, estimates, offset }}>
-      <div inert={gateOpen}>
+      <div inert={gateOpen || loaderUp}>
         <Shell name="studio" bar={(flip, light) => <TopBar flip={flip} light={light} onOrder={openOrder} news={mine?.unread ?? 0} number={mine?.number} />}>
           <OrderPopup id={mine?.id ?? null} open={pop.open} from={pop.from} onClose={() => setPop((p) => ({ ...p, open: false }))} onRead={onRead} />
-          <Hero types={config.types} />
+          <Hero products={products} />
           <Models avatars={AVATARS} chosen={chosen} onChoose={choose} />
           <Flow avatar={av} onJoin={onJoin} />
           <Products />
           <OrderRoom buddy={joined} avatar={av} initialDraft={draft} startOpen={startOpen} gate={gate} />
           <Constellation />
           <AskMe faq={config.faq} />
-          <Footer buddy={joined} avatar={av} />
+          <Footer type={products[0]?.key} />
+          <TermsSheet />
         </Shell>
       </div>
+      {loaderUp && <Loader onDone={() => setLoading(false)} heroTitle={noRef} heroPanel={noRef} />}
       {gateOpen && <AgeGate onPass={() => setGateOpen(false)} />}
-      <PromoPopup ready={!gateOpen} go={{ href: '#order', label: 'see the prices →' }} />
+      <PromoPopup ready={!gateOpen && !loading} go={{ href: '#order', label: 'see the prices →' }} />
     </ConfigProvider>
     </ProductsProvider>
   )

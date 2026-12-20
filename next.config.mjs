@@ -1,3 +1,32 @@
+const dev = process.env.NODE_ENV !== 'production'
+
+// Security headers for every route. The CSP is REPORT-ONLY on purpose: the site uses three/WebGL, workers, blobs, remote images (Discord, Twitch,
+// Booth...) and Turnstile; watch the browser console / reports, tighten, then switch the key to 'Content-Security-Policy'.
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline' ${dev ? "'unsafe-eval' " : ''}https://challenges.cloudflare.com`,
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "media-src 'self' blob: data: https:",
+  "connect-src 'self' blob: data: https: wss:",
+  "worker-src 'self' blob:",
+  "frame-src 'self' https://challenges.cloudflare.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join('; ')
+
+const securityHeaders = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' }, // the dev animation studio is framed by its own origin
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Strict-Transport-Security', value: 'max-age=31536000' }, // https only; browsers ignore it on http://localhost
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()' },
+  { key: 'Content-Security-Policy-Report-Only', value: csp },
+]
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // dev only: lets the tunnels (cloudflare quick tunnel, localhost.run) load dev assets
@@ -8,6 +37,18 @@ const nextConfig = {
   images: {
     formats: ['image/avif', 'image/webp'],
     minimumCacheTTL: 86400,
+  },
+  async headers() {
+    // Mascot assets: texture names carry a content hash (immutable); the GLB and mats.json keep their name, so a week plus a revalidating tail.
+    return [
+      { source: '/(.*)', headers: securityHeaders },
+      { source: '/mascot/:outfit/tex/:file', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      { source: '/mascot/:outfit/:file', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' }] },
+    ]
+  },
+  // lab routes are dev tools that touch public/ via fs at runtime; without this the tracer bundles the whole project (1.65 GB) into each function
+  outputFileTracingExcludes: {
+    '/lab/**': ['./public/**', './data/**', './.anim-trash/**', './services/**', './.crew/**', './docs/**'],
   },
   experimental: {
     globalNotFound: true,

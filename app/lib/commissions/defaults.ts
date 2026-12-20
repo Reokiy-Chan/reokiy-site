@@ -6,7 +6,7 @@ const opt = (label: string, extra: Partial<Opt> = {}): Opt => ({ id: slug(label)
 const FORMATS = ['16:9', '9:16', '4:5', '1:1'].map((f) => opt(f))
 const CAST: [string, string][] = [['reokiy', '#f0a0b8'], ['airi', '#f2c879'], ['mira', '#c9a7e8'], ['noa', '#f5a37a'], ['yuki', '#9fc6ef'], ['rin', '#e48aa0'], ['hana', '#f7b6d2']]
 const SLOTS = ['fri 20:00', 'sat 15:00', 'sat 21:00', 'sun 18:00'].map((s) => opt(s))
-const MODEL_OPTS: [string, number][] = [['sps', 2000], ['toggles / outfit swap', 1500], ['physbones tuning', 1000], ['face tracking', 2500]]
+const MODEL_OPTS: [string, number][] = [['toggles / outfit swap', 1500], ['physbones tuning', 1000], ['face tracking', 2500]]
 const LICENSES = [
   { id: 'personal', label: 'personal', sub: 'wear it, no sharing' },
   { id: 'creator', label: 'creator', sub: '+ streams and content' },
@@ -32,6 +32,32 @@ const extras = (skip: number, a: [string, number], b: [string, number]) => [
   { id: slug(b[0]), label: b[0], priceCents: b[1] },
 ]
 
+/** avatar complements (what the client can add to a custom avatar): [name, price in cents, note]. 0 = free. */
+const AVATAR_SFW: [string, number, string?][] = [
+  ['Marshmallow', 200, 'boobs physics'],
+  ['Nadesystem', 200, 'headpat sounds'],
+  ['PuruPuruPudding', 300, 'belly, thighs and ass physics'],
+  ['RealkissSystem', 300, 'mouth and right index finger'],
+  ['Nameplate', 100],
+  ['Custom icons', 1500],
+  ['Dynamic face expression', 1000, 'depends on the model'],
+  ['Physbone hair tuning', 300, 'your hair slides down your back if you bend over'],
+  ['Gogo loco', 200],
+  ['PCSS lighting', 500],
+  ['Skin shading', 200],
+]
+const AVATAR_NSFW: [string, number, string?][] = [
+  ['PCS', 500, 'sex sounds'],
+  ['Vibrators', 400],
+  ['SPS', 0, 'free'],
+  ['Wholesome lollipop', 1000],
+]
+const avatarExtras = (skip: number) => [
+  { id: 'skip-the-line', label: 'skip the line', priceCents: skip, skipLine: true },
+  ...AVATAR_SFW.map(([n, c, note]) => ({ id: slug(n), label: n, priceCents: c, group: 'sfw', ...(note ? { note } : {}) })),
+  ...AVATAR_NSFW.map(([n, c, note]) => ({ id: slug(n), label: n, priceCents: c, group: 'nsfw', ...(note ? { note } : {}) })),
+]
+
 const model: Field[] = [
   { id: 'base', kind: 'link', label: 'base model', hint: 'booth link', required: true, accept: ['booth'] },
   { id: 'opts', kind: 'multi', label: 'options', look: 'grid2', options: MODEL_OPTS.map(([n, c]) => opt(n, { priceCents: c })) },
@@ -42,7 +68,7 @@ const model: Field[] = [
 
 const types: TypeConfig[] = [
   { key: 'photo', name: 'photo set', pricing: 'fixed', baseCents: 2500, time: 'about a week', steps: [shoot('photos', 5, 1, 20, 300)], extras: extras(1500, ['second outfit', 800], ['raw files', 600]), roundCents: 800, rights: { usage: true, license: false } },
-  { key: 'edit', name: 'avatar edit', pricing: 'quote', baseCents: 4000, time: 'about 5 days', steps: [{ id: 'model', title: 'the model', fields: model }], extras: extras(1500, ['test session together', 1000], ['priority fixes for a month', 1200]), roundCents: 800, rights: { usage: false, license: true } },
+  { key: 'edit', name: 'custom avatar', pricing: 'quote', baseCents: 4000, time: 'about 5 days', steps: [{ id: 'model', title: 'the model', fields: model }], extras: avatarExtras(1500), roundCents: 800, rights: { usage: false, license: true } },
   { key: 'video', name: 'custom video', pricing: 'fixed', baseCents: 6000, time: '2 to 3 weeks', steps: [shoot('seconds', 15, 15, 60, 1500)], extras: extras(2500, ['a second cut', 1000], ['project files', 1200]), roundCents: 800, rights: { usage: true, license: false } },
 ]
 

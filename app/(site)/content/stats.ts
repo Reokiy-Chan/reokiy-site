@@ -7,6 +7,8 @@ export interface StatItem {
   deltaPct: number
   /** Badge text shown verbatim instead of the percent (the mockup's "▲ 3" counts). */
   deltaText?: string
+  /** 12 monthly values, oldest first, for the hover sparkline. Without it the card only shows the monthly change. */
+  history?: number[]
 }
 
 export interface StatStep {
@@ -35,7 +37,6 @@ export const STAT_STEPS: StatStep[] = [
     bg: '--lilac',
     items: [
       { label: 'YouTube subs', value: 3.2, decimals: 1, suffix: 'k', deltaPct: 15 },
-      { label: 'Twitch', value: 2.6, decimals: 1, suffix: 'k', deltaPct: -4 },
       { label: 'views', value: 1.2, decimals: 1, suffix: 'M', deltaPct: 9 },
     ],
   },
@@ -56,12 +57,5 @@ export const STAT_STEPS: StatStep[] = [
   },
 ]
 
-/** Mascot captions per step (mockup-only text). */
-export const STAT_CAPTIONS = [
-  'Walks along the numbers, nodding.',
-  'Spots Twitch went DOWN…',
-  'Turns her back to you to read it… looks back… proud smile ✧',
-  'Counts commissions on her fingers.',
-]
 
 export const STAT_GONE = "we don't talk about that one"

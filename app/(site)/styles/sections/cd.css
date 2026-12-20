@@ -201,3 +201,13 @@
   #cd .torch{display:none}
   #cd{cursor:auto}
 }
+
+/* early access key: tucked in the corner, almost not there until you look for it */
+#cd .earlykey{position:fixed;right:14px;bottom:12px;z-index:60;font:500 11px/1 var(--fb,system-ui);color:rgba(255,235,242,.5)}
+#cd .earlykey button{background:none;border:0;color:inherit;cursor:pointer;padding:6px;font:inherit;letter-spacing:.04em}
+#cd .earlykey button:hover{color:rgba(255,235,242,.95)}
+#cd .earlykey form{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px;border-radius:12px;background:rgba(12,2,9,.72);backdrop-filter:blur(6px);max-width:min(92vw,360px)}
+#cd .earlykey input{flex:1;min-width:150px;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,235,242,.25);background:rgba(0,0,0,.4);color:#fff;font:500 12px var(--fb,system-ui)}
+#cd .earlykey form button{padding:7px 12px;border-radius:8px;background:#f0a0b8;color:#2b0613;font-weight:700}
+#cd .earlykey form button:disabled{opacity:.5;cursor:default}
+#cd .earlykey small{flex-basis:100%;color:#ff9aa8}

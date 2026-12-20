@@ -18,7 +18,7 @@ export const mockBackend: Backend = {
       entries,
       winners: [
         { name: '@lunaVR', prize: 'photo set', month: 'Oct' },
-        { name: '@kitsu', prize: 'avatar edit', month: 'Sep' },
+        { name: '@kitsu', prize: 'custom avatar', month: 'Sep' },
         { name: '@mochi', prize: 'video', month: 'Aug' },
         { name: '@nyx', prize: 'Discord role', month: 'Jul' },
       ],

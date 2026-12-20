@@ -69,6 +69,18 @@ export const store = {
     if (USE_KV) { await (await getRedis()).rpush(PREFIX + key, JSON.stringify(value)); return }
     await serial(() => { const l = fsRead(key); fsWrite(key, [...(Array.isArray(l) ? l : []), value]) })
   },
+  /** takes up to n items off the front of a list (the bot's DM queue) */
+  async lpop<T>(key: string, n: number): Promise<T[]> {
+    if (USE_KV) {
+      const raw = await (await getRedis()).lpop<unknown>(PREFIX + key, n)
+      return (Array.isArray(raw) ? raw : raw == null ? [] : [raw]).flatMap((v) => { const p = parse<T>(v); return p === null ? [] : [p] })
+    }
+    return serial(() => { const l = fsRead(key); const all = Array.isArray(l) ? l : []; fsWrite(key, all.slice(n)); return all.slice(0, n) as T[] })
+  },
+  async llen(key: string): Promise<number> {
+    if (USE_KV) return (await getRedis()).llen(PREFIX + key)
+    const l = fsRead(key); return Array.isArray(l) ? l.length : 0
+  },
   async incr(key: string): Promise<number> {
     if (USE_KV) return (await getRedis()).incr(PREFIX + key)
     return serial(() => { const n = (Number(fsRead(key)) || 0) + 1; fsWrite(key, n); return n })

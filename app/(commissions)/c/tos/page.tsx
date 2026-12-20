@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'terms • reokiy commissions' }
 export const dynamic = 'force-dynamic'
 
 /** the terms and the model license, from the shop config (markdown). ?from=order shows the way back to the order */
-export default async function TosPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+export default async function TosPage({ searchParams }: { searchParams: Promise<{ from?: string; embed?: string }> }) {
   const [cfg, q] = await Promise.all([getConfig(), searchParams])
-  return <Tos tos={cfg.tos} license={cfg.license} fromOrder={q.from === 'order'} />
+  return <Tos tos={cfg.tos} license={cfg.license} fromOrder={q.from === 'order'} embed={q.embed === '1'} />
 }

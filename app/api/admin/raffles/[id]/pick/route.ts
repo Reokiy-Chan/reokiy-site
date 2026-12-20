@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { gate } from '@/app/lib/admin-guard'
 import { getSession } from '@/app/lib/auth'
 import { pickWinner } from '@/app/lib/raffles'
 import { appendAudit } from '@/app/lib/audit'
@@ -10,9 +11,9 @@ function canManage(s: SessionPayload): boolean {
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const [session, { id }, body] = await Promise.all([getSession(req), params, req.json().catch(() => ({}))])
-  if (!session || session.setup) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (!canManage(session)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const session = await gate(req)
+  if (session instanceof NextResponse) return session
+  const [{ id }, body] = await Promise.all([params, req.json().catch(() => ({}))])
   const prizeId = body.prizeId ?? undefined
   if (prizeId !== undefined && typeof prizeId !== 'string') return NextResponse.json({ error: 'Invalid prize' }, { status: 400 })
   const result = await pickWinner(id, prizeId)

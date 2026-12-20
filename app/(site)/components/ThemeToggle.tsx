@@ -9,7 +9,7 @@ const moon = (
   <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>
 )
 
-type VT = (cb: () => void) => { ready: Promise<void> }
+type VT = (cb: () => void) => { ready: Promise<void>; finished?: Promise<void> }
 
 export default function ThemeToggle() {
   const [light, setLight] = useState(false)
@@ -26,10 +26,13 @@ export default function ThemeToggle() {
       try { localStorage.setItem('rk-theme', next) } catch {}
     }
     const vt = (document as unknown as { startViewTransition?: VT }).startViewTransition
-    if (!vt || reducedMotion()) { flip(); return }
+    if (!vt || reducedMotion() || location.search.includes('novt')) { flip(); return } // ?novt: no circle reveal (to tell whether the page transition is what freezes a slow machine)
     const x = e.clientX, y = e.clientY
     const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
-    vt.call(document, flip).ready.then(() =>
+    root.dataset.vt = 'theme' // base.css drops the page-transition names while the circle runs
+    const t = vt.call(document, flip)
+    t.finished?.finally(() => { delete root.dataset.vt })
+    t.ready.then(() =>
       root.animate(
         { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
         { duration: 700, easing: 'cubic-bezier(.76,0,.24,1)', pseudoElement: '::view-transition-new(root)' },

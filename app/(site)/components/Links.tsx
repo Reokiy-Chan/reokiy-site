@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
-import { FALLBACK_ACTIVITIES, FANSLY_LIVE_URL, ICONS, LINKS, MASCOT_IDLE, MASCOT_LEAVE, MASCOT_LIVE, MASCOT_SIT, MASCOT_THANKS, ROW_LINES, SOCIALS } from '../content/links'
+import { FALLBACK_ACTIVITIES, FANSLY_LIVE_URL, ICONS, LINKS, MASCOT_IDLE, MASCOT_LEAVE, MASCOT_LIVE, MASCOT_SIT, MASCOT_THANKS, ROW_LINES, type LinkItem } from '../content/links'
 import { trackLiveClick } from '../../components/FanslyLiveBanner'
 import type { useDiscord } from '../../hooks/useDiscord'
 import { anim, reducedMotion, wait } from '../lib/motion'
@@ -11,6 +11,7 @@ import { useRedeem } from './RedeemPopup'
 import { useArrival } from '../lib/useArrival'
 import { hush, say } from '../mascot/bubble'
 import { getPose, setPose, type Pose } from '../mascot/director'
+import { gagPose } from '../mascot/flags'
 import { isHolder, mascotOn, onMascotOn } from '../mascot/presence'
 import { markTrip, rememberedLine } from '../mascot/trip'
 import { pickVariant } from '../mascot/variant'
@@ -19,6 +20,11 @@ import '../styles/sections/links.css'
 const RING: Record<string, string> = { online: '#3ba55d', idle: '#faa61a', dnd: '#ed4245' }
 const STATUS_WORD: Record<string, string> = { online: 'online', idle: 'idle', dnd: 'do not disturb', offline: 'offline' }
 const EXT = { target: '_blank', rel: 'noopener noreferrer' } as const
+const FEAT = LINKS.find((l) => l.featured) ?? LINKS[0]
+const REST = LINKS.filter((l) => l !== FEAT)
+/** Poses she holds while pointing at a row; anything else is left alone when the cursor leaves. */
+const POINTING: Pose[] = ['reachRow', 'cheekyCover', 'blush', 'holdCup']
+const LIVE_LINE = "she's live! that one ♡"
 
 const Icon = ({ k }: { k: string }) => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -44,6 +50,7 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
   const root = useRef<HTMLElement>(null)
   const head = useRef<HTMLHeadingElement>(null)
   const slotEl = useRef<HTMLElement>(null)
+  const cord = useRef<SVGSVGElement>(null)
   const { here, cancel } = useArrival('links', slotEl, { line: () => rememberedLine('links') })
   const [v, setV] = useState<number | null>(null)
   const [on, setOn] = useState(false)
@@ -69,6 +76,8 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
   const [cap, setCap] = useState(MASCOT_IDLE)
   const [pfp, setPfp] = useState('/images/logo-1024.webp')
   const [pa, setPa] = useState(0)
+  // Visible at all: the presence ticker only runs while the section is near the viewport.
+  const [near, setNear] = useState(false)
   // Background rotation: starts only once the section is near the viewport; reduced motion keeps one still image.
   const [bgOn, setBgOn] = useState(false)
   const [bi, setBi] = useState(0)
@@ -78,6 +87,7 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
   const items = data ? lines(data.activities, data.spotify) : FALLBACK_ACTIVITIES
   // Presence needs live Lanyard data; hidden while it is unreachable.
   const showPresence = !error && !!data
+  const ring = (status && RING[status]) || '#747f8d'
 
   useEffect(() => {
     setV(pickVariant('links', 3))
@@ -87,11 +97,14 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
 
   useEffect(() => {
     const el = root.current
-    if (!el || !images.length) return
-    const io = new IntersectionObserver((es) => es.forEach((x) => x.isIntersecting && setBgOn(true)), { rootMargin: '600px 0px' })
+    if (!el) return
+    const io = new IntersectionObserver((es) => es.forEach((x) => {
+      setNear(x.isIntersecting)
+      if (x.isIntersecting) setBgOn(true)
+    }), { rootMargin: '600px 0px' })
     io.observe(el)
     return () => io.disconnect()
-  }, [images.length])
+  }, [])
   useEffect(() => {
     if (!bgOn || !images.length) return
     setBseen((s) => {
@@ -102,29 +115,54 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
     })
   }, [bgOn, bi, images.length])
   useEffect(() => {
-    if (!bgOn || images.length < 2 || reducedMotion()) return
+    if (!bgOn || !near || images.length < 2 || reducedMotion()) return
     const t = setInterval(() => setBi((k) => (k + 1) % images.length), 5000)
     return () => clearInterval(t)
-  }, [bgOn, images.length])
+  }, [bgOn, near, images.length])
 
   const acts = () => here && !!cancel && mascotOn() && !reducedMotion() && matchMedia('(min-width:768px)').matches
   const actsRef = useRef(acts)
   actsRef.current = acts
+  const isLiveRef = useRef(isLive)
+  isLiveRef.current = isLive
+
+  /** Moves her slot (variant 0) level with the row she is pointing at. */
+  const aim = (el: Element) => {
+    const sec = root.current
+    if (!sec || vv) return
+    const ar = el.getBoundingClientRect()
+    const sr = sec.getBoundingClientRect()
+    setMTop(`${Math.max(0, Math.min(ar.top - sr.top + ar.height / 2 - 150, sr.height - 440 - 16))}px`) // full body: keep her feet inside the section (a bust faded at the waist read as cut off)
+  }
 
   // A new stay starts with nothing opened; leaving mid-act drops the pose and the bubble.
   useEffect(() => {
     opened.current = false
     if (!cancel) return
-    // The cursor may already rest on a row when she arrives (no mouseenter will fire): pick it up once she settles.
+    // Once she settles: the row under the cursor wins (no mouseenter fires for it); otherwise, when the stream is on, she points at it.
     const sig = cancel
     const t = window.setTimeout(() => {
-      const row = root.current?.querySelector('.list .lk:hover')
-      const key = LINKS.find((l) => row?.getAttribute('href') === hrefOf(l.key, l.href))?.key
-      if (key && !sig.aborted && actsRef.current() && getPose() === 'idle') reachFor(key)
+      if (sig.aborted || !actsRef.current() || getPose() !== 'idle') return
+      const row = root.current?.querySelector('.lk:hover')
+      const key = LINKS.find((l) => row?.getAttribute('data-k') === l.key)?.key
+      if (key) return reachFor(key)
+      const feat = root.current?.querySelector('.hot')
+      if (!isLiveRef.current || !feat) return
+      const my = ++acting.current
+      aim(feat)
+      setReach(FEAT.key)
+      gagPose('links:hover', 'reachRow')
+      say(LIVE_LINE)
+      wait(2600).then(() => {
+        if (acting.current !== my || sig.aborted) return
+        setReach((r) => (r === FEAT.key ? null : r))
+        if (getPose() === 'reachRow') setPose('idle')
+      })
     }, 1800)
     const stop = () => {
       acting.current++
       setReach(null)
+      cord.current?.removeAttribute('data-on')
       if (!isHolder('links')) return
       setPose('idle')
       hush()
@@ -134,6 +172,8 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
       clearTimeout(t)
       cancel.removeEventListener('abort', stop)
     }
+    // reachFor/aim read refs and stable setters only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cancel])
 
   // The visitor comes back from a link she delivered them to.
@@ -144,7 +184,7 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
       opened.current = false
       left.current = false
       const my = ++acting.current
-      setPose('backAlready')
+      gagPose('links:back', 'backAlready')
       say('back already?')
       wait(2200).then(() => acting.current === my && !cancel.aborted && getPose() === 'backAlready' && setPose('idle'))
     }
@@ -161,27 +201,6 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
       window.removeEventListener('focus', focus)
     }
   }, [cancel])
-
-  // End of the page: when the last row is in view she sits and waves.
-  useEffect(() => {
-    if (!here) return
-    const last = root.current?.querySelector('.list > div:last-child .lk')
-    if (!last) return
-    let inView = false
-    const io = new IntersectionObserver((es) => { inView = es[es.length - 1].isIntersecting }, { threshold: 0.6 })
-    io.observe(last)
-    // Re-checked on a tick so she settles into the wave once any other act has finished.
-    const tick = setInterval(() => {
-      const p = getPose()
-      if (inView && actsRef.current() && p === 'idle' && !reachRef.current) setPose('sitWave')
-      else if (!inView && p === 'sitWave') setPose('idle')
-    }, 500)
-    return () => {
-      io.disconnect()
-      clearInterval(tick)
-      if (getPose() === 'sitWave') setPose('idle')
-    }
-  }, [here])
 
   useEffect(() => {
     const el = head.current
@@ -202,14 +221,14 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
     }
   }, [avatarUrl])
 
-  // Rotating presence line.
+  // Rotating presence line (only while the section is near the screen).
   const n = items.length
   useEffect(() => {
-    setPa(0)
-    if (n < 2) return
+    if (n < 2 || !near) return
     const t = setInterval(() => setPa((p) => (p + 1) % n), 2600)
     return () => clearInterval(t)
-  }, [n])
+  }, [n, near])
+  const pi = n ? pa % n : 0
 
   const hrefOf = (key: string, href: string) => (key === 'Fansly' && isLive ? liveUrl : href)
 
@@ -217,14 +236,48 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
   const reachFor = (key: string) => {
     if (!actsRef.current()) return
     const r = ROW_LINES[key]
+    acting.current++
     setReach(key)
-    setPose(r?.pose ?? 'reachRow')
-    if (r) say(r.line)
+    gagPose('links:hover', r?.pose ?? 'reachRow')
+    if (r) say(key === 'Fansly' && isLiveRef.current ? LIVE_LINE : r.line)
   }
   const unreach = () => {
     setReach(null)
-    const p = getPose()
-    if (p === 'reachRow' || p === 'cheekyCover' || p === 'blush' || p === 'holdCup') setPose('idle')
+    if (POINTING.includes(getPose())) setPose('idle')
+  }
+
+  /** The cord: from her hand to the row's jack, drawn while she pulls it, plugged in as the row lights up. */
+  const plug = (el: HTMLElement, my: number) => {
+    const svg = cord.current
+    const sec = root.current
+    const slot = slotEl.current
+    if (!svg || !sec || !slot) return
+    const sr = sec.getBoundingClientRect()
+    const mr = slot.getBoundingClientRect()
+    const jr = (el.querySelector('.jack') ?? el).getBoundingClientRect()
+    const tx = jr.left + jr.width / 2 - sr.left
+    const ty = jr.top + jr.height / 2 - sr.top
+    const toRight = tx > mr.left + mr.width / 2 - sr.left
+    const hx = mr.left - sr.left + mr.width * (toRight ? 0.66 : 0.34)
+    const hy = mr.top - sr.top + mr.height * 0.6
+    const sag = 90 + Math.abs(tx - hx) * 0.18
+    const d = `M${hx},${hy} C${hx + (tx - hx) * 0.25},${Math.max(hy, ty) + sag} ${tx - (tx - hx) * 0.25},${Math.max(hy, ty) + sag} ${tx},${ty}`
+    const path = svg.querySelector('path')
+    const tip = svg.querySelector('circle')
+    if (!path || !tip) return
+    path.setAttribute('d', d)
+    tip.setAttribute('cx', String(tx))
+    tip.setAttribute('cy', String(ty))
+    svg.style.setProperty('--ac', el.style.getPropertyValue('--ac') || 'var(--pink)')
+    svg.setAttribute('data-on', '')
+    path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 650, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' })
+    tip.animate([{ opacity: 0, transform: 'scale(0)' }, { opacity: 1, transform: 'scale(1.5)', offset: 0.6 }, { opacity: 1, transform: 'scale(1)' }], { duration: 380, delay: 620, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'both' })
+    wait(650).then(() => {
+      if (acting.current !== my) return
+      el.setAttribute('data-glow', '')
+      wait(600).then(() => el.removeAttribute('data-glow'))
+    })
+    wait(1500).then(() => acting.current === my && svg.removeAttribute('data-on'))
   }
 
   /** The throw: she delivers the visitor to the row they picked. Runs after window.open / the anchor, never before. */
@@ -236,22 +289,15 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
     const sig = cancel
     if (!sig || !actsRef.current()) return
     const my = ++acting.current
-    const pose: Pose = (['plugCord', 'paperPlane', 'footFlick'] as const)[v ?? 0]
-    setPose(pose)
-    if (v === 0 && el) {
-      el.setAttribute('data-glow', '')
-      wait(600).then(() => el.removeAttribute('data-glow'))
-    }
-    wait(1400).then(() => acting.current === my && !sig.aborted && getPose() === pose && setPose('idle'))
+    // Into the live stream she sends you off on a paper plane; everything else gets plugged in.
+    const pose: Pose = key === 'Fansly' && isLiveRef.current ? 'paperPlane' : 'plugCord'
+    gagPose('links:click', pose)
+    if (pose === 'plugCord' && el) plug(el, my)
+    wait(pose === 'paperPlane' ? 2500 : 1500).then(() => acting.current === my && !sig.aborted && getPose() === pose && setPose('idle'))
   }
 
   const hover = (e: { currentTarget: HTMLElement }, text: string) => {
-    const sec = root.current
-    if (sec && !vv) {
-      const ar = e.currentTarget.getBoundingClientRect()
-      const sr = sec.getBoundingClientRect()
-      setMTop(`${ar.top - sr.top + ar.height / 2 - 165}px`)
-    }
+    aim(e.currentTarget)
     setCap(text)
   }
 
@@ -265,7 +311,7 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
       return
     }
     if (!reducedMotion()) {
-      anim(e.currentTarget, [{ transform: 'translateX(10px)' }, { transform: 'translateX(10px) scale(.96)' }, { transform: 'translateX(10px)' }], { duration: 250 })
+      anim(e.currentTarget, [{ scale: '1' }, { scale: '.96' }, { scale: '1' }], { duration: 250 })
     }
     setCap(MASCOT_LEAVE)
     deliver(key, e.currentTarget)
@@ -277,8 +323,22 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
     setCap(next ? MASCOT_LIVE : MASCOT_SIT)
   }
 
+  /** Shared row wiring: hover/focus point her at it, leaving drops the point, click counts and delivers. */
+  const rowProps = (l: LinkItem) => ({
+    href: hrefOf(l.key, l.href),
+    'data-k': l.key,
+    'data-reach': reach === l.key ? '' : undefined,
+    style: { '--ac': l.color } as CSSProperties,
+    onMouseEnter: (e: { currentTarget: HTMLElement }) => { hover(e, l.mascot); reachFor(l.key) },
+    onFocus: (e: { currentTarget: HTMLElement }) => { hover(e, l.mascot); reachFor(l.key) },
+    onMouseLeave: unreach,
+    onBlur: unreach,
+    onClick: (e: MouseEvent<HTMLAnchorElement>) => { countLive(l.key); click(e, l.key, l.confirm) },
+    ...EXT,
+  })
+
   return (
-    <section id="links" ref={root} className={isLive ? 'islive' : undefined} data-v={v ?? undefined} data-on={on ? '' : undefined}>
+    <section id="links" ref={root} className={isLive ? 'islive' : undefined} data-v={v ?? undefined} data-on={on ? '' : undefined} data-near={near ? '' : undefined}>
       {images.length > 0 && (
         <div className="lbg" aria-hidden="true">
           {images.map((src, i) => (
@@ -286,7 +346,6 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
           ))}
         </div>
       )}
-      <span className="bigword">links</span>
       <h2 className={split ? 'split in' : 'split'} ref={head} aria-label="links">
         {[...'links'].map((ch, i) => (
           <span className="ch" key={i} aria-hidden="true">
@@ -294,7 +353,7 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
           </span>
         ))}
       </h2>
-      <div className="prof glass" style={{ '--lpfp': `url(${pfp})`, '--lst': (status && RING[status]) || (status ? '#747f8d' : '#3ba55d') } as CSSProperties}>
+      <div className="prof glass" style={{ '--lpfp': `url(${pfp})`, '--lst': showPresence ? ring : '#747f8d' } as CSSProperties}>
         <div className="top">
           <div className="pfp"><i /></div>
           <div>
@@ -303,26 +362,32 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
           </div>
         </div>
         <p className="bio">hey i&apos;m reokiy, your lewd dumb elf ♡<br />check out my links :3</p>
-        <a className="live" href={liveUrl} onClick={() => { if (live.isLive) trackLiveClick(null) }} {...EXT}><span className="dot" />LIVE on Fansly right now · watch →</a>
-        {showPresence && (
-          <div className="presence">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.Discord} /></svg>
-            <span><span style={{ opacity: 0.7 }}>{STATUS_WORD[status ?? 'online']}{items.length ? ' · ' : ''}</span></span>
-            {items.length > 0 && (
-              <span className="act">
-                <span id="pact" style={{ transform: `translateY(${-pa * 1.4}em)` }}>
-                  {items.map((t, i) => <b key={i}>{t}</b>)}
-                </span>
-              </span>
+        <div className="now" aria-live="polite">
+          <div className="st">
+            <i className="dot" aria-hidden="true" />
+            <span className="k">stream</span>
+            {isLive ? (
+              <a className="v live" href={liveUrl} onClick={() => countLive('Fansly')} {...EXT}>live on fansly · watch →</a>
+            ) : (
+              <span className="v">offline · back soon ♡</span>
             )}
           </div>
-        )}
-        <div className="socials" id="socials">
-          {SOCIALS.map((s) => (
-            <a key={s.key} className="glass" href={hrefOf(s.key, s.href)} title={s.label} aria-label={s.label} style={{ '--ac': s.color } as CSSProperties} onClick={() => countLive(s.key)} {...EXT}>
-              <Icon k={s.key} />
-            </a>
-          ))}
+          {showPresence && (
+            <div className="dc" style={{ '--dot': ring } as CSSProperties}>
+              <i className="dot" aria-hidden="true" />
+              <span className="k">discord</span>
+              <span className="v">
+                <span className="w">{STATUS_WORD[status ?? 'offline']}</span>
+                {n > 0 && (
+                  <span className="act">
+                    <span style={{ transform: `translateY(${-pi * 1.4}em)` }}>
+                      {items.map((t, i) => <b key={i} aria-hidden={i !== pi}>{t}</b>)}
+                    </span>
+                  </span>
+                )}
+              </span>
+            </div>
+          )}
         </div>
         {mockup && (
           <button className="demo" id="livedemo" type="button" onClick={toggleDemo}>
@@ -330,63 +395,68 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
           </button>
         )}
       </div>
-      <div className="list" id="list">
-        {LINKS.map((l) => (
-          <div key={l.key} style={{ display: 'contents' }}>
-            <a
-              className={`lk glass${l.featured ? ' feat' : ''}${l.key === 'Fansly' ? ' fansly' : ''}`}
-              href={hrefOf(l.key, l.href)}
-              style={{ '--ac': l.color } as CSSProperties}
-              aria-expanded={l.confirm ? confirmOpen : undefined}
-              data-reach={reach === l.key ? '' : undefined}
-              onMouseEnter={(e) => { hover(e, l.mascot); reachFor(l.key) }}
-              onFocus={(e) => { hover(e, l.mascot); reachFor(l.key) }}
-              onMouseLeave={unreach}
-              onBlur={unreach}
-              onClick={(e) => { countLive(l.key); click(e, l.key, l.confirm) }}
-              {...EXT}
-            >
-              <span className="ic"><Icon k={l.key} /></span>
-              <span>
-                <b>{l.label}{l.featured && <span className="chip18">18+</span>}</b>
-                <small>{l.sub}</small>
-              </span>
-              <span className="ar" aria-hidden="true">↗</span>
-            </a>
-            {l.confirm && (
-              <div className={confirmOpen ? 'confirm on' : 'confirm'} inert={!confirmOpen}>
-                <div>
-                  <div className="in glass">
-                    <span>{l.confirm}</span>
-                    <span>
-                      <button className="no" type="button" onClick={() => setConfirmOpen(false)}>cancel</button>
-                      <button
-                        className="go"
-                        type="button"
-                        onClick={() => {
-                          setConfirmOpen(false)
-                          setCap(MASCOT_THANKS)
-                          window.open(l.href, '_blank', 'noopener,noreferrer')
-                          deliver(l.key, root.current?.querySelector(`.list .lk[href="${l.href}"]`) as HTMLElement | null)
-                        }}
-                      >
-                        continue →
-                      </button>
-                    </span>
+      <div className="col">
+        <a className="lk hot" {...rowProps(FEAT)}>
+          <span className="jack" aria-hidden="true" />
+          <span className="tx">
+            <span className="kk">{isLive ? <><i className="ping" aria-hidden="true" />live now</> : <>main stage · <span className="chip18">18+</span></>}</span>
+            <b>{FEAT.label}</b>
+            <small>{isLive ? "i'm on right now, come watch ♡" : FEAT.sub}</small>
+          </span>
+          <span className="big" aria-hidden="true"><Icon k={FEAT.key} /></span>
+          <span className="ar" aria-hidden="true">↗</span>
+        </a>
+        <div className="list glass" id="list">
+          {REST.map((l) => (
+            <div key={l.key} style={{ display: 'contents' }}>
+              <a className="lk" aria-expanded={l.confirm ? confirmOpen : undefined} {...rowProps(l)}>
+                <span className="jack" aria-hidden="true" />
+                <span className="ic"><Icon k={l.key} /></span>
+                <span className="tx">
+                  <b>{l.label}{l.confirm && <span className="chip18">18+</span>}</b>
+                  <small>{l.sub}</small>
+                </span>
+                <span className="ar" aria-hidden="true">↗</span>
+              </a>
+              {l.confirm && (
+                <div className={confirmOpen ? 'confirm on' : 'confirm'} inert={!confirmOpen}>
+                  <div>
+                    <div className="in">
+                      <span>{l.confirm}</span>
+                      <span>
+                        <button className="no" type="button" onClick={() => setConfirmOpen(false)}>cancel</button>
+                        <button
+                          className="go"
+                          type="button"
+                          onClick={() => {
+                            setConfirmOpen(false)
+                            setCap(MASCOT_THANKS)
+                            window.open(l.href, '_blank', 'noopener,noreferrer')
+                            deliver(l.key, root.current?.querySelector(`.list .lk[data-k="${l.key}"]`) as HTMLElement | null)
+                          }}
+                        >
+                          continue →
+                        </button>
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
-        ))}
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="tickets">
+          <button className="tk red" type="button" onClick={(e) => redeem.open(e.currentTarget)}>
+            <span>redeem<small>got a code?</small></span>
+            <span className="n">✦</span>
+          </button>
+        </div>
       </div>
-      <div className="tickets">
-        <button className="tk red" type="button" onClick={(e) => redeem.open(e.currentTarget)}>
-          <span>redeem<small>got a code?</small></span>
-          <span className="n">✦</span>
-        </button>
-      </div>
-      <MascotSlot id="lm" slotRef={slotEl} w={vv === 2 ? 240 : 310} h={vv === 2 ? 470 : 330} shot={vv === 2 ? 'full' : 'bust'} fade={vv === 2 ? undefined : 'bottom'} label="mascot" caption={cap} style={vv ? undefined : { left: 'calc(41.6vw - 224px)', top: mTop }} />
+      <svg className="cord" ref={cord} aria-hidden="true">
+        <path pathLength={1} />
+        <circle r="7" />
+      </svg>
+      <MascotSlot id="lm" slotRef={slotEl} w={vv === 0 ? 220 : 240} h={vv === 0 ? 440 : 470} shot="full" label="mascot" caption={cap} style={vv ? undefined : { left: 'calc(41.6vw - 190px)', top: mTop }} />
     </section>
   )
 }

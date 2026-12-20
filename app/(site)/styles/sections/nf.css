@@ -1,7 +1,7 @@
 /* 404 · lost & found. Every selector under #nf, keyframes nf- */
-#nf{min-height:100vh;background:var(--milk);color:var(--ink);font-family:var(--fb);position:relative;overflow:hidden}
+#nf{min-height:100vh;min-height:100svh;background:var(--milk);color:var(--ink);font-family:var(--fb);position:relative;overflow:hidden}
 #nf .nflogo{position:absolute;top:24px;left:28px;font:900 26px var(--fd);letter-spacing:-.04em;color:var(--ink);text-decoration:none;z-index:2}
-#nf .nfwrap{min-height:100vh;display:grid;grid-template-columns:1.25fr 1fr;align-items:center;gap:4vw;padding:110px 6vw 70px;position:relative}
+#nf .nfwrap{min-height:100vh;min-height:100svh;display:grid;grid-template-columns:1.25fr 1fr;align-items:center;gap:4vw;padding:110px 6vw 70px;position:relative}
 #nf .nfnum{display:flex;align-items:center;font:900 clamp(160px,22vw,360px)/.8 var(--fd);letter-spacing:-.08em;color:var(--pink);user-select:none}
 [data-theme=light] #nf .nfnum{color:var(--ink)}
 #nf .nfnum>span{display:inline-block;animation:nf-drop .9s var(--back) both}

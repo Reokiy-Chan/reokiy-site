@@ -12,9 +12,8 @@ export const runtime = 'nodejs'
 
 /** everyone who entered a raffle or ordered a commission, with the stats the card shows */
 export async function GET(req: NextRequest) {
-  const s = await gate(req)
+  const [s, raffles, orders, blacklist, banned, notes] = await Promise.all([gate(req), listRaffles(), listOrders(), getGlobalBlacklist(), store.hgetall<Ban>('banned'), store.hgetall<string>('people-notes')])
   if (!('uid' in s)) return s
-  const [raffles, orders, blacklist, banned, notes] = await Promise.all([listRaffles(), listOrders(), getGlobalBlacklist(), store.hgetall<Ban>('banned'), store.hgetall<string>('people-notes')])
   return reply({ people: buildPeople({ raffles, orders, blacklist, banned, notes }) })
 }
 

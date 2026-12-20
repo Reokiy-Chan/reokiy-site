@@ -1,5 +1,11 @@
 /* commissions landing: everything scoped under .ck */
-.ck{background:var(--milk);color:var(--ink);font-family:var(--fb),'Onest',sans-serif;min-height:100vh;overflow-x:clip}
+.ck{background:var(--milk);color:var(--ink);font-family:var(--fb),'Onest',sans-serif;min-height:100vh;min-height:100svh;overflow-x:clip}
+/* the order form's own palette (configurator, order sheets, order popup). Dark: the night panel it always was.
+   Light: a warm paper sheet with wine ink; the accent deepens to raspberry so pink text stays legible on it */
+.ck{--cf-bg:#14040f;--cf-i:253 232 239;--cf-ok:#9be3a8;--cf-bad:#ff8fa3;--cf-bad2:#ffb3c0;--cf-sheet:#1e0816;--cf-glass:20 4 15;--cf-sh:0 0 0;--cf-veil:rgba(12,0,16,.86);--cf-scheme:dark;--cf-warn:#f2c879}
+[data-theme=light] .ck{--cf-bg:#fffafc;--cf-i:43 6 19;--cf-ok:#17703f;--cf-bad:#b0102e;--cf-bad2:#a30f2b;--cf-sheet:#fff;--cf-glass:255 247 250;--cf-sh:150 60 90;--cf-veil:rgba(250,222,232,.8);--cf-scheme:light;--cf-warn:#8a5300}
+[data-theme=light] .ck :is(.cfg,.opop){--pink:#c43d68}
+[data-theme=light] .ck .cfg:not(.opbody){box-shadow:0 0 0 1px rgba(107,0,16,.1),0 50px 110px -40px rgba(107,0,16,.4)}
 .ck .cknav{position:fixed;top:16px;left:50%;translate:-50% 0;z-index:90;display:flex;align-items:center;gap:2px;padding:6px;border-radius:999px}
 .ck .cknav .logo{font:900 18px var(--fd);letter-spacing:-.04em;padding:0 14px 0 10px;white-space:nowrap}
 .ck .cknav .logo b{font-weight:500;opacity:.6}
@@ -16,7 +22,7 @@
 .ck .btnp:hover{transform:translateY(-3px) rotate(-1deg);box-shadow:0 11px 0 var(--wine)}
 .ck .btnp:active{transform:translateY(5px);box-shadow:0 3px 0 var(--wine)}
 .ck .ghost{font:700 16px var(--fd);color:var(--ink);text-decoration:none;border-bottom:2px solid var(--pink);padding-bottom:2px}
-.ck .split .ch{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em;margin-bottom:-.08em}
+.ck .split .ch{display:inline-block;overflow:hidden;vertical-align:top;padding:0 .08em .08em 0;margin:0 -.08em -.08em 0}
 .ck .split .ch i{display:inline-block;font-style:normal;transform:translateY(105%) rotate(6deg);transition:transform 1s var(--expo)}
 .ck .split.in .ch i{transform:none}
 .ck .pill{display:inline-flex;align-items:center;gap:8px;border:2px solid var(--pink);border-radius:999px;padding:8px 16px;font:600 14px var(--fb)}
@@ -26,3 +32,13 @@
 .ck .m{position:absolute}
 @media (prefers-reduced-motion:reduce){.ck *{animation:none!important;transition:none!important}.ck .split .ch i{transform:none}}
 @media (max-width:767px){.ck .cknav a:not(.dc){display:none}.ck .cknav .logo b{display:none}}
+
+/* the terms sheet: the tos page inside a dialog (see TermsSheet.tsx) */
+.termsheet{position:fixed;inset:0;z-index:9500;display:grid;place-items:center;padding:3vh 3vw;background:rgba(8,2,6,.62);backdrop-filter:blur(6px);overscroll-behavior:contain;animation:ck-ts-in .25s ease both}
+.termsheet .tsbox{position:relative;width:min(1100px,100%);height:min(900px,100%);border-radius:22px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.55);background:var(--milk,#12030c)}
+.termsheet iframe{display:block;width:100%;height:100%;border:0;background:transparent;color-scheme:normal}
+.termsheet .tsx{position:absolute;top:12px;right:14px;z-index:2;width:38px;height:38px;border-radius:50%;font:700 22px/1 system-ui;background:rgba(0,0,0,.45);color:#fff;border:0;cursor:pointer}
+@keyframes ck-ts-in{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.termsheet{animation:none}}
+
+body.ck-noscroll{overflow:hidden}

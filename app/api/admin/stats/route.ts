@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { gate } from '@/app/lib/admin-guard'
 import { getSession } from '@/app/lib/auth'
 import { readVisits, computeStats } from '@/app/lib/data'
 import { listRaffles } from '@/app/lib/raffles'
@@ -7,10 +8,8 @@ import { listCodes } from '@/app/lib/codes'
 export const dynamic = 'force-dynamic'
 
 export async function GET(request: NextRequest) {
-  const session = await getSession(request)
-  if (!session || session.setup) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const session = await gate(request)
+  if (session instanceof NextResponse) return session
   const [{ visits }, raffles, codes] = await Promise.all([
     readVisits(),
     listRaffles(),
@@ -29,7 +28,7 @@ export async function GET(request: NextRequest) {
   const totalCodes = codes.length
   const redeemedCodes = codes.filter(c => c.used || (c.useCount ?? 0) > 0).length
   const availableCodes = totalCodes - redeemedCodes
-  const byType = ['link', 'text', 'image', 'fansly'].map(t => ({
+  const byType = ['link', 'text', 'image', 'fansly', 'vrcplus'].map(t => ({
     type: t,
     count: codes.filter(c => c.rewardType === t).length,
   })).filter(t => t.count > 0)

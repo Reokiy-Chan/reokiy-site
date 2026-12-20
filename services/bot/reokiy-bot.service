@@ -1,0 +1,16 @@
+# systemd unit for the VM: copy to /etc/systemd/system/, then `systemctl enable --now reokiy-bot`
+[Unit]
+Description=reokiy commissions discord bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/reokiy-bot
+EnvironmentFile=/opt/reokiy-bot/.env
+ExecStart=/usr/bin/node index.mjs
+Restart=always
+RestartSec=5
+User=reokiy
+
+[Install]
+WantedBy=multi-user.target

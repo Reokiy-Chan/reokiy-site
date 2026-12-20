@@ -26,6 +26,17 @@ export default function MascotLayer({ ready, lite }: { ready: boolean; lite?: bo
   const canvas = useRef<HTMLCanvasElement>(null)
   const failed = useRef(false)
 
+  // CPU: infinite CSS animations of sections far off screen keep costing style + paint work (Firefox most). Pause them until the section is near the viewport.
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver((es) => es.forEach((e) => { const t = e.target as HTMLElement; if (e.isIntersecting) delete t.dataset.off; else t.dataset.off = '1' }) /* visible = no attribute: base.css pauses anything with data-off="" too, which froze the on-screen sections */, { rootMargin: '300px 0px' })
+    const seen = new WeakSet<Element>()
+    const scan = () => document.querySelectorAll('section[id], footer, #hero').forEach((el) => { if (!seen.has(el)) { seen.add(el); io.observe(el) } })
+    scan()
+    const t = window.setInterval(scan, 3000) // sections mount late (loader, lazy content)
+    return () => { clearInterval(t); io.disconnect() }
+  }, [])
+
   useEffect(() => {
     if (!ready) return
     if (process.env.NEXT_PUBLIC_MASCOT === '0') return setLoad({ state: 'off' }) // NEXT_PUBLIC_MASCOT=0 is the kill switch

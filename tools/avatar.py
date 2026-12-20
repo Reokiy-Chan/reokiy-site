@@ -5,7 +5,7 @@ Usage (PowerShell, from the repo root):
   python tools/avatar.py copy "D:/Reo1/Airi Crimson" "D:/Reo1-spike"
   python tools/avatar.py build-webgl "D:/Reo1-spike" --unity "C:/Program Files/Unity/Hub/Editor/2022.3.22f1/Editor/Unity.exe" --scene Assets/WebSpike/Spike.unity --out public/lab/webgl
   python tools/avatar.py serve public/lab/webgl --port 3482
-  python -P tools/avatar.py publish --outfit serene [--src docs/avatar-spike/export-serene]   (skinned export -> public/mascot/<slug>/, <= 8 MB)
+  python -P tools/avatar.py publish --outfit serene [--src docs/avatar-spike/export-serene] [--qc]   (skinned export -> public/mascot/<slug>/, <= 8 MB; --qc: public/lab/qc/<slug>/ for review, not shipped)
 
 Rules: never touches the original project except to read it. `copy` skips top-level Library/Temp/Logs/.git only (nested folders named Library are real package code).
 `build-webgl` refuses to run on a folder that has a .git (the original projects are git repos), unless --force.
@@ -225,6 +225,211 @@ def lab(args):
 MASCOT_BUDGET = 8 * 2**20  # bytes, GLB + mats.json + tex/ together (mascot phase 1 budget)
 
 
+def bind_armatures(glb):
+    """The exported outfit/hair meshes can come with their own copy of the armature (Armature.1 ...) instead of the body's bones, so they ignore the body's animation and physbones.
+    Re-point every skin at the body's skeleton by bone name; bones the body does not have (hair strands, tail ...) are re-parented under the body bone their parent maps to.
+    Inverse bind matrices are rebuilt so the bind pose looks exactly as before: IBM' = inv(W_body) @ W_old @ IBM."""
+    import struct
+    import numpy as np
+    b = bytearray(pathlib.Path(glb).read_bytes())
+    n = struct.unpack_from("<I", b, 12)[0]
+    j = json.loads(bytes(b[20:20 + n]))
+    off = 20 + n + 8  # BIN payload
+    nodes = j["nodes"]
+    par = {c: i for i, x in enumerate(nodes) for c in x.get("children", [])}
+
+    def local(x):
+        if "matrix" in x:
+            return np.array(x["matrix"], dtype=np.float64).reshape(4, 4).T
+        t = np.array(x.get("translation", [0, 0, 0]), dtype=np.float64)
+        q = np.array(x.get("rotation", [0, 0, 0, 1]), dtype=np.float64)
+        sc = np.array(x.get("scale", [1, 1, 1]), dtype=np.float64)
+        qx, qy, qz, qw = q
+        r = np.array([[1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
+                      [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
+                      [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)]])
+        m = np.eye(4)
+        m[:3, :3] = r * sc
+        m[:3, 3] = t
+        return m
+    cache = {}
+
+    def world(i):
+        if i not in cache:
+            cache[i] = (world(par[i]) if i in par else np.eye(4)) @ local(nodes[i])
+        return cache[i]
+
+    skins = j.get("skins", [])
+    if len(skins) < 2:
+        return
+    ref = max(skins, key=lambda s: len(s["joints"]))
+    # the body skeleton = the skin whose root is a top-level "Armature" with Hips; fall back to the first skin
+    ref = skins[0]
+    bodymap = {nodes[k]["name"]: k for k in ref["joints"]}
+    bodyset = set(ref["joints"])
+    remap = {}
+
+    def mapnode(i):
+        if i in remap:
+            return remap[i]
+        nm = nodes[i]["name"]
+        if i in bodyset:
+            remap[i] = i
+        elif nm in bodymap:
+            remap[i] = bodymap[nm]
+        else:
+            remap[i] = None
+        return remap[i]
+    moved = 0
+    for sk in skins[1:]:
+        for k in sk["joints"]:
+            mapnode(k)
+    # extra bones: only the TOP of each extra chain is re-parented (under the body bone its old parent maps to); everything below keeps its parent,
+    # so spring chains (hair strands, laces, tails) stay chains and non-joint containers stay with them
+    for sk in skins[1:]:
+        for k in sk["joints"]:
+            if k in bodyset or (remap.get(k) is not None and remap[k] != k):
+                continue  # a body bone or a duplicate of one
+            top, a = k, par.get(k)
+            while a is not None and not (a in bodyset or (mapnode(a) is not None and mapnode(a) != a)):
+                top, a = a, par.get(a)
+            tgt = (a if a in bodyset else mapnode(a)) if a is not None else None
+            if tgt is None or tgt == par.get(top):
+                continue
+            wk = world(top)
+            old = par[top]
+            nodes[old]["children"].remove(top)
+            nodes[tgt].setdefault("children", []).append(top)
+            par[top] = tgt
+            nodes[top].pop("translation", None); nodes[top].pop("rotation", None); nodes[top].pop("scale", None)
+            nodes[top]["matrix"] = (np.linalg.inv(world(tgt)) @ wk).T.reshape(16).tolist()
+            moved += 1
+            cache.clear()
+    # rewrite skins
+    newbuf = {}
+    for sk in skins[1:]:
+        acc = j["accessors"][sk["inverseBindMatrices"]]
+        bv = j["bufferViews"][acc["bufferView"]]
+        o = off + bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
+        ibm = np.frombuffer(bytes(b[o:o + acc["count"] * 64]), dtype="<f4").reshape(-1, 4, 4).astype(np.float64)
+        newbuf[sk["inverseBindMatrices"]] = (o, ibm)
+    # (IBM math in column-vector convention: glTF stores column-major, numpy read gives the transpose)
+    for sk in skins[1:]:
+        o, ibm = newbuf[sk["inverseBindMatrices"]]
+        for ji, k in enumerate(sk["joints"]):
+            t = remap.get(k)
+            if t is None or t == k:
+                continue
+            m_old = ibm[ji].T  # real matrix
+            m_new = np.linalg.inv(world(t)) @ world(k) @ m_old
+            ibm[ji] = m_new.T
+        b[o:o + len(ibm) * 64] = ibm.astype("<f4").tobytes()
+        sk["joints"] = [remap[k] if remap.get(k) is not None else k for k in sk["joints"]]
+        sk["skeleton"] = ref.get("skeleton", sk.get("skeleton"))
+    js = json.dumps(j, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    js += b" " * (-len(js) % 4)
+    rest = bytes(b[20 + n:])
+    pathlib.Path(glb).write_bytes(struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(js) + len(rest)) + struct.pack("<I4s", len(js), b"JSON") + js + rest)
+    print(f"bind: {sum(1 for k, v in remap.items() if v is not None and v != k)} bones remapped onto the body skeleton, {moved} extra bones re-parented")
+
+
+def bend_nodes(glb, spec):
+    """--bend "nodeA,nodeB:deg": rotate those bones by deg about the world X axis, pivoting on their own position (their subtree follows).
+    Used to lay hanging parts (shoelaces) over the foot instead of straight down; the skinned mesh deforms with them."""
+    import struct
+    import numpy as np
+    names, deg = spec.rsplit(":", 1)
+    names = set(names.split(","))
+    a = np.radians(float(deg))
+    Rx = np.eye(4); Rx[1, 1] = np.cos(a); Rx[1, 2] = -np.sin(a); Rx[2, 1] = np.sin(a); Rx[2, 2] = np.cos(a)
+    b = pathlib.Path(glb).read_bytes()
+    n = struct.unpack_from("<I", b, 12)[0]
+    j = json.loads(b[20:20 + n])
+    nodes = j["nodes"]
+    par = {c: i for i, x in enumerate(nodes) for c in x.get("children", [])}
+
+    def local(x):
+        if "matrix" in x:
+            return np.array(x["matrix"], dtype=np.float64).reshape(4, 4).T
+        t = np.array(x.get("translation", [0, 0, 0]), dtype=np.float64)
+        qx, qy, qz, qw = x.get("rotation", [0, 0, 0, 1])
+        sc = np.array(x.get("scale", [1, 1, 1]), dtype=np.float64)
+        r = np.array([[1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
+                      [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
+                      [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)]])
+        m = np.eye(4); m[:3, :3] = r * sc; m[:3, 3] = t
+        return m
+    cache = {}
+
+    def world(i):
+        if i not in cache:
+            cache[i] = (world(par[i]) if i in par else np.eye(4)) @ local(nodes[i])
+        return cache[i]
+    done = []
+    for i, x in enumerate(nodes):
+        if x.get("name") in names:
+            w = world(i)
+            T = np.eye(4); T[:3, 3] = w[:3, 3]
+            Ti = np.eye(4); Ti[:3, 3] = -w[:3, 3]
+            wn = T @ Rx @ Ti @ w
+            pw = world(par[i]) if i in par else np.eye(4)
+            x.pop("translation", None); x.pop("rotation", None); x.pop("scale", None)
+            x["matrix"] = (np.linalg.inv(pw) @ wn).T.reshape(16).tolist()
+            done.append(x["name"])
+    js = json.dumps(j, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    js += b" " * (-len(js) % 4)
+    rest = b[20 + n:]
+    pathlib.Path(glb).write_bytes(struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(js) + len(rest)) + struct.pack("<I4s", len(js), b"JSON") + js + rest)
+    print("bend:", done, deg, "deg")
+
+
+def drop_nodes(glb, names):
+    """--drop: detach the meshes of nodes with these exact names (JSON rewrite only; gltf-transform's prune then removes what nothing uses)."""
+    import struct
+    b = pathlib.Path(glb).read_bytes()
+    n = struct.unpack_from("<I", b, 12)[0]
+    j = json.loads(b[20:20 + n])
+    hit = []
+    for m in j.get("meshes", []):  # "mat:<name>" removes every primitive that uses that material
+        for nm in [n[4:] for n in names if n.startswith("mat:")]:
+            keep = [pr for pr in m["primitives"] if j["materials"][pr["material"]].get("name") != nm] if all("material" in pr for pr in m["primitives"]) else m["primitives"]
+            if len(keep) != len(m["primitives"]) and keep:
+                hit.append("mat:" + nm)
+                m["primitives"] = keep
+    for node in j.get("nodes", []):
+        if node.get("name") in names and "mesh" in node:
+            hit.append(node["name"])
+            del node["mesh"]
+            node.pop("skin", None)
+    js = json.dumps(j, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    js += b" " * (-len(js) % 4)
+    rest = b[20 + n:]
+    pathlib.Path(glb).write_bytes(struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(js) + len(rest)) + struct.pack("<I4s", len(js), b"JSON") + js + rest)
+    print("dropped by --drop:", hit, "(not found: %s)" % sorted(set(names) - set(hit)) if set(names) - set(hit) else "")
+
+
+def strip_weightless(glb):
+    """A skinned mesh without WEIGHTS_0 (an export leftover such as 'Body all') makes three.js's GLTFLoader throw while parsing the whole model.
+    Detach those meshes from their nodes by rewriting the JSON chunk; the binary chunk is copied as it is."""
+    import struct
+    b = pathlib.Path(glb).read_bytes()
+    n = struct.unpack_from("<I", b, 12)[0]
+    j = json.loads(b[20:20 + n])
+    dropped = []
+    for node in j.get("nodes", []):
+        if "mesh" in node and "skin" in node and any("WEIGHTS_0" not in pr.get("attributes", {}) for pr in j["meshes"][node["mesh"]]["primitives"]):
+            dropped.append(node.get("name", "?"))
+            del node["mesh"], node["skin"]
+    if not dropped:
+        return
+    js = json.dumps(j, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    js += b" " * (-len(js) % 4)
+    rest = b[20 + n:]  # BIN chunk(s), already 4-aligned
+    out = struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(js) + len(rest)) + struct.pack("<I4s", len(js), b"JSON") + js + rest
+    pathlib.Path(glb).write_bytes(out)
+    print("dropped skinned meshes without weights:", dropped)
+
+
 def publish(args):
     """Optimise the skinned export (docs/avatar-spike/export-<slug>/: airi.glb, mats.json, tex/*.png) into public/mascot/<slug>/.
 
@@ -233,7 +438,7 @@ def publish(args):
     """
     from PIL import Image  # Pillow; Pillow lives in the user site-packages, which `python -I` hides; use `python -P` (no script-dir on sys.path)
     src = pathlib.Path(args.src or f"docs/avatar-spike/export-{args.outfit}")
-    dst = pathlib.Path("public/mascot") / args.outfit
+    dst = pathlib.Path("public/lab/qc" if args.qc else "public/mascot") / args.outfit  # --qc: review copy (gitignored, not shipped), nothing on the site points at it
     for f in ("airi.glb", "mats.json"):
         if not (src / f).is_file():
             sys.exit(f"missing {src / f} (run the WebSpikePrepare.ExportSkinned batchmode export first)")
@@ -246,23 +451,51 @@ def publish(args):
     import atexit
     atexit.register(shutil.rmtree, dst, True)
 
+    srcglb = src / "airi.glb"
+    if args.drop or args.bind or args.bend:
+        srcglb = dst / "pre.glb"
+        shutil.copy(src / "airi.glb", srcglb)
+        if args.drop:
+            drop_nodes(srcglb, args.drop.split(";"))
+        if args.bind:
+            bind_armatures(srcglb)
+        if args.bend:
+            bend_nodes(srcglb, args.bend)
+
     npx = shutil.which("npx.cmd") or shutil.which("npx") or "npx"
-    cmd = [npx, "--yes", "@gltf-transform/cli@4.3.0", "optimize", str(src / "airi.glb"), str(dst / "airi.glb"),
+    cmd = [npx, "--yes", "@gltf-transform/cli@4.3.0", "optimize", str(srcglb), str(dst / "airi.glb"),
            "--compress", "meshopt", "--texture-compress", "webp", "--texture-size", "1024",
            "--prune-attributes", "false", "--simplify", "false", "--join", "false", "--flatten", "false", "--palette", "false", "--instance", "false"]
     print(" ".join(cmd))
     if subprocess.run(cmd).returncode != 0:
         sys.exit("gltf-transform optimize failed")
 
+    strip_weightless(dst / "airi.glb")
+    if args.drop or args.bind or args.bend:
+        (dst / "pre.glb").unlink()
+
+    mats_src = json.loads((src / "mats.json").read_text(encoding="utf-8"))
+    if args.drop:  # forget the dropped renderers/materials, and (below) copy only the textures that are still referenced
+        dn = set(args.drop.split(";"))
+        mats_src = [m for m in mats_src if ("mat:" + m.get("name", "")) not in dn and any(r not in dn for r in m.get("renderers", [None]))]
+        for m in mats_src:
+            if "renderers" in m:
+                m["renderers"] = [r for r in m["renderers"] if r not in dn]
+    used = {pathlib.PurePosixPath(t).stem for t in re.findall(r'"tex": ?"([^"]+)"', json.dumps(mats_src, ensure_ascii=False))}
     n = 0
     for png in sorted((src / "tex").glob("*.png")):
+        if args.drop and png.stem not in used:
+            continue
         im = Image.open(png)
         im.load()
-        if max(im.size) > 1024:
-            im.thumbnail((1024, 1024), Image.LANCZOS)
+        # --slim: normal maps (the heaviest, and the least visible at web sizes) go to 512 px; everything else keeps 1024
+        is_normal = bool(re.search(r"normal|(^|_)norma?(_|$)|_N(_|\.|$)", png.stem, re.I))
+        cap = 512 if (args.slim and is_normal) else args.maxtex
+        if max(im.size) > cap:
+            im.thumbnail((cap, cap), Image.LANCZOS)
         if im.mode not in ("RGB", "RGBA"):
             im = im.convert("RGBA" if "A" in im.getbands() or "transparency" in im.info else "RGB")
-        im.save(dst / "tex" / (png.stem + ".webp"), "WEBP", quality=85, method=6)
+        im.save(dst / "tex" / (png.stem + ".webp"), "WEBP", quality=(78 if (args.slim and is_normal) else 85), method=6)
         n += 1
 
     def fix(o):
@@ -271,7 +504,7 @@ def publish(args):
         if isinstance(o, list):
             return [fix(v) for v in o]
         return o
-    mats = fix(json.loads((src / "mats.json").read_text(encoding="utf-8")))
+    mats = fix(mats_src)
     (dst / "mats.json").write_text(json.dumps(mats, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     missing = sorted({t for t in re.findall(r'"tex":"([^"]+)"', json.dumps(mats, ensure_ascii=False)) if not (dst / t).is_file()})
     if missing:
@@ -283,7 +516,9 @@ def publish(args):
         print(f"  {p.stat().st_size / 2**20:8.3f} MB  {p.relative_to(dst).as_posix()}")
     print(f"total {total / 2**20:.2f} MB in {len(files)} files ({n} textures) -> {final}  (budget {MASCOT_BUDGET / 2**20:.0f} MB)")
     if total > MASCOT_BUDGET:
-        sys.exit(1)
+        if not args.qc:
+            sys.exit(1)
+        print("OVER BUDGET (review copy written anyway; it cannot be published like this)")
     if final.exists():
         shutil.rmtree(final)
     dst.replace(final)
@@ -310,6 +545,12 @@ def main():
     p.set_defaults(fn=lab)
     p = sub.add_parser("publish", help="optimise a skinned export into public/mascot/<outfit>/ (GLB meshopt + WebP textures, <= 8 MB)")
     p.add_argument("--outfit", required=True); p.add_argument("--src", help="export dir (default docs/avatar-spike/export-<outfit>)")
+    p.add_argument("--slim", action="store_true", help="normal maps at 512 px / quality 78 (for outfits over the budget, e.g. santa)")
+    p.add_argument("--maxtex", type=int, default=1024, help="max texture side in px (default 1024; 768 or 512 to fit the budget)")
+    p.add_argument("--bend", help='bones to rotate about the world X axis, "nameA,nameB:deg" (e.g. shoelaces)')
+    p.add_argument("--bind", action="store_true", help="re-point outfit/hair skins that carry their own armature copy at the body skeleton")
+    p.add_argument("--drop", help="node names to detach, separated by ; (e.g. 'base|Plane;base|Body all')")
+    p.add_argument("--qc", action="store_true", help="write to public/lab/qc/<outfit> (review only, not shipped) instead of public/mascot/<outfit>")
     p.set_defaults(fn=publish)
     p = sub.add_parser("serve", help="serve a WebGL build with br/gz headers")
     p.add_argument("dir"); p.add_argument("--port", type=int, default=3482); p.add_argument("--cache", action="store_true", help="send max-age (needed to measure warm loads)")

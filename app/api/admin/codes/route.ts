@@ -1,20 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { gate } from '@/app/lib/admin-guard'
 import { getSession } from '@/app/lib/auth'
 import { listCodes, createCode, getCodeByString } from '@/app/lib/codes'
 import { appendAudit } from '@/app/lib/audit'
 import { parseCodeGame } from '@/app/lib/games'
 
 export async function GET(req: NextRequest) {
-  const session = await getSession(req)
-  if (!session || session.setup) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const codes = await listCodes()
+  // the read starts with the session check (nothing is sent unless the check passes): one round trip instead of two
+  const [session, codes] = await Promise.all([gate(req), listCodes()])
+  if (session instanceof NextResponse) return session
   codes.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   return NextResponse.json({ codes })
 }
 
 export async function POST(req: NextRequest) {
-  const session = await getSession(req)
-  if (!session || session.setup) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const session = await gate(req)
+  if (session instanceof NextResponse) return session
 
   const body = await req.json()
   const {
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest) {
     scratchTextColor, scratchAccentColor,
     scratchCardWidth, scratchCardHeight, scratchRevealThreshold,
     scratchDifficulty,
-    maxUses, discount, game,
+    maxUses, discount, game, plusMonths,
   } = body
 
   if (!code || !rewardType || (!rewardContent && rewardType !== 'discount')) {
@@ -63,6 +64,7 @@ export async function POST(req: NextRequest) {
     rewardContent: rewardContent || 'commission discount',
     rewardTitle,
     discount: parsedDiscount,
+    ...(rewardType === 'vrcplus' ? { plusMonths: Math.min(24, Math.max(1, Math.round(Number(plusMonths)) || 1)) } : {}),
     game: parsedGame,
     giftAnimation:      !!giftAnimation,
     giftStyle:          giftStyle === 'legacy' ? 'legacy' : 'modern',

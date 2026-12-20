@@ -1,5 +1,6 @@
 'use client'
 // One configurator field, drawn from its kind and look. The same controls the lab mockup had.
+import { openTerms } from './TermsSheet'
 import { useState, type CSSProperties } from 'react'
 import { sniff, LinkCard, eur } from './links'
 import { ideaBoothIds } from '../../../lib/commissions/price'
@@ -23,7 +24,7 @@ export default function FieldInput({ field: f, value: v, onChange, readOnly = fa
       {f.label}
       {f.required && f.hint ? <em className="req">{f.hint}</em> : f.kind === 'links' && f.hint ? <em className="req">{f.hint}</em> : null}
       {f.look === 'slots' && <small>{f.hint ? `${f.hint} · ` : ''}{tz()}</small>}
-      {f.id === 'license' && <a href="#license">read it</a>}
+      {f.id === 'license' && <a href="/c/tos#license" onClick={(e) => { e.preventDefault(); openTerms('license') }}>read it</a>}
     </span>
   )
   let body

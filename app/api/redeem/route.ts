@@ -9,6 +9,11 @@ import { geoFromHeaders, placeLabel } from '@/app/lib/geo'
 import { pseudonymizeIp } from '@/app/lib/data'
 import { resolveGame } from '@/app/lib/games'
 import { readSettings, attackRateLimit, getTrueClientIp } from '@/app/lib/settings'
+import { getCount, hit } from '@/app/lib/ratelimit'
+
+// Always-on brake against guessing codes: failed attempts per IP (Redis when configured, shared across instances; in-memory otherwise, per instance)
+const GUESS_MAX = 10
+const GUESS_WINDOW_SEC = 10 * 60
 
 export async function POST(req: NextRequest) {
   const settings = await readSettings()
@@ -19,6 +24,9 @@ export async function POST(req: NextRequest) {
     recordThreat(pseudonymizeIp(getTrueClientIp(req.headers)) ?? 'unknown', 'code guessing', geoFromHeaders(req.headers)).catch(() => {})
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
   }
+  const guessKey = `redeem:${getTrueClientIp(req.headers)}`
+  if ((await getCount(guessKey).catch(() => 0)) >= GUESS_MAX) return NextResponse.json({ error: 'Too many attempts, try again in a few minutes' }, { status: 429 })
+  const miss = () => { hit(guessKey, GUESS_WINDOW_SEC).catch(() => {}) }
   if (captchaRequired(req, settings.attackMode)) {
     return NextResponse.json({ error: 'Captcha required', captchaRequired: true }, { status: 403 })
   }
@@ -31,11 +39,13 @@ export async function POST(req: NextRequest) {
   const entry = await getCodeByString(code.trim())
 
   if (!entry) {
+    miss()
     return NextResponse.json({ error: 'Invalid code' }, { status: 404 })
   }
 
   // a gift code of a promotion that is off, not started or over
   if (promoBlocks((await getConfig()).promos ?? [], entry.code, Date.now())) {
+    miss()
     return NextResponse.json({ error: 'Invalid code' }, { status: 404 })
   }
 
@@ -48,15 +58,18 @@ export async function POST(req: NextRequest) {
   const maxUses = entry.maxUses === undefined ? 1 : entry.maxUses
   const useCount = entry.useCount ?? 0
   if (maxUses !== null && entry.used) {
+    miss()
     return NextResponse.json({ error: 'Code already used' }, { status: 410 })
   }
   // For unlimited (null) codes, never block. For finite: check count
   if (maxUses !== null && useCount >= maxUses) {
+    miss()
     return NextResponse.json({ error: 'Code already used' }, { status: 410 })
   }
 
   const ok = await consumeCode(entry.id)
   if (!ok) {
+    miss()
     return NextResponse.json({ error: 'Code already used' }, { status: 410 })
   }
 
@@ -69,6 +82,7 @@ export async function POST(req: NextRequest) {
     rewardType:        entry.rewardType,
     rewardContent:     entry.rewardContent,
     rewardTitle:       entry.rewardTitle ?? null,
+    plusMonths:        entry.plusMonths ?? null,
     // which minigame stages the reveal ('random' is drawn here; 'classic' = the gift box / scratch wrap below)
     game:              resolveGame(entry.game),
     // Gift box

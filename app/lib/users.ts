@@ -38,6 +38,7 @@ export interface AdminUser {
   passwordHash?: string       // set during first-time setup
   securityKeyHash?: string    // alternative login credential (Flipper-style key)
   otpHash?: string            // one-time password for first login (hashed)
+  otpAt?: number              // when it was issued (ms); it stops working after OTP_TTL_MS
   authMethod: 'password' | 'key' | 'webauthn'   // how they finished setup
   pendingSetup: boolean       // true until they set a password / key
   permissions: Permission[]   // 'admin' | 'owner' (root implicitly has all)
@@ -137,6 +138,7 @@ async function readAll(): Promise<AdminUser[]> {
 }
 
 async function writeOne(user: AdminUser): Promise<void> {
+  seen.delete(user.id)
   if (USE_KV) {
     const kv = await getRedis()
     await kv.hset(KV_KEY, { [user.id]: JSON.stringify(user) })
@@ -149,6 +151,7 @@ async function writeOne(user: AdminUser): Promise<void> {
 }
 
 async function removeOne(id: string): Promise<void> {
+  seen.delete(id)
   if (USE_KV) {
     const kv = await getRedis()
     await kv.hdel(KV_KEY, id)
@@ -175,8 +178,7 @@ async function getRootBcryptHash(): Promise<string | null> {
 export const MIN_PASSWORD_LENGTH = 12
 
 export async function ensureRoot(): Promise<AdminUser> {
-  const all = await readAll()
-  let root = all.find(u => u.id === ROOT_ID)
+  let root = await readOne(ROOT_ID)
   if (!root) {
     root = {
       id: ROOT_ID, username: 'root', name: 'Root', authMethod: 'password',
@@ -196,8 +198,22 @@ export async function listUsers(): Promise<AdminUser[]> {
   return all.sort((a, b) => (a.isRoot ? -1 : b.isRoot ? 1 : a.createdAt.localeCompare(b.createdAt)))
 }
 
+// One user by id: a single field read (not the whole hash) and a 10 s memo, because every admin request re-checks the session here.
+// Writes through this module clear the memo at once; another server instance sees a change within the TTL.
+const SEEN_TTL = 10_000
+const seen = new Map<string, { at: number; u: AdminUser | null }>()
+async function readOne(id: string): Promise<AdminUser | null> {
+  const hit = seen.get(id)
+  if (hit && Date.now() - hit.at < SEEN_TTL) return hit.u
+  let u: AdminUser | null
+  if (USE_KV) u = safeParse<AdminUser>(await (await getRedis()).hget(KV_KEY, id))
+  else u = fsRead().find(x => x.id === id) ?? null
+  seen.set(id, { at: Date.now(), u })
+  return u
+}
+
 export async function getUser(id: string): Promise<AdminUser | null> {
-  return (await readAll()).find(u => u.id === id) ?? null
+  return readOne(id)
 }
 
 export async function getUserByUsername(username: string): Promise<AdminUser | null> {
@@ -220,6 +236,9 @@ export function genSecurityKey(): string {
   return genCode(5, 4)
 }
 
+/** A one-time password works for 24 hours; an owner can issue a new one. (No otpAt = issued before this existed: no expiry.) */
+export const OTP_TTL_MS = 24 * 60 * 60 * 1000
+
 export async function createUser(
   input: { username: string; name: string; avatar?: string; permissions: Permission[]; createdBy?: string }
 ): Promise<{ ok: boolean; user?: AdminUser; otp?: string; error?: string }> {
@@ -230,13 +249,14 @@ export async function createUser(
   if (username === 'root') return { ok: false, error: 'Reserved username' }
   if (await getUserByUsername(username)) return { ok: false, error: 'Username already taken' }
 
-  const otp = genCode(2, 4)
+  const otp = genCode(3, 4) // 12 symbols of 32 = 60 bits
   const user: AdminUser = {
     id: crypto.randomUUID(),
     username,
     name: input.name.trim() || username,
     avatar: input.avatar,
     otpHash: await hashPassword(otp),          // ← async
+    otpAt: Date.now(),
     authMethod: 'password',
     pendingSetup: true,
     permissions: input.permissions.filter(p => (ALL_PERMISSIONS as readonly string[]).includes(p)),
@@ -270,8 +290,8 @@ export async function deleteUser(id: string): Promise<{ ok: boolean; error?: str
 export async function resetOtp(id: string): Promise<{ ok: boolean; otp?: string; error?: string }> {
   const user = await getUser(id)
   if (!user || user.isRoot) return { ok: false, error: 'User not found' }
-  const otp = genCode(2, 4)
-  await writeOne({ ...user, otpHash: await hashPassword(otp), pendingSetup: true, sessionsValidAfter: Date.now() })
+  const otp = genCode(3, 4)
+  await writeOne({ ...user, otpHash: await hashPassword(otp), otpAt: Date.now(), pendingSetup: true, sessionsValidAfter: Date.now() })
   return { ok: true, otp }
 }
 
@@ -326,6 +346,7 @@ export async function resolveLogin(
     if (method !== 'password' || !user.otpHash) {
       return { ok: false, error: 'Use your one-time password to set up your account' }
     }
+    if (user.otpAt && Date.now() - user.otpAt > OTP_TTL_MS) return { ok: false, error: 'Invalid one-time password' } // expired
     const { ok, needsUpgrade } = await verifyPassword(credential, user.otpHash)
     if (!ok) return { ok: false, error: 'Invalid one-time password' }
     if (needsUpgrade) {
@@ -369,6 +390,7 @@ export async function completeSetup(
       authMethod: 'password',
       pendingSetup: false,
       otpHash: undefined,
+      otpAt: undefined,
       sessionsValidAfter: Date.now(),
     }
     await writeOne(updated)
@@ -406,7 +428,8 @@ export async function touchLastLogin(id: string): Promise<void> {
 
 export async function touchLastActive(id: string): Promise<void> {
   const user = await getUser(id)
-  if (user) await writeOne({ ...user, lastActive: new Date().toISOString() })
+  // a write per page view is wasteful: once a minute is plenty for "last active"
+  if (user && !(user.lastActive && Date.now() - Date.parse(user.lastActive) < 60_000)) await writeOne({ ...user, lastActive: new Date().toISOString() })
 }
 
 // ─── WebAuthn credential management ──────────────────────────────────────────

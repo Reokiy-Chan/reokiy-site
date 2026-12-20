@@ -13,10 +13,10 @@ export const COMMISSION_TIERS: CommissionTier[] = [
     includes: ['5 edited photos, up to 4K', 'your world or one of mine', '1 outfit + 2 poses you pick', 'ready in about a week'],
   },
   {
-    name: 'Avatar edit',
+    name: 'Custom avatar',
     price: 40,
-    blurb: 'Outfits, toggles, shaders, fixes.',
-    includes: ['outfit swaps and toggles', 'shader setup (Poiyomi / lilToon)', 'PhysBones and contacts fixes', 'upload-ready package'],
+    blurb: 'Built from scratch on a base you pick. Add complements à la carte.',
+    includes: ['outfits and toggles, built on your base', 'complements à la carte, from €1 (physics, sounds, lighting)', 'shader setup (Poiyomi / lilToon)', 'upload-ready package'],
   },
   {
     name: 'Custom video',

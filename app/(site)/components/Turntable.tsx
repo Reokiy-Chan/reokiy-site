@@ -1,9 +1,11 @@
 'use client'
-import type { ReactNode, RefObject } from 'react'
-import Visualizer from './Visualizer'
+import type { CSSProperties, PointerEventHandler, ReactNode, RefObject } from 'react'
+import Visualizer, { RecordAura, type Spectrum } from './Visualizer'
 
 export interface TurntableRefs {
   tt: RefObject<HTMLDivElement | null>
+  beam: RefObject<HTMLDivElement | null>
+  platter: RefObject<HTMLDivElement | null>
   disk: RefObject<HTMLDivElement | null>
   vinyl: RefObject<HTMLDivElement | null>
   vlabel: RefObject<HTMLDivElement | null>
@@ -15,26 +17,38 @@ export interface TurntableRefs {
   tbar: RefObject<HTMLElement | null>
 }
 
+export type Scratch = {
+  onPointerDown: PointerEventHandler<HTMLDivElement>
+  onPointerMove: PointerEventHandler<HTMLDivElement>
+  onPointerUp: PointerEventHandler<HTMLDivElement>
+  onPointerCancel: PointerEventHandler<HTMLDivElement>
+}
+
 interface Props {
   refs: TurntableRefs
-  an: RefObject<AnalyserNode | null>
+  spec: Spectrum
   title: string
   artist: string
   state: string
   playing: boolean
-  disabled: boolean
+  vol: number
+  onVol: (v: number) => void
   onToggle: () => void
+  onNext: () => void
+  scratch: Scratch
   /** Sits on the platter, above the grooves (the sleeping mascot's slot). */
   children?: ReactNode
 }
 
-/** Plinth, platter with vinyl + tonearm, and the info panel (visualiser, progress, play button). */
-export default function Turntable({ refs, an, title, artist, state, playing, disabled, onToggle, children }: Props) {
+/** Plinth, platter with vinyl + tonearm + the reactive ring, and the info panel (visualiser, progress, fader, buttons). */
+export default function Turntable({ refs, spec, title, artist, state, playing, vol, onVol, onToggle, onNext, scratch, children }: Props) {
   return (
     <div className="tt" id="tt" ref={refs.tt}>
+      <div className="beam" ref={refs.beam} aria-hidden="true" />
       <div className="plinth" />
-      <div className="platter" id="platter">
-        <div className="spin" id="disk" ref={refs.disk}>
+      <div className="platter" id="platter" ref={refs.platter}>
+        <RecordAura spec={spec} />
+        <div className="spin" id="disk" ref={refs.disk} {...scratch}>
           <div className="vinyl" id="vinyl" ref={refs.vinyl}>
             <div className="label" id="vlabel" ref={refs.vlabel} />
           </div>
@@ -56,11 +70,11 @@ export default function Turntable({ refs, an, title, artist, state, playing, dis
             <i />
             <i />
           </span>
-          <span id="npstate">{state}</span>
+          <span id="npstate" aria-live="polite">{state}</span>
         </span>
         <h3 id="ttitle">{title}</h3>
         <p id="tartist">{artist}</p>
-        <Visualizer an={an} />
+        <Visualizer spec={spec} />
         <div className="prog">
           <span id="tcur" ref={refs.tcur}>0:00</span>
           <i>
@@ -72,10 +86,21 @@ export default function Turntable({ refs, an, title, artist, state, playing, dis
           <span className="rpm">
             <b id="rpm" ref={refs.rpm}>33⅓</b> rpm
           </span>
-          <button id="playbtn" type="button" disabled={disabled} onClick={onToggle} aria-label={playing ? 'pause' : 'play'}>
+          <label className="fader">
+            <span>vol</span>
+            <input type="range" min={0} max={1} step={0.01} value={vol} onChange={(e) => onVol(Number(e.currentTarget.value))} aria-label="volume" style={{ '--v': vol } as CSSProperties} />
+          </label>
+          <button id="nextbtn" type="button" onClick={onNext} aria-label="next record (backspin)" title="backspin to the next record">
+            ⟲
+          </button>
+          <button id="playbtn" type="button" onClick={onToggle} aria-label={playing ? 'pause' : 'play'}>
             {playing ? '❚❚' : '▶'}
           </button>
         </div>
+        <p className="hint">
+          <span className="d">drag a sleeve onto the platter · flick the record back to skip</span>
+          <span className="p">tap a sleeve to play · ↺ flips it</span>
+        </p>
       </div>
     </div>
   )

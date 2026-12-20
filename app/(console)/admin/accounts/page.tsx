@@ -15,8 +15,10 @@ const DAY = 86_400_000
 const BL = '/api/admin/raffles/blacklist'
 
 function Face({ p }: { p: Person }) {
+  const [bad, setBad] = useState(false)
+  // a picture that does not load (an expired or fake url) falls back to the initials instead of a broken icon
   // eslint-disable-next-line @next/next/no-img-element
-  return p.avatar ? <img className="pfp" src={p.avatar} alt="" /> : <span className="pfp ph">{p.name.slice(0, 2)}</span>
+  return p.avatar && !bad ? <img className="pfp" src={p.avatar} alt="" onError={() => setBad(true)} /> : <span className="pfp ph">{p.name.slice(0, 2)}</span>
 }
 
 export default function AccountsRoom() {
