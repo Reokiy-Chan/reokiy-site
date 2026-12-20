@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import MascotSlot from '../../../(site)/components/MascotSlot'
 import { usePin, useSeen, useLight, Split, setPose, say, STEPS, type Pose } from './kit'
 import { glideTo } from '../../../(site)/lib/motion'
+import { getPose } from '../../../(site)/mascot/director'
 import { FAMILY_OUTFITS } from '../../../(site)/mascot/models'
 import { artList } from '../../../(site)/content/art'
 import ProfileMenu from '../../../(site)/components/ProfileMenu'
@@ -287,6 +288,7 @@ export function ModelSlot({ name, form = 1, className, model }: { name: string; 
 /* MODELS: each one a full scene; it assembles as you reach it         */
 /* ------------------------------------------------------------------ */
 export type Avatar = { id: string; model?: string; name: string; for: string; kind: string; tone: string; pics: number[]; photos?: string[]; scene: string; pose: Pose; line: string }
+const SITS = new Set<Pose>(['sitWave', 'sitLogo', 'digDome', 'dozeCounter', 'sleepTurntable', 'yawnArrive'])
 function ModelScene({ a, k, chosen, onChoose }: { a: Avatar; k: number; chosen: boolean; onChoose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [c, setC] = useState(0)
@@ -296,7 +298,12 @@ function ModelScene({ a, k, chosen, onChoose }: { a: Avatar; k: number; chosen: 
     const tick = () => {
       raf = 0
       const r = ref.current?.getBoundingClientRect()
-      if (r) setC(clamp(1 - Math.abs(r.top + r.height / 2 - innerHeight / 2) / (innerHeight * 0.7)))
+      if (r) {
+        const near = clamp(1 - Math.abs(r.top + r.height / 2 - innerHeight / 2) / (innerHeight * 0.7))
+        setC(near)
+        // the avatars never sit: a sitting pose left over from another section (products, order popup, footer) is swapped for this scene's own pose
+        if (near > 0.5 && SITS.has(getPose())) setPose(a.pose)
+      }
     }
     const on = () => { if (!raf) raf = requestAnimationFrame(tick) }
     tick()
