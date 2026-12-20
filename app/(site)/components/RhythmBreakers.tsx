@@ -28,6 +28,7 @@ export default function RhythmBreakers() {
       document.body.classList.contains('locked') ||
       !!document.getElementById('gate') ||
       'heroRun' in document.body.dataset ||
+      !!document.querySelector('#pfhang:not([data-away])') || // the profile menu is open: she is busy hanging from it
       document.body.hasAttribute('data-rafbusy') ||
       !!document.querySelector('dialog[open]')
     // she is only worth knocking with when the 3D mascot is up and not mid-flight
@@ -40,7 +41,7 @@ export default function RhythmBreakers() {
     // her twin knocks (data-twin slot): she herself stays in her section. The twin sinks back below the edge.
     const up = () => {
       knocking = false
-      setTwinPose('idle')
+      if (!document.querySelector('#pfhang:not([data-away])')) setTwinPose('idle') // not while the profile menu has her hanging
       if (currentSay() === KNOCK_LINE) hush()
       rise?.cancel()
       if (kn.hasAttribute('data-away') || !kn.classList.contains('has-3d') || reducedMotion()) return kn.setAttribute('data-away', '')

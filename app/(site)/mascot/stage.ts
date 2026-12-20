@@ -932,6 +932,9 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
   // one twin canvas serves every gag/collab slot, so it goes where the eyes are: the twin slot with the most visible area wins
   // (the first one on the page always winning left every later slot, like the avatar at the end of /c's process, without a model)
   const twinSlot = () => {
+    // the profile menu's hang is a popup over everything: while it is open it always gets the twin (the bigger idle-knock slot stole her and the hang pose played in the wrong place)
+    const pf = document.getElementById('pfhang')
+    if (pf && pf.hasAttribute('data-twin') && !pf.hasAttribute('data-away')) return pf
     let best: HTMLElement | null = null, first: HTMLElement | null = null, bestA = 0
     for (const el of slots().values()) {
       if (!el.hasAttribute('data-twin') || el.hasAttribute('data-away')) continue
