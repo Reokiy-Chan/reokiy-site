@@ -17,7 +17,7 @@ const ON_PHOTOS: Personality[] = ['lie', 'peek']
 const SHOWN = 6
 
 /** Members with a cut-out in public/images/family/cut. */
-const CUT = ['Scarlet', 'Shiro', 'Sakura',]
+const CUT = ['Scarlet', 'Shiro', 'Sakura', 'Kurumi']
 
 export default function Family() {
   const [sel, setSel] = useState<number | null>(null)

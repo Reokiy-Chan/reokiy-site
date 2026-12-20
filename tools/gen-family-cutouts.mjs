@@ -3,7 +3,7 @@
 // Run: node tools/gen-family-cutouts.mjs
 import sharp from 'sharp'
 const SRC = 'public/images/familyPortraits/'
-const MAP = { scarlet: '21-29-35', shiro: '21-28-48', sakura: '21-30-35', mascot: '18-46-26' }
+const MAP = { scarlet: '21-29-35', shiro: '21-28-48', sakura: '21-30-35', mascot: '18-46-26', kurumi: 'Kurumi_cutout' }
 import fs from 'node:fs'
 const files = fs.readdirSync(SRC)
 const W = 600, H = 1200, BODY = 1150, TARGET = 0.30
