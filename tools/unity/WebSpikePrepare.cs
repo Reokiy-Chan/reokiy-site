@@ -277,7 +277,7 @@ public static class WebSpikePrepare
                 var kv = item.Split(':'); var bpath = kv[0].Length == 32 ? AssetDatabase.GUIDToAssetPath(kv[0]) : kv[0];
                 var bpf = AssetDatabase.LoadAssetAtPath<GameObject>(bpath); if (!bpf) throw new Exception("base prefab not found " + bpath);
                 var binst = (GameObject)PrefabUtility.InstantiatePrefab(bpf, clone.transform);
-                binst.name = kv[1]; if (kv.Length > 2) { var bmat = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(kv[2])); if (bmat) foreach (var br in binst.GetComponentsInChildren<Renderer>(true)) { var ms = br.sharedMaterials; for (int mi = 0; mi < ms.Length; mi++) ms[mi] = bmat; br.sharedMaterials = ms; } } binst.SetActive(true); binst.transform.localPosition = Vector3.zero; binst.transform.localRotation = Quaternion.identity;
+                binst.name = kv[1]; if (kv.Length > 2 && kv[2].Contains('=')) { foreach (var pr in kv[2].Split(',')) { var nm = pr.Split('='); var bm = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(nm[1])); if (!bm) continue; foreach (var br in binst.GetComponentsInChildren<Renderer>(true)) if (br.name == nm[0]) { var ms = br.sharedMaterials; for (int mi = 0; mi < ms.Length; mi++) ms[mi] = bm; br.sharedMaterials = ms; } } } else if (kv.Length > 2) { var bmat = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(kv[2])); if (bmat) foreach (var br in binst.GetComponentsInChildren<Renderer>(true)) { var ms = br.sharedMaterials; for (int mi = 0; mi < ms.Length; mi++) ms[mi] = bmat; br.sharedMaterials = ms; } } binst.SetActive(true); binst.transform.localPosition = Vector3.zero; binst.transform.localRotation = Quaternion.identity;
             }
         if (Slug != null) SetupOutfit(clone); else if (AllMode) TagAndActivate(clone);
         var preTagged = new HashSet<string>(clone.GetComponentsInChildren<Renderer>(true).Where(x => x.name.Contains("|")).Select(x => x.name));
@@ -628,7 +628,7 @@ public static class WebSpikePrepare
             var sub = c.FindPropertyRelative("subMenu");
             var par = c.FindPropertyRelative("parameter");
             var ty = c.FindPropertyRelative("type");
-            r.menus.Add(new InvMenu { menu = menu.name, name = c.FindPropertyRelative("name").stringValue, type = ty.enumDisplayNames[ty.enumValueIndex],
+            r.menus.Add(new InvMenu { menu = menu.name, name = c.FindPropertyRelative("name").stringValue, type = (ty.enumValueIndex >= 0 && ty.enumValueIndex < ty.enumDisplayNames.Length) ? ty.enumDisplayNames[ty.enumValueIndex] : "?",
                 parameter = par != null ? par.FindPropertyRelative("name").stringValue : "", subMenu = sub != null && sub.objectReferenceValue ? sub.objectReferenceValue.name : "" });
             if (sub != null && sub.objectReferenceValue) CollectMenu(sub.objectReferenceValue, r, seen, depth + 1);
         }

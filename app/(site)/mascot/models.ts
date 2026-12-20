@@ -21,7 +21,7 @@ export const FAMILY_OUTFITS: Record<string, OutfitDef[]> = {
 }
 
 /** The two giveaway avatars shown on the commissions page. */
-export const GIVEAWAY_MODELS = ['gskirt', 'gfoxy']
+export const GIVEAWAY_MODELS = ['sdive', 'gfoxy']
 
 /** All of them: the loader preloads (downloads, builds and uploads) the ones its site shows (stage.ts), so swapping models is instant. */
 export const ALL_MODELS: string[] = [...new Set([...Object.values(FAMILY_OUTFITS).flat().map((o) => o.slug), ...GIVEAWAY_MODELS])]

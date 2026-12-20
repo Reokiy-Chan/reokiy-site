@@ -15,7 +15,7 @@ import './studio.css'
 
 // Avatars made through commissions. Their 3D files arrive later; an empty 3d slot stands in.
 const AVATARS: Avatar[] = [
-  { id: 'a', model: 'gskirt', name: '[COLLAB ONE]', for: '@nik_panda', kind: 'custom avatar', tone: 'var(--straw)', pics: [2, 4, 6], scene: 'high five', pose: 'boopBack', line: 'up top! ♡' },
+  { id: 'a', model: 'sdive', name: '[COLLAB ONE]', for: '@', kind: 'custom avatar', tone: 'var(--straw)', pics: [2, 4, 6], photos: ['/images/collabs/one-1.webp', '/images/collabs/one-2.webp', '/images/collabs/one-3.webp'], scene: 'high five', pose: 'boopBack', line: 'up top! ♡' },
   { id: 'b', model: 'gfoxy', name: '[COLLAB TWO]', for: '@', kind: 'custom build', tone: 'var(--lilac)', pics: [1, 3, 5], scene: 'back to back', pose: 'cheekyCover', line: 'we look sooo good' },
 ]
 

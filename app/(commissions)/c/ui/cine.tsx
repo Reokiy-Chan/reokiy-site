@@ -286,7 +286,7 @@ export function ModelSlot({ name, form = 1, className, model }: { name: string; 
 /* ------------------------------------------------------------------ */
 /* MODELS: each one a full scene; it assembles as you reach it         */
 /* ------------------------------------------------------------------ */
-export type Avatar = { id: string; model?: string; name: string; for: string; kind: string; tone: string; pics: number[]; scene: string; pose: Pose; line: string }
+export type Avatar = { id: string; model?: string; name: string; for: string; kind: string; tone: string; pics: number[]; photos?: string[]; scene: string; pose: Pose; line: string }
 function ModelScene({ a, k, chosen, onChoose }: { a: Avatar; k: number; chosen: boolean; onChoose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [c, setC] = useState(0)
@@ -317,7 +317,7 @@ function ModelScene({ a, k, chosen, onChoose }: { a: Avatar; k: number; chosen: 
         <h3>{a.name}</h3>
         <dl><dt>made for</dt><dd>{a.for}</dd><dt>type</dt><dd>{a.kind}</dd><dt>took</dt><dd>[N] days</dd></dl>
         <p>[A FEW WORDS ABOUT THIS COLLAB]</p>
-        <div className="mpics">{a.pics.map((n) => <i key={n} style={{ backgroundImage: `url(${PICS[n]})` }} />)}</div>
+        <div className="mpics">{(a.photos ?? a.pics.map((n) => PICS[n])).map((u) => <i key={u} style={{ backgroundImage: `url(${u})` }} />)}</div>
         <button className="mpick" onClick={onChoose} aria-pressed={chosen}>
           {chosen ? <>they’ll be there at the end <b>♡</b></> : <>bring them along <b>→</b></>}
         </button>
