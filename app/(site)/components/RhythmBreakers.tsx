@@ -80,6 +80,9 @@ export default function RhythmBreakers() {
           { duration: 160, iterations: 2 },
         )
       }
+      // two bursts of knocking, then she leaves: the twin used to stay glued over the title until you moved
+      await wait(1400)
+      if (!stop()) up()
     }
     function retry() {
       clearTimeout(idleT)

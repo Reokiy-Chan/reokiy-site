@@ -219,11 +219,11 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
       hp('gag:herofall', 'idle')
       cap(5, 'Peeks over the edge… and hops down.')
       await wait(700)
-      const hx = Math.max(ex - 140, Math.min(lx, ex + 140))
+      const hx = Math.max(0, lx) // lands left of the live chip, never on top of it
       hp('gag:herohop', 'idle') // the hop clip (jump to front)
       bounce.current(ex + W / 2, -8)
       await Promise.all([
-        anim(m, [{ transform: at(ex, top) }, { transform: at((ex + hx) / 2, top - 60), offset: 0.4 }, { transform: at(hx, fy) }], { duration: 760, easing: 'cubic-bezier(.3,0,.7,1)' }),
+        anim(m, [{ transform: at(ex, top) }, { transform: at((ex + hx) / 2, top - 60), offset: 0.4 }, { transform: at(hx, fy) }], { duration: 760 + Math.min(500, Math.abs(ex - hx) * 0.8), easing: 'cubic-bezier(.3,0,.7,1)' }),
         anim(b, [{ transform: 'scale(1.04,.9)' }, { transform: 'scale(.94,1.1)', offset: 0.35 }, { transform: 'none' }], { duration: 760 }),
       ])
       dust(H, hx + W / 2, fy + Hh)

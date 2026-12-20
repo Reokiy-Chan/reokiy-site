@@ -8,6 +8,8 @@
 import { spawn, execSync } from 'node:child_process'
 import { existsSync, renameSync, rmSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { createHmac } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 const PORT = 3475, B = `http://localhost:${PORT}`
 const REAL = 'data.real'
@@ -24,7 +26,7 @@ async function up() {
   stop(); await sleep(1500)
   if (existsSync('data')) renameSync('data', REAL)
   mkdirSync('data', { recursive: true })
-  const out = (await import('node:fs')).openSync('.crew/dev.log', 'w')
+  const out = (await import('node:fs')).openSync(join(tmpdir(), 'testenv-dev.log'), 'w')
   const child = spawn(`npx next dev -p ${PORT}`, { shell: true, detached: true, stdio: ['ignore', out, out], env: {
     ...process.env,
     UPSTASH_REDIS_REST_URL: '', UPSTASH_REDIS_REST_TOKEN: '', KV_REST_API_URL: '', KV_REST_API_TOKEN: '',
