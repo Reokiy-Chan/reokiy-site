@@ -1,4 +1,3 @@
-import { artList } from './art'
 export interface Track {
   title: string
   cover: string
@@ -10,8 +9,8 @@ export const ARTIST = 'Mikel · Zelda & Chill (lofi)'
 /** The crate holds five sleeves (mockup layout). */
 export const CRATE_MAX = 5
 
-/** Covers in crate order (mockup: bg5 bg6 bg3 bg4 bg1). */
-const COVERS = artList(7, 7)
+/** Covers in crate order. Hand-picked clothed, non-suggestive portraits: the sleeves and the disc label are always on screen. */
+const COVERS = ['/images/family/kurumi/01.webp', '/images/family/shiro/03.webp', '/images/family/scarlet/11.webp', '/images/family/shiro/14.webp', '/images/family/scarlet/09.webp']
 
 /** Mockup titles in crate order; used for the sleeves when /api/songs gives nothing, and to order real files. */
 const ORDER = ['Fairy Fountain', 'Lost Woods', 'Gerudo Valley', 'Song of Storms', 'Late Night']
