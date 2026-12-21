@@ -1,7 +1,7 @@
 // Pasted urls become cards. Shared by the configurator, the order popup and (later) the admin.
 import type { ReactNode } from 'react'
 
-const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.jpg`)
+const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.webp`)
 
 /* ------------------------------------------------------------------ */
 /* links: pasted urls become cards (same recognizer as the admin)      */

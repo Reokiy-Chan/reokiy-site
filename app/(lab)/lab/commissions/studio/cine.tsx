@@ -7,7 +7,7 @@ import { usePin, useSeen, Split, setPose, say, STEPS, TYPES, type Pose } from '.
 import { glideTo } from '../../../../(site)/lib/motion'
 import './cine.css'
 
-const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.jpg`)
+const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.webp`)
 const HERO_PICS = ['VRChat_2026-07-05_18-53-35.553_3840x2160.webp', 'VRChat_2026-08-16_02-41-01.227_3840x2160.webp', 'VRChat_2026-08-22_19-07-36.882_3840x2160.webp', 'VRChat_2026-08-28_02-22-02.600_3840x2160.webp', 'VRChat_2026-09-01_20-29-02.868_3840x2160.webp'].map((f) => `/images/bg/${f}`)
 const ALL = [...PICS, ...HERO_PICS]
 const ROW = (row: number) => ALL.map((_, k) => ALL[(k * 3 + row * 2) % ALL.length])

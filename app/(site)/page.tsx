@@ -31,5 +31,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     const s = await readLive()
     live = { isLive: !!s.isLive, title: s.title, url: s.url }
   } catch {}
-  return <Portfolio gated={gated} images={getBackgroundImages().filter((s) => !/\.png$/i.test(s))} live={live} countdown={countdown ? { end: countdown, now } : null} />
+  return <Portfolio gated={gated} images={getBackgroundImages().filter((s) => !/\/bg\d+\.webp$/.test(s))} live={live} countdown={countdown ? { end: countdown, now } : null} />
 }

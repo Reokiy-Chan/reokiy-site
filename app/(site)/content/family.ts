@@ -10,7 +10,7 @@ export interface FamilyMember {
   age: string
   likes: string
   story: string
-  /** Her own gallery (from public/images/characters via characters.ts); placeholders for members without a folder. */
+  /** Her own gallery (from art/characters via characters.ts); placeholders for members without a folder. */
   photos: CharacterImage[]
   personality: Personality
   /** One-liner shown next to the chibi in the sheet. */

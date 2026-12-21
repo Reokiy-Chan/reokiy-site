@@ -1,8 +1,8 @@
 // Uniform cut-outs for the family strips: trim to the figure, same body height, feet on the same baseline,
-// brightness pulled toward a common level. Originals in public/images/familyPortraits are untouched.
+// brightness pulled toward a common level. Originals in art/familyPortraits are untouched.
 // Run: node tools/gen-family-cutouts.mjs
 import sharp from 'sharp'
-const SRC = 'public/images/familyPortraits/'
+const SRC = 'art/familyPortraits/'
 const MAP = { scarlet: '21-29-35', shiro: '21-28-48', sakura: '21-30-35', mascot: '18-46-26', kurumi: 'Kurumi_cutout' }
 import fs from 'node:fs'
 const files = fs.readdirSync(SRC)

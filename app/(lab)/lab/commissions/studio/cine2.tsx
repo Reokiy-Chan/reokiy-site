@@ -10,7 +10,7 @@ import { sniff, LinkCard, URL_RE as URLS, isBooth } from './links'
 import './cine2.css'
 
 
-const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.jpg`)
+const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.webp`)
 const ALLP = PICS
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 

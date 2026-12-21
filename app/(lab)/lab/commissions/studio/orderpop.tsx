@@ -9,7 +9,7 @@ import { sniff, LinkCard, Rich, URL_RE, type Link } from './links'
 import { StepBody, OrderSum, stepNames, priceLines, EMPTY, type Draft } from './cine2'
 import './orderpop.css'
 
-const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.jpg`)
+const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.webp`)
 const LOGO = '/images/logo-1024.webp'
 const STATUSES = ['new', 'in line', 'deposit paid', 'in work', 'preview', 'delivered']
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))

@@ -17,7 +17,7 @@ const ThemeContext = createContext<ThemeContextValue>({
 
 export const useTheme = () => useContext(ThemeContext)
 
-const FALLBACK_BG = '/images/logo.png'
+const FALLBACK_BG = '/images/logo-1024.webp'
 
 export function ThemeProvider({ children, images }: { children: React.ReactNode; images: string[] }) {
   const [bgIndex, setBgIndex] = useState(0)

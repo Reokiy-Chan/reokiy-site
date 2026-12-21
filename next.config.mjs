@@ -38,6 +38,10 @@ const nextConfig = {
     formats: ['image/avif', 'image/webp'],
     minimumCacheTTL: 86400,
   },
+  // these were .jpg until 2026-12-21: saved redeem rewards or old links may still ask for them
+  async redirects() {
+    return [{ source: '/images/journey/:name.jpg', destination: '/images/journey/:name.webp', permanent: true }]
+  },
   async headers() {
     // Mascot assets: texture names carry a content hash (immutable); the GLB and mats.json keep their name, so a week plus a revalidating tail.
     return [

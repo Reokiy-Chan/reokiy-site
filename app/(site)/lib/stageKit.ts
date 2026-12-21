@@ -19,7 +19,7 @@ export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 export const narrow = () => matchMedia('(max-width: 767px)').matches
 /** The small mockup thumbs (10 to 20 KB): walls, capsule faces, anything tiny and repeated. */
-export const THUMB = (n: number) => `/images/journey/s_bg${(((n % 7) + 7) % 7) + 1}.jpg`
+export const THUMB = (n: number) => `/images/journey/s_bg${(((n % 7) + 7) % 7) + 1}.webp`
 
 /** A typed querySelector scoped to the section. */
 export const q = <T extends Element = HTMLElement>(root: ParentNode, s: string) => root.querySelector(s) as T

@@ -4,7 +4,7 @@ import MascotSlot from '../../../../(site)/components/MascotSlot'
 import { Shell, Split, usePin, useSeen, setPose, say, TYPES, ADDONS, STEPS, FAQ, TOS, type Pose } from '../kit'
 import './work.css'
 
-const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.jpg`)
+const PICS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/images/journey/bg${n}.webp`)
 const TYPE_POSE: Pose[] = ['holdCup', 'magnifier', 'paperPlane']
 const TYPE_LINE = ['photos? my favourite', 'edits, let’s fix it', 'action ♡']
 const STATUS = ['in line', 'deposit paid', 'in work', 'preview', 'delivered']

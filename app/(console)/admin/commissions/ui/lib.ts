@@ -71,7 +71,7 @@ export const paidCount = (o: Order) => Number(o.payments.deposit.paid) + Number(
 /** clients messages after her last one: what is waiting for an answer */
 export const unanswered = (o: Order) => { let n = 0; for (let i = o.thread.length - 1; i >= 0 && o.thread[i].from === 'client'; i--) n++; return n }
 /** a reference is a stored file id (long) or one of the seed photos */
-export const refUrl = (r: string, i: number) => (r.length > 8 ? `/api/c/files/${r}` : `/images/journey/bg${(i % 7) + 1}.jpg`)
+export const refUrl = (r: string, i: number) => (r.length > 8 ? `/api/c/files/${r}` : `/images/journey/bg${(i % 7) + 1}.webp`)
 
 /** what the client filled in, as label and value pairs: every field of the type's steps, with option ids turned into labels */
 export function facts(o: Order, cfg: ShopConfig | undefined): [string, string][] {

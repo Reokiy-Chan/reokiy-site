@@ -6,7 +6,7 @@ import { useState, type DragEvent } from 'react'
 import '../../../../(console)/admin/console.css'
 import './admin.css'
 
-const PIC = (n: number) => `/images/journey/bg${n}.jpg`
+const PIC = (n: number) => `/images/journey/bg${n}.webp`
 type O = { n: number; who: string; pic: number; type: 'photo' | 'edit' | 'video'; total: number; paid: 0 | 1 | 2; st: number; tags: string[]; unread?: number; dm?: boolean; skip?: boolean; need?: string; quote?: 'waiting' | 'sent' }
 const STATUSES = [
   { k: 'new', act: null, active: false }, { k: 'in line', act: 'kick', active: true }, { k: 'deposit paid', act: 'stamp', active: true },

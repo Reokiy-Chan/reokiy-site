@@ -57,3 +57,6 @@ public/anim/*
 
 # studio: deleted clips (recoverable)
 .anim-trash/
+
+# full-size PNG/JPG originals: only on the owner disk (art/*.webp are the masters in git)
+/art/png/

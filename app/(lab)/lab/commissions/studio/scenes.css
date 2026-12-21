@@ -89,7 +89,7 @@
 .ck .monitor .canvas{position:relative;border-radius:10px;overflow:hidden}
 .ck .layer{position:absolute;inset:0;background:center/cover;transition:opacity .3s}
 .ck .layer.base{filter:grayscale(1) brightness(.7)}
-.ck .layer.tone{background:url(/images/journey/bg5.jpg) center/cover}
+.ck .layer.tone{background:url(/images/journey/bg5.webp) center/cover}
 .ck .layer.glow{background:radial-gradient(60% 60% at 60% 40%,rgba(240,160,184,.45),transparent);mix-blend-mode:screen}
 .ck .brush{position:absolute;width:26px;height:26px;border-radius:50%;border:3px solid #fde8ef;box-shadow:0 0 14px rgba(253,232,239,.6);transition:left .2s,top .2s}
 .ck .monitor .layers{display:flex;flex-direction:column;gap:8px}
