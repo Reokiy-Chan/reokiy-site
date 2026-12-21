@@ -60,3 +60,6 @@ public/anim/*
 
 # full-size PNG/JPG originals: only on the owner disk (art/*.webp are the masters in git)
 /art/png/
+
+# real data parked by tools/testenv.mjs
+/data.real/
