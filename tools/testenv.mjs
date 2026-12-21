@@ -26,6 +26,8 @@ async function up() {
   stop(); await sleep(1500)
   if (existsSync('data')) renameSync('data', REAL)
   mkdirSync('data', { recursive: true })
+  // `down` kills the server, which can leave its build cache half written: the page and the server then disagree and it reloads forever ("HMR hash mismatch")
+  rmSync('.next/dev', { recursive: true, force: true })
   const out = (await import('node:fs')).openSync(join(tmpdir(), 'testenv-dev.log'), 'w')
   const child = spawn(`npx next dev -p ${PORT}`, { shell: true, detached: true, stdio: ['ignore', out, out], env: {
     ...process.env,
