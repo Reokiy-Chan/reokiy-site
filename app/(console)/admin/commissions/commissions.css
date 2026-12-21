@@ -1,6 +1,6 @@
 /* commissions room, on top of console.css. Everything under .cmr (a wrapper inside the wall and the deck slots) */
 .console .wallscr:has(.cmwallc){height:clamp(540px,58vh,800px)}
-.cmr.cmwallc{position:absolute;inset:0;padding:56px 18px 18px}
+.cmr.cmwallc{position:absolute;inset:0;padding:82px 18px 18px}
 .cmr.cmmodsc{display:contents}
 .cmr .chans{position:absolute;left:18px;top:14px;display:flex;gap:3px;background:var(--glass);border:1px solid var(--glass-line);border-radius:999px;padding:3px;z-index:3}
 .cmr .chans button{padding:5px 12px;border-radius:999px;font:600 12px var(--fb);opacity:.75;display:flex;gap:6px;align-items:center}
@@ -224,3 +224,6 @@
 .cmr .stepn{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-right:6px;border-radius:9px;background:var(--pink);color:#2b0613;font:800 10px var(--fb);font-style:normal}
 .cmr .tip{margin:2px 0 8px;padding:7px 9px;border-radius:9px;background:rgba(245,195,91,.1);border-left:2px solid #f5c35b;font:500 11px/1.45 var(--fb);color:#f7dca0}
 .cmr .tip b{display:block;font:800 11px var(--fb);color:#f5c35b;margin-bottom:1px}
+
+.cmr .chhelp{position:absolute;left:22px;right:230px;top:52px;margin:0;font:500 12px/1.35 var(--fb);opacity:.62;z-index:2}
+.cmr .shop.one{grid-template-columns:1fr;max-width:680px}

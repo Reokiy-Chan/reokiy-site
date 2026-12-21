@@ -12,10 +12,23 @@ import ShopPane from './ui/ShopPane'
 import WaitingPane from './ui/WaitingPane'
 import ContentPane from './ui/ContentPane'
 import PromosPane from './ui/PromosPane'
+import WatchPane from './ui/WatchPane'
 import './commissions.css'
 
-type Ch = 'board' | 'order' | 'shop' | 'waiting' | 'content' | 'promos'
-const CHANNELS: Ch[] = ['board', 'order', 'shop', 'waiting', 'content', 'promos']
+type Ch = 'board' | 'order' | 'waiting' | 'prices' | 'rules' | 'content' | 'promos' | 'watch'
+// day to day first (orders, people waiting), then what you set up once (prices, rules, texts, promos, social alerts)
+const CHANNELS: Ch[] = ['board', 'order', 'waiting', 'prices', 'rules', 'content', 'promos', 'watch']
+const LABEL: Record<Ch, string> = { board: 'orders', order: 'order', waiting: 'waitlist', prices: 'prices', rules: 'shop rules', content: 'texts', promos: 'promos', watch: 'social alerts' }
+const HELP: Record<Ch, string> = {
+  board: 'every order in its column. drag one to a new column to change its status, or click it to open it.',
+  order: 'one order: what they asked for, the thread with the client, and below the controls to price it, get paid, preview and deliver.',
+  waiting: 'people waiting for a free slot when the shop is full, and people who left the order form halfway.',
+  prices: 'what each commission type costs, the extras, and the prices of the usage and gallery rights.',
+  rules: 'how many slots you have, the list of statuses an order goes through, and the ways people can pay you.',
+  content: 'the questions and answers of «ask me», and the terms and model license pages.',
+  promos: 'discounts, gift codes and welcome popups.',
+  watch: 'the bot tells a discord channel when your bluesky, fansly or x posts something.',
+}
 
 export default function CommissionsRoom() {
   const { say, toast, act } = useShell()
@@ -86,12 +99,13 @@ export default function CommissionsRoom() {
           <nav className="chans" aria-label="commissions">
             {CHANNELS.map((c) => (
               <button key={c} className={ch === c ? 'on' : ''} aria-pressed={ch === c} onClick={() => setCh(c)}>
-                {c === 'order' ? (o ? tag(o.number) : 'order') : c}{c === 'waiting' && !!shop?.waiting && <em>{shop.waiting}</em>}
+                {c === 'order' ? (o ? tag(o.number) : 'order') : LABEL[c]}{c === 'waiting' && !!shop?.waiting && <em>{shop.waiting}</em>}
               </button>
             ))}
           </nav>
+          <p className="chhelp">{HELP[ch]}</p>
           {shop && (
-            <button className={`sign ${shop.open ? '' : 'shut'}`} onClick={flip} title="flip the sign" aria-pressed={shop.open}>
+            <button className={`sign ${shop.open ? '' : 'shut'}`} onClick={flip} title="open or close the shop for new orders" aria-pressed={shop.open}>
               <b>{shop.open ? 'open' : 'closed'}</b>
               <span className="pills">{Array.from({ length: pills }, (_, i) => <i key={i} className={i < shop.used ? 'on' : ''} />)}</span>
               <small>{shop.used} of {shop.max} slots · bot <i className={`led ${shop.bot === 'offline' ? 'off' : ''}`} /> {shop.bot}</small>
@@ -105,10 +119,11 @@ export default function CommissionsRoom() {
           {data && ch === 'order' && (o
             ? <OrderWall o={o} cfg={cfg} onMove={move} onNote={note} />
             : <p className="none wait">pick an order on the board first ♡</p>)}
-          {data && ch === 'shop' && (cfg ? <ShopPane cfg={cfg} saved={saved} toast={toast} /> : <p className="none wait">loading the shop…</p>)}
+          {data && (ch === 'prices' || ch === 'rules') && (cfg ? <ShopPane part={ch} cfg={cfg} saved={saved} toast={toast} /> : <p className="none wait">loading…</p>)}
           {data && ch === 'waiting' && <WaitingPane cfg={cfg} orders={orders} say={say} toast={toast} />}
           {data && ch === 'content' && (cfg ? <ContentPane cfg={cfg} saved={saved} toast={toast} /> : <p className="none wait">loading…</p>)}
           {data && ch === 'promos' && <PromosPane saved={saved} toast={toast} />}
+          {data && ch === 'watch' && <WatchPane say={say} toast={toast} />}
         </div>
       </Wall>
       <Mods>

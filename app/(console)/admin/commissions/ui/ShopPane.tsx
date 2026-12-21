@@ -1,5 +1,5 @@
 'use client'
-// The shop channel: statuses, capacity, types and payment methods. Each block saves on its own through PATCH /config.
+// The shop settings, in two tabs: «prices» (types, extras, rights prices) and «rules» (slots, statuses, payment methods). Each block saves on its own through PATCH /config.
 // Limits of the API: types can be edited but not added or removed, and their steps and fields are read-only here.
 import { useEffect, useState } from 'react'
 import { API, call, type ShopConfig, type Status, type TypeConfig } from './lib'
@@ -10,7 +10,7 @@ import { Euro, Num, Save } from './bits'
 const ACTS: Status['act'][] = [null, 'kick', 'stamp', 'mail', 'push', 'curtain', 'throw']
 type SRow = { id?: string; label: string; client: string; act: Status['act']; active: boolean; finished: boolean }
 
-export default function ShopPane({ cfg, saved, toast }: { cfg: ShopConfig; saved: (text: string) => void; toast: (t: string) => void }) {
+export default function ShopPane({ part, cfg, saved, toast }: { part: 'prices' | 'rules'; cfg: ShopConfig; saved: (text: string) => void; toast: (t: string) => void }) {
   const real = cfg.statuses.filter((s) => s.id !== 'cancelled')
   const [rows, setRows, rowsDirty] = useDraft<SRow[]>(real.map(({ id, label, client, act, active, finished }) => ({ id, label, client, act, active, finished })))
   const [cap, setCap, capDirty] = useDraft({ max: cfg.capacity.max, perClient: cfg.capacity.perClient, autoClose: cfg.capacity.autoClose, estimate: cfg.capacity.estimate, jpyToEur: cfg.jpyToEur })
@@ -46,6 +46,7 @@ export default function ShopPane({ cfg, saved, toast }: { cfg: ShopConfig; saved
 
   return (
     <div className="shop">
+      {part === 'rules' && (
       <section>
         <span className="kick">statuses · drag to reorder</span>
         {rows.map((s, i) => (
@@ -70,8 +71,11 @@ export default function ShopPane({ cfg, saved, toast }: { cfg: ShopConfig; saved
           <Save dirty={rowsDirty} busy={busy} onClick={() => save({ statuses: rows }, 'statuses saved ♡')} />
         </div>
       </section>
+      )}
 
       <section>
+{part === 'rules' && (
+<>
         <span className="kick">capacity</span>
         <div className="knobs">
           <label><Num value={cap.max} min={1} max={50} int onChange={(n) => setCap({ ...cap, max: n })} /><small>slots</small></label>
@@ -81,7 +85,11 @@ export default function ShopPane({ cfg, saved, toast }: { cfg: ShopConfig; saved
         </div>
         <div className="srow"><label className="first"><input type="checkbox" checked={cap.autoClose} onChange={(e) => setCap({ ...cap, autoClose: e.target.checked })} /> close the shop by itself when every slot is taken</label></div>
         <div className="acts"><Save dirty={capDirty} busy={busy} onClick={() => save({ capacity: { max: cap.max, perClient: cap.perClient, autoClose: cap.autoClose, estimate: cap.estimate }, jpyToEur: cap.jpyToEur }, 'capacity saved ♡')} /></div>
+</>
+)}
 
+{part === 'prices' && (
+<>
         <span className="kick">types</span>
         {types.map((t) => {
           const fields = t.steps.reduce((n, s) => n + s.fields.length, 0)
@@ -120,13 +128,21 @@ export default function ShopPane({ cfg, saved, toast }: { cfg: ShopConfig; saved
           )
         })}
         <div className="acts"><Save dirty={typesDirty || estDirty} busy={busy} onClick={() => save({ types: types.map(({ key, name, time, pricing, baseCents, roundCents, rights, extras, steps }) => ({ key, name, time, pricing, baseCents, roundCents, rights, extras: extras.map(({ id, priceCents }) => ({ id, priceCents })), fields: steps.flatMap((st) => st.fields).map((f) => ({ id: f.id, eachCents: f.number?.eachCents, priceCents: f.kind === 'checkbox' ? f.priceCents : undefined, options: f.options?.filter((o) => o.priceCents !== undefined).map((o) => ({ id: o.id, priceCents: o.priceCents })) })) })), capacity: { estimate: cap.estimate } }, 'types saved ♡')} /></div>
+</>
+)}
 
+{part === 'prices' && (
+<>
         <span className="kick">rights prices</span>
         {(['usage', 'gallery'] as const).map((k) => (
           <div key={k} className="srow">{k === 'usage' ? 'usage' : 'gallery'}:{rights[k].map((o: Opt) => <label key={o.id}>{o.label} €<Euro cents={o.priceCents ?? 0} onChange={(c) => setRights({ ...rights, [k]: rights[k].map((y: Opt) => (y.id === o.id ? { ...y, priceCents: c } : y)) })} /></label>)}</div>
         ))}
         <div className="acts"><Save dirty={rightsDirty} busy={busy} onClick={() => save({ usage: rights.usage.map(({ id, priceCents }) => ({ id, priceCents: priceCents ?? 0 })), gallery: rights.gallery.map(({ id, priceCents }) => ({ id, priceCents: priceCents ?? 0 })) }, 'rights prices saved ♡')} /></div>
+</>
+)}
 
+{part === 'rules' && (
+<>
         <span className="kick">pay with</span>
         {pay.map((m, i) => (
           <div key={i} className="srow">
@@ -140,6 +156,8 @@ export default function ShopPane({ cfg, saved, toast }: { cfg: ShopConfig; saved
           <button className="add" onClick={() => setPay([...pay, { name: '', link: '', note: '' }])} disabled={pay.length >= 10}>+ method</button>
           <Save dirty={payDirty} busy={busy} onClick={() => save({ payMethods: pay }, 'payment methods saved ♡')} />
         </div>
+</>
+)}
       </section>
     </div>
   )
