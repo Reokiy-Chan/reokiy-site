@@ -1,5 +1,5 @@
 // node tools/gen-thumbs.mjs : 480 px copies of the family photos (NN-480.webp) for every place that shows them small, and a 320 px logo.
-// Run after tools/gen-characters.mjs.
+// Run after tools/gen-characters.mjs (the thumbnails carry its watermark).
 import { readdirSync } from 'node:fs'
 import sharp from 'sharp'
 

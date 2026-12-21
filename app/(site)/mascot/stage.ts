@@ -1,6 +1,7 @@
 import { MASCOT_GLB, MASCOT_OUTFIT, MASCOT_PHYS, mascotBase } from './config'
 import { ALL_MODELS, FAMILY_OUTFITS, GIVEAWAY_MODELS } from './models'
 import { setWarm } from './warm'
+import { fetchArt } from '../lib/art'
 import type { PbJson } from './hair'
 import { LEVEL_NAME, QUALITY, Governor, pixelRatioFor, nativeCap, readForced, loadSaved, saveLevel, clearSaved, startLevel, clampLevel, type Level } from './quality'
 import { onSlotsChange, slots } from './registry'
@@ -219,7 +220,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
   matsP.then((m: unknown) => {
     JSON.stringify(m, (k, v) => {
       if (k === 'tex' && typeof v === 'string' && v && !texBlobs.has(v)) {
-        const get = () => fetch(`${base}/${v}`).then((r) => { if (!r.ok) throw new Error(`${v} ${r.status}`); return r.blob() })
+        const get = () => fetchArt(`${base}/${v}`).then((b) => new Blob([b]))
         const p = get().catch(get) // one retry
         p.catch(() => {})
         texBlobs.set(v, p)
@@ -296,12 +297,10 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
     const loader = new GLTFLoader()
     loader.setMeshoptDecoder(MeshoptDecoder)
     const [gltf, mats] = await Promise.all([
-      loader.loadAsync(`${base}/${MASCOT_GLB}`, (e) => {
-        if (e.lengthComputable && e.total > 0) {
-          glbPct = Math.min(1, e.loaded / e.total)
-          report()
-        }
-      }),
+      fetchArt(`${base}/${MASCOT_GLB}`, (f) => {
+        glbPct = f
+        report()
+      }).then((b) => loader.parseAsync(b, `${base}/`)),
       matsP,
     ])
     let root = gltf.scene // swapped for another model by swapTo() below
@@ -1713,7 +1712,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
         const b = mascotBase(slug).replace(/\/$/, '')
         const loader = new GLTFLoader()
         loader.setMeshoptDecoder(MeshoptDecoder)
-        const glb = async () => { try { return await loader.loadAsync(`${b}/${MASCOT_GLB}`) } catch { return await loader.loadAsync(`${b}/airi.glb`) } }
+        const glb = async () => loader.parseAsync(await fetchArt(`${b}/${MASCOT_GLB}`), `${b}/`)
         const [gltf, mats, pj] = await Promise.all([
           glb(),
           fetch(`${b}/mats.json`).then((r) => { if (!r.ok) throw new Error(`mats.json ${r.status}`); return r.json() }),
@@ -1730,7 +1729,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
         const blobs = new Map<string, Blob>()
         await Promise.all(texKeys.map(async (u) => {
           try {
-            const blob = await fetch(`${b}/${u}`).then((rs) => { if (!rs.ok) throw new Error(`${u} ${rs.status}`); return rs.blob() })
+            const blob = new Blob([await fetchArt(`${b}/${u}`)])
             blobs.set(u, blob)
             const k = await digest(blob)
             if (k) keys.set(u, k)

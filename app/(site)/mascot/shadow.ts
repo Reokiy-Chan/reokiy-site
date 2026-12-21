@@ -1,5 +1,6 @@
 import type { Pose } from './director'
 import { MASCOT_GLB, MASCOT_OUTFIT, mascotBase } from './config'
+import { fetchArt } from '../lib/art'
 
 // Real shadows for the launch countdown: the mascot's own model (airi.glb), skinned and posed by `life`, drawn as a flat
 // black silhouette from the light's point of view (behind her, so we see her back), into a small offscreen WebGL canvas.
@@ -50,7 +51,7 @@ export async function startShadowRig(): Promise<ShadowRig | null> {
   loader.setMeshoptDecoder(MeshoptDecoder)
   let gltf: Awaited<ReturnType<typeof loader.loadAsync>>
   try {
-    gltf = await loader.loadAsync(`${mascotBase(MASCOT_OUTFIT)}${MASCOT_GLB}`)
+    gltf = await loader.parseAsync(await fetchArt(`${mascotBase(MASCOT_OUTFIT)}${MASCOT_GLB}`), mascotBase(MASCOT_OUTFIT))
   } catch {
     renderer.dispose()
     return null

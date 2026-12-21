@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node tools/crypt.mjs unlock",
+    "prebuild": "node tools/crypt.mjs unlock && node tools/crypt.mjs web",
     "build": "next build",
     "start": "next start",
     "visual": "node tools/visual-check.mjs",

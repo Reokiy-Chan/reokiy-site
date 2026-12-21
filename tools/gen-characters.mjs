@@ -4,6 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
+import { marked } from './watermark.mjs'
 
 const SRC = 'art/characters'
 const OUT = 'public/images/family'
@@ -33,7 +34,7 @@ for (const [id, folder] of Object.entries(FOLDERS)) {
   let n = 0
   for (const it of list) {
     const name = String(++n).padStart(2, '0') + '.webp'
-    const info = await sharp(it.p).resize({ width: LONG, height: LONG, fit: 'inside' }).webp({ quality: 74 }).toFile(path.join(OUT, id, name))
+    const info = await (await marked(it.p, LONG)).webp({ quality: 74 }).toFile(path.join(OUT, id, name))
     gallery.push({ src: `/images/family/${id}/${name}`, w: info.width, h: info.height })
   }
   entries[id] = { folder, gallery }

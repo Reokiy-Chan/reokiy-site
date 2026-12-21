@@ -3,11 +3,14 @@
 //   node tools/crypt.mjs keygen          new key in ~/.reokiy/assets.key (never overwrites one)
 //   node tools/crypt.mjs install         once per clone: sets the git filter and decrypts the working copy. From then on add/commit/checkout are as usual
 //   node tools/crypt.mjs unlock          decrypts the files on disk (Vercel's build: key in ASSETS_KEY)
+//   node tools/crypt.mjs web             Vercel's build, after unlock: seals the models and textures the site serves (lib/art.ts opens them in the page).
+//                                        It rewrites public/mascot, so it refuses to run outside Vercel
 //   node tools/crypt.mjs check [rev]     fails if a file that should be encrypted is readable in that commit (default HEAD)
 // Format: "RKENC1\0" + nonce 12 + tag 16 + AES-256-GCM. The nonce is an HMAC of the content: same file = same bytes, so git sees no false changes.
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readSync, rmSync, writeFileSync, writeSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -102,6 +105,22 @@ const cmds = {
     if (process.env.VERCEL) for (const f of artFiles()) if (/^public\/mascot\/[^/]+\/airi\.glb$/.test(f)) rmSync(f, { force: true })
     if (n) console.log(`[art] ${n} files decrypted`)
   },
+  web() {
+    const raw = process.env.ASSETS_KEY?.trim()
+    if (!process.env.VERCEL || !raw) return
+    const k = createHmac('sha256', Buffer.from(raw, 'base64')).update('web-v1').digest() // app/api/art/route.ts hands out this one, never the repo's
+    let n = 0
+    for (const f of artFiles()) {
+      if (!/^public\/mascot\/[^/]+\/(airi\.lite\.glb|tex\/.+)$/.test(f) || !existsSync(f)) continue
+      const b = readFileSync(f)
+      if (b.subarray(0, 7).toString() === 'RKWEB1\0') continue
+      const nonce = createHmac('sha256', k).update(b).digest().subarray(0, 12)
+      const c = createCipheriv('aes-256-gcm', k, nonce)
+      writeFileSync(f, Buffer.concat([Buffer.from('RKWEB1\0'), nonce, c.update(gzipSync(b, { level: 9 })), c.final(), c.getAuthTag()]))
+      n++
+    }
+    console.log(`[art] ${n} model files sealed for the web`)
+  },
   check(rev = 'HEAD') {
     const art = new Set(artFiles())
     const blobs = git('ls-tree', '-r', '-z', rev).toString().split('\0').map((l) => /^\d+ blob (\w+)\t(.*)$/s.exec(l)).filter((m) => m && art.has(m[2]))
@@ -120,5 +139,5 @@ const cmds = {
   },
 }
 const [cmd, arg] = process.argv.slice(2)
-if (!cmds[cmd]) { console.error('usage: node tools/crypt.mjs keygen|install|unlock|check [rev]'); process.exit(1) }
+if (!cmds[cmd]) { console.error('usage: node tools/crypt.mjs keygen|install|unlock|web|check [rev]'); process.exit(1) }
 try { cmds[cmd](arg) } catch (e) { console.error(`[art] ${e.message}`); process.exit(1) }

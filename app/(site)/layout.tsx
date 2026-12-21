@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Gabarito, Onest } from 'next/font/google'
 import ScrollBars from '../components/ScrollBars'
+import ArtGuard from '../components/ArtGuard'
 
 const gabarito = Gabarito({ subsets: ['latin'], weight: ['500', '700', '900'], variable: '--font-gabarito', display: 'swap' })
 const onest = Onest({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-onest', display: 'swap' })
@@ -50,7 +51,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       {/* locked until the loader/gate hands over (Portfolio removes it), so there is no pre-hydration scroll or nav flash */}
-      <body className="locked"><ScrollBars />{children}</body>
+      <body className="locked"><ScrollBars /><ArtGuard />{children}</body>
     </html>
   )
 }

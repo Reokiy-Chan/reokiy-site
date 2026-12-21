@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Gabarito, Onest } from 'next/font/google'
 import ScrollBars from '../components/ScrollBars'
+import ArtGuard from '../components/ArtGuard'
 import '../(site)/styles/base.css'
 
 const gabarito = Gabarito({ subsets: ['latin'], weight: ['500', '700', '900'], variable: '--font-gabarito', display: 'swap' })
@@ -21,7 +22,7 @@ export default function CommissionsLayout({ children }: { children: React.ReactN
   return (
     <html lang="en" className={`${gabarito.variable} ${onest.variable}`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
-      <body><ScrollBars />{children}</body>
+      <body><ScrollBars /><ArtGuard />{children}</body>
     </html>
   )
 }
