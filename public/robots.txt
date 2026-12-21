@@ -1,0 +1,13 @@
+# *
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api
+Disallow: /forreo
+Disallow: /lab
+
+# Host
+Host: https://reokiy.com
+
+# Sitemaps
+Sitemap: https://reokiy.com/sitemap.xml

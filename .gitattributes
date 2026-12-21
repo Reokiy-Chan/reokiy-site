@@ -1,0 +1,10 @@
+# Encrypted in git (tools/crypt.mjs). -text: never touch line endings, the encryption works on exact bytes
+art/** filter=art -text -diff
+public/** filter=art -text -diff
+docs/**/*.jpg filter=art -text -diff
+docs/**/*.png filter=art -text -diff
+docs/**/*.pdf filter=art -text -diff
+# plain on purpose: browsers and search engines need them, and there is nothing to copy
+public/*.* !filter text=auto !diff
+public/admin/** !filter text=auto !diff
+public/images/icon-*.png !filter -diff

@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node tools/crypt.mjs unlock",
     "build": "next build",
     "postbuild": "next-sitemap",
     "start": "next start",
