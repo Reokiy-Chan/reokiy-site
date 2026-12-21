@@ -10,6 +10,7 @@ import Bench from './ui/Bench'
 import ShopPane from './ui/ShopPane'
 import WaitingPane from './ui/WaitingPane'
 import ContentPane from './ui/ContentPane'
+import ShowPane from './ui/ShowPane'
 import PromosPane from './ui/PromosPane'
 import WatchPane from './ui/WatchPane'
 import Guide from './ui/Guide'
@@ -22,6 +23,7 @@ const DOOR: { tab: Exclude<Tab, 'line'>; name: string; what: string }[] = [
   { tab: 'rules', name: 'slots & payments', what: 'how many at once, and how people pay you' },
   { tab: 'waiting', name: 'waitlist', what: 'who is waiting for a free slot' },
   { tab: 'content', name: 'texts', what: 'the questions, the terms, the license' },
+  { tab: 'show', name: 'past work & reviews', what: 'what you made and what clients said' },
   { tab: 'promos', name: 'discounts', what: 'codes, gifts and the welcome popup' },
   { tab: 'watch', name: 'social alerts', what: 'the bot tells discord when you post' },
   { tab: 'past', name: 'finished orders', what: 'everything delivered or cancelled' },
@@ -167,6 +169,7 @@ export default function CommissionsRoom() {
                   {(door === 'prices' || door === 'rules') && cfg && <ShopPane part={door} cfg={cfg} saved={saved} toast={toast} />}
                   {door === 'waiting' && <WaitingPane cfg={cfg} orders={orders} say={say} toast={toast} />}
                   {door === 'content' && cfg && <ContentPane cfg={cfg} saved={saved} toast={toast} />}
+                  {door === 'show' && cfg && <ShowPane cfg={cfg} saved={saved} toast={toast} />}
                   {door === 'promos' && <PromosPane saved={saved} toast={toast} />}
                   {door === 'watch' && <WatchPane say={say} toast={toast} />}
                   {door === 'past' && <div className="past">

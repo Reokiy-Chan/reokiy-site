@@ -1,7 +1,7 @@
 // The book: one page per job, in the order you do them. Each image is a real capture of this room with the numbers drawn on it
 // (tools/guide-shots.mjs makes them again if the room changes: `node tools/testenv.mjs reset`, then `node tools/guide-shots.mjs`).
 /** where a page can take you: the belt, or a room behind «shop settings» */
-export type Tab = 'line' | 'waiting' | 'prices' | 'rules' | 'content' | 'promos' | 'watch' | 'past'
+export type Tab = 'line' | 'waiting' | 'prices' | 'rules' | 'content' | 'show' | 'promos' | 'watch' | 'past'
 export type Page = { id: string; part: string; title: string; lead: string; steps: string[]; tip?: string; go?: { tab: Tab; label: string } }
 
 export const PAGES: Page[] = [

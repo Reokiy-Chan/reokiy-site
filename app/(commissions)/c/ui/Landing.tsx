@@ -13,10 +13,10 @@ import Loader from '../../../(site)/components/Loader'
 import PromoPopup from '../../../(site)/components/PromoPopup'
 import './studio.css'
 
-// Avatars made through commissions. Their 3D files arrive later; an empty 3d slot stands in.
-const AVATARS: Avatar[] = [
-  { id: 'a', model: 'sdive', name: '[COLLAB ONE]', for: '@', kind: 'custom avatar', tone: 'var(--straw)', pics: [2, 4, 6], photos: ['/images/collabs/one-1.webp', '/images/collabs/one-2.webp', '/images/collabs/one-3.webp'], scene: 'high five', pose: 'boopBack', line: 'up top! ♡' },
-  { id: 'b', model: 'gfoxy', name: '[COLLAB TWO]', for: '@', kind: 'custom build', tone: 'var(--lilac)', pics: [1, 3, 5], scene: 'back to back', pose: 'cheekyCover', line: 'we look sooo good' },
+// How each past work is staged; the words, photos and model come from the admin (shop settings > past work & reviews)
+const STAGING: Pick<Avatar, 'tone' | 'pose' | 'line'>[] = [
+  { tone: 'var(--straw)', pose: 'boopBack', line: 'up top! ♡' },
+  { tone: 'var(--lilac)', pose: 'cheekyCover', line: 'we look sooo good' },
 ]
 
 export type Mine = { id: string; number: number; unread: number }
@@ -39,11 +39,13 @@ export default function Landing({ config: served, gated, client, draft, startOpe
   }, [gated])
 
   const [chosen, setChosen] = useState(0)
-  const choose = (k: number) => { setChosen(k); setPose(AVATARS[k].pose); say(AVATARS[k].line) }
+  const avatars = useMemo<Avatar[]>(() => (served.collabs ?? []).map((c, k) => ({ ...STAGING[k % STAGING.length], ...c, id: String(k) })), [served.collabs])
+  const reviews = served.reviews ?? []
+  const choose = (k: number) => { setChosen(k); setPose(avatars[k].pose); say(avatars[k].line) }
   const [joined, setJoined] = useState(false)
   const onJoin = useCallback(() => setJoined(true), [])
   const products = useMemo(() => buildProducts(config.types, config.promos, Date.now() + offset), [config.types, config.promos, offset])
-  const av = AVATARS[chosen]
+  const av: Avatar | undefined = avatars[chosen]
   // your order: a popup that pops out of the #number pill in the nav
   const [mine, setMine] = useState(mine0)
   const [pop, setPop] = useState<{ open: boolean; from: DOMRect | null }>({ open: false, from: null })
@@ -79,14 +81,14 @@ export default function Landing({ config: served, gated, client, draft, startOpe
     <ProductsProvider value={products}>
       <ConfigProvider value={{ config, client, estimates, offset }}>
       <div inert={gateOpen || loaderUp}>
-        <Shell name="studio" bar={(flip, light) => <TopBar flip={flip} light={light} onOrder={openOrder} news={mine?.unread ?? 0} number={mine?.number} />}>
+        <Shell name="studio" bar={(flip, light) => <TopBar hide={[...(avatars.length ? [] : ['models']), ...(reviews.length ? [] : ['reviews'])]} flip={flip} light={light} onOrder={openOrder} news={mine?.unread ?? 0} number={mine?.number} />}>
           <OrderPopup id={mine?.id ?? null} open={pop.open} from={pop.from} onClose={() => setPop((p) => ({ ...p, open: false }))} onRead={onRead} />
           <Hero products={products} />
-          <Models avatars={AVATARS} chosen={chosen} onChoose={choose} />
+          {avatars.length > 0 && <Models avatars={avatars} chosen={chosen} onChoose={choose} />}
           <Flow avatar={av} onJoin={onJoin} />
           <Products />
           <OrderRoom buddy={joined} avatar={av} initialDraft={draft} startOpen={startOpen} gate={gate} />
-          <Constellation />
+          {reviews.length > 0 && <Constellation reviews={reviews} />}
           <AskMe faq={config.faq} />
           <Footer type={products[0]?.key} />
           <TermsSheet />

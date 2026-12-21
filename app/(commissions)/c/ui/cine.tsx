@@ -9,6 +9,7 @@ import { getPose } from '../../../(site)/mascot/director'
 import { FAMILY_OUTFITS } from '../../../(site)/mascot/models'
 import { artList } from '../../../(site)/content/art'
 import ProfileMenu from '../../../(site)/components/ProfileMenu'
+import type { Collab, Review } from '../../../lib/commissions/types'
 import type { Product } from './cine2'
 import './cine.css'
 
@@ -22,7 +23,7 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 /* TOP BAR: the same pill as the main site, current section lit        */
 /* ------------------------------------------------------------------ */
 const NAV: [string, string][] = [['top', 'home'], ['models', 'models'], ['how', 'process'], ['order', 'products'], ['order-page', 'ordering'], ['reviews', 'reviews'], ['faq', 'ask']]
-export function TopBar({ flip, light, onOrder, news = 0, number }: { flip: (e: React.MouseEvent) => void; light: boolean; onOrder?: (r: DOMRect) => void; news?: number; number?: number }) {
+export function TopBar({ hide = [], flip, light, onOrder, news = 0, number }: { hide?: string[]; flip: (e: React.MouseEvent) => void; light: boolean; onOrder?: (r: DOMRect) => void; news?: number; number?: number }) {
   const ref = useRef<HTMLElement>(null)
   useEffect(() => {
     const nav = ref.current!
@@ -48,7 +49,7 @@ export function TopBar({ flip, light, onOrder, news = 0, number }: { flip: (e: R
   return (
     <nav ref={ref} className="cknav glass">
       <span className="logo">reokiy</span>
-      {NAV.map(([id, label]) => (
+      {NAV.filter(([id]) => !hide.includes(id)).map(([id, label]) => (
         <a key={id} data-id={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); const t = document.getElementById(id); if (t) glideTo(t) }}>{label}</a>
       ))}
       {onOrder && number !== undefined && <button className="myorder" onClick={(e) => onOrder(e.currentTarget.getBoundingClientRect())}>#{String(number).padStart(4, '0')}{news > 0 && <em>{news}</em>}</button>}
@@ -287,9 +288,9 @@ export function ModelSlot({ name, form = 1, className, model }: { name: string; 
 /* ------------------------------------------------------------------ */
 /* MODELS: each one a full scene; it assembles as you reach it         */
 /* ------------------------------------------------------------------ */
-export type Avatar = { id: string; model?: string; name: string; for: string; kind: string; tone: string; pics: number[]; photos?: string[]; scene: string; pose: Pose; line: string }
+export type Avatar = Collab & { id: string; tone: string; pose: Pose; line: string }
 const SITS = new Set<Pose>(['sitWave', 'sitLogo', 'digDome', 'dozeCounter', 'sleepTurntable', 'yawnArrive'])
-function ModelScene({ a, k, chosen, onChoose }: { a: Avatar; k: number; chosen: boolean; onChoose: () => void }) {
+function ModelScene({ a, k, of, chosen, onChoose }: { a: Avatar; k: number; of: number; chosen: boolean; onChoose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [c, setC] = useState(0)
   const [near, setNear] = useState(false)
@@ -320,11 +321,11 @@ function ModelScene({ a, k, chosen, onChoose }: { a: Avatar; k: number; chosen: 
         
       </div>
       <div className="mtext">
-        <span className="kick">{String(k + 1).padStart(2, '0')} / 02 · {a.kind}</span>
+        <span className="kick">{String(k + 1).padStart(2, '0')} / {String(of).padStart(2, '0')}{a.kind && ` · ${a.kind}`}</span>
         <h3>{a.name}</h3>
-        <dl><dt>made for</dt><dd>{a.for}</dd><dt>type</dt><dd>{a.kind}</dd><dt>took</dt><dd>[N] days</dd></dl>
-        <p>[A FEW WORDS ABOUT THIS COLLAB]</p>
-        <div className="mpics">{(a.photos ?? a.pics.map((n) => PICS[n])).map((u) => <i key={u} style={{ backgroundImage: `url(${u})` }} />)}</div>
+        <dl>{a.for && <><dt>made for</dt><dd>{a.for}</dd></>}{a.kind && <><dt>type</dt><dd>{a.kind}</dd></>}{a.days > 0 && <><dt>took</dt><dd>{a.days} day{a.days > 1 && 's'}</dd></>}</dl>
+        {a.about && <p>{a.about}</p>}
+        <div className="mpics">{a.photos.map((u) => <i key={u} style={{ backgroundImage: `url(${u})` }} />)}</div>
         <button className="mpick" onClick={onChoose} aria-pressed={chosen}>
           {chosen ? <>they’ll be there at the end <b>♡</b></> : <>bring them along <b>→</b></>}
         </button>
@@ -336,8 +337,8 @@ export function Models({ avatars, chosen, onChoose }: { avatars: Avatar[]; chose
   const [seenRef] = useSeen<HTMLElement>(() => { setPose('waveHero'); say('meet my favourites ♡') })
   return (
     <section id="models" className="cmods" ref={seenRef}>
-      <header><span className="kick">made here · 02 avatars</span><Split className="sh2" text="they started as an idea" /><p>two avatars i made for clients. pick one and it comes with you: you&apos;ll see it born at the end of the process.</p></header>
-      {avatars.map((a, k) => <ModelScene key={a.id} a={a} k={k} chosen={chosen === k} onChoose={() => onChoose(k)} />)}
+      <header><span className="kick">made here · {String(avatars.length).padStart(2, '0')}</span><Split className="sh2" text="they started as an idea" /><p>{avatars.length > 1 ? 'made for clients. pick one and it comes with you:' : 'made for a client. bring it along:'} you&apos;ll see it born at the end of the process.</p></header>
+      {avatars.map((a, k) => <ModelScene key={a.id} a={a} k={k} of={avatars.length} chosen={chosen === k} onChoose={() => onChoose(k)} />)}
     </section>
   )
 }
@@ -363,7 +364,7 @@ const rnd = (k: number) => { const v = Math.sin(k * 12.9898) * 43758.5453; retur
 const r2 = (v: number) => Math.round(v * 100) / 100 // rounded so the server and the browser print the same numbers
 const STARS = Array.from({ length: 90 }, (_, k) => ({ x: r2(rnd(k) * 100), y: r2(rnd(k + 300) * 70), s: 1 + Math.floor(rnd(k + 600) * 3), d: r2(rnd(k + 900) * 3) }))
 
-export function Flow({ avatar, onJoin }: { avatar: Avatar; onJoin: () => void }) {
+export function Flow({ avatar, onJoin }: { avatar?: Avatar; onJoin: () => void }) {
   const [ref, p] = usePin<HTMLElement>()
   const light = useLight()
   const n = CH.length
@@ -405,13 +406,13 @@ export function Flow({ avatar, onJoin }: { avatar: Avatar; onJoin: () => void })
         </div>
 
         <MascotSlot id="cs-flow" w={300} h={520} shot="full" className="flm" />
-        <div className={`newbie ${joined ? 'on' : ''}`} style={{ opacity: i === n - 1 ? 1 : 0 }}>
+        {avatar && <div className={`newbie ${joined ? 'on' : ''}`} style={{ opacity: i === n - 1 ? 1 : 0 }}>
           <ModelSlot name={avatar.name} form={f} /> {/* no photo crop here: the real model (buddy3d) is what comes to life; the capsule only stands in while it loads */}
           {avatar.model && <MascotSlot id="cs-flow-buddy" w={170} h={380} shot="full" twin model={avatar.model} away={f <= 0} className="buddy3d" label="" style={{ '--f': f } as React.CSSProperties} />}
-        </div>
+        </div>}
 
         <aside className="ticket">
-          <span className="kick">order #0043 · {avatar.kind}</span>
+          <span className="kick">order #0043 · {avatar?.kind || 'custom avatar'}</span>
           <b className="st">{CH[i].status}</b>
           <ol>{CH.map((c, k) => <li key={c.w} className={k < i ? 'done' : k === i ? 'now' : ''}>{STEPS[k].t}</li>)}</ol>
         </aside>
@@ -428,18 +429,8 @@ export function Flow({ avatar, onJoin }: { avatar: Avatar; onJoin: () => void })
 /* ------------------------------------------------------------------ */
 /* REVIEWS: a constellation of clients orbiting the quote              */
 /* ------------------------------------------------------------------ */
-const REVIEWS = [
-  { who: '[client one]', what: 'photo set', when: '11/18/2026', text: '[REVIEW TEXT FROM A REAL CLIENT, A SENTENCE OR TWO ABOUT HOW IT FELT]', img: 0 },
-  { who: '[client two]', what: 'custom avatar', when: '11/12/2026', text: '[REVIEW TEXT FROM A REAL CLIENT]', img: 7 },
-  { who: '[client three]', what: 'custom video', when: '11/02/2026', text: '[A LONGER REVIEW FROM A CLIENT WHO HAD A LOT TO SAY ABOUT THE WHOLE THING]', img: 3 },
-  { who: '[client four]', what: 'photo set', when: '10/28/2026', text: '[REVIEW TEXT]', img: 9 },
-  { who: '[client five]', what: 'custom avatar', when: '10/21/2026', text: '[REVIEW TEXT FROM A REAL CLIENT]', img: 5 },
-  { who: '[client six]', what: 'photo set', when: '10/09/2026', text: '[REVIEW TEXT FROM A REAL CLIENT, SHORT AND SWEET]', img: 8 },
-  { who: '[client seven]', what: 'custom video', when: '09/30/2026', text: '[REVIEW TEXT FROM A REAL CLIENT]', img: 1 },
-  { who: '[client eight]', what: 'photo set', when: '09/14/2026', text: '[REVIEW TEXT]', img: 10 },
-  { who: '[client nine]', what: 'custom avatar', when: '09/02/2026', text: '[REVIEW TEXT FROM A REAL CLIENT]', img: 6 },
-]
-export function Constellation() {
+const usDate = (d: string) => d.replace(/^(\d+)-(\d+)-(\d+)$/, '$2/$3/$1')
+export function Constellation({ reviews: REVIEWS }: { reviews: Review[] }) {
   const [cur, setCur] = useState(0)
   const [hold, setHold] = useState<number | null>(null)
   const orbs = useRef<(HTMLButtonElement | null)[]>([])
@@ -528,10 +519,10 @@ export function Constellation() {
   return (
     <section ref={ref} id="reviews" className="cstars" style={{ '--n': N } as React.CSSProperties}>
       <div className="cstick" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up}>
-      {REVIEWS.map((x, k) => <i key={k} className={`bgph ${k === cur ? 'on' : ''}`} style={{ backgroundImage: `url(${ALL[x.img % ALL.length]})` }} aria-hidden="true" />)}
+      {REVIEWS.map((x, k) => <i key={k} className={`bgph ${k === cur ? 'on' : ''}`} style={{ backgroundImage: `url(${ALL[(k * 7) % ALL.length]})` }} aria-hidden="true" />)}
       <div className="rhead">
         <span className="kick"># reviews · straight from the server</span>
-        <span className="score"><b>♡ ♡ ♡ ♡ ♡</b> from [N] clients</span>
+        <span className="score"><b>♡</b> {N} {N > 1 ? 'reviews' : 'review'} from clients</span>
       </div>
       <i className="ring" aria-hidden="true" />
       {REVIEWS.map((x, k) => (
@@ -543,16 +534,16 @@ export function Constellation() {
         </button>
       ))}
       <figure className="quote" key={cur}>
-        <span className="src"><i style={{ backgroundImage: `url(${ALL[(cur * 2) % ALL.length]})` }} /><b>{r.who}</b> · {r.when}</span>
+        <span className="src"><i style={{ backgroundImage: `url(${ALL[(cur * 2) % ALL.length]})` }} /><b>{r.who}</b>{r.when && ` · ${usDate(r.when)}`}</span>
         <blockquote>{r.text.split(' ').map((w, k) => <span key={k} style={{ animationDelay: `${k * 45}ms` }}>{w} </span>)}</blockquote>
-        <figcaption>{r.what} <em>♡ ♡ ♡ ♡ ♡</em></figcaption>
+        <figcaption>{r.what} <em aria-label={`${r.hearts} of 5 hearts`}>{Array(r.hearts).fill('♡').join(' ')}</em></figcaption>
       </figure>
-      <div className="rnav">
+      {N > 1 && <div className="rnav">
         <button onClick={() => go(cur - 1)} aria-label="previous review">←</button>
         <span>{String(cur + 1).padStart(2, '0')} / {String(N).padStart(2, '0')}</span>
         <button onClick={() => go(cur + 1)} aria-label="next review">→</button>
-      </div>
-      <span className="drag" aria-hidden="true">wheel to read · drag to spin</span>
+      </div>}
+      {N > 1 && <span className="drag" aria-hidden="true">wheel to read · drag to spin</span>}
       <MascotSlot id="cs-rev" w={240} h={420} shot="full" className="rvm" />
       <span className={stuck ? 'rhint on' : 'rhint'} aria-live="polite"><i aria-hidden="true">↓</i>move the cursor off the stage to keep scrolling</span>
       </div>

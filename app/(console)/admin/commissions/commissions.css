@@ -162,3 +162,9 @@
 .cmr .shop details.adv>summary{cursor:pointer;list-style:none;opacity:.7}
 .cmr .shop details.adv>summary::before{content:'▸ '}
 .cmr .shop details.adv[open]>summary::before{content:'▾ '}
+
+/* past work & reviews */
+.cmr .tedit .wide{grid-column:1/-1}
+.cmr .tedit .shots{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cmr .tedit .shots button{width:84px;height:64px;border-radius:10px;background:#0c0209 center/cover;color:#fde8ef;font:800 16px var(--fd);text-shadow:0 1px 4px #000;display:grid;place-items:start end;padding:2px 7px}
+.cmr .tedit .shots .add{cursor:pointer}

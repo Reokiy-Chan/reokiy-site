@@ -3,6 +3,7 @@ import { getConfig, saveConfig } from '@/app/lib/commissions/config'
 import { CANCELLED } from '@/app/lib/commissions/defaults'
 import type { ShopConfig, Status, TypeConfig } from '@/app/lib/commissions/types'
 import { applyFieldPrices, applyOptionPrices } from '@/app/lib/commissions/prices'
+import { parseCollabs, parseReviews } from '@/app/lib/commissions/showcase'
 import { guard, audit, send, bad } from '../guard'
 
 export const dynamic = 'force-dynamic'
@@ -115,6 +116,8 @@ export async function PATCH(req: NextRequest) {
     next.faq = b.faq.map((f: any) => ({ q: str(f?.q, 200) ?? '', a: str(f?.a, 2000) ?? '', keys: Array.isArray(f?.keys) ? f.keys.filter((k: unknown): k is string => typeof k === 'string').slice(0, 10).map((k: string) => k.slice(0, 40)) : [] })).filter((f: { q: string }) => f.q)
     changed.push('faq')
   }
+  if (b.collabs !== undefined) { const r = parseCollabs(b.collabs); if (!r.ok) return bad(r.error); next.collabs = r.value; changed.push('collabs') }
+  if (b.reviews !== undefined) { const r = parseReviews(b.reviews); if (!r.ok) return bad(r.error); next.reviews = r.value; changed.push('reviews') }
   for (const k of ['tos', 'license'] as const) {
     if (b[k] === undefined) continue
     const v = str(b[k], 20_000)

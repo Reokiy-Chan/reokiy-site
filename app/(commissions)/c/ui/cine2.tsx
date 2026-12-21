@@ -451,7 +451,7 @@ const AIM: [number, string, string?][][] = [
   [],
 ]
 const DEMO_LAST = 5
-export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { buddy: boolean; avatar: Avatar; initialDraft: Draft; startOpen: boolean; gate: GateInfo }) {
+export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { buddy: boolean; avatar?: Avatar; initialDraft: Draft; startOpen: boolean; gate: GateInfo }) {
   const [ref, p] = usePin<HTMLElement>()
   const n = CBEATS.length
   const { config } = useCfg()
@@ -606,7 +606,7 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
         <div className="cbox" ref={box}>
           <MascotSlot id="cs-order" w={200} h={300} shot="full" className="om" />
           {/* the collab you brought along peeks from behind the form. The 3D stage draws one model at a time (hers here), so it is a still of its model */}
-          {buddy && avatar.model && <span className="ostill" aria-hidden="true"><i className="osh" /><span className="osb"><span className="oss"><span className="obump" key={step}><img src={`/commissions/${avatar.model}.webp`} alt="" draggable={false} /></span></span></span></span>}
+          {buddy && avatar?.model && <span className="ostill" aria-hidden="true"><i className="osh" /><span className="osb"><span className="oss"><span className="obump" key={step}><img src={`/commissions/${avatar.model}.webp`} alt="" draggable={false} /></span></span></span></span>}
           <Configurator d={d} step={step} pressing={pressing} sent={i === 6 ? { number: 44, spot: '#3 in line · eta about 9 days' } : undefined} />
           <div className={`dnav ${i >= DEMO_LAST ? 'gone' : ''}`} aria-hidden="true">
             <span className="ghost">← back</span>
@@ -620,7 +620,7 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
           {i === 6 && <div className="party" aria-hidden="true">{Array.from({ length: 24 }, (_, k) => <i key={k} style={{ '--k': k } as React.CSSProperties} />)}</div>}
         </div>
         <span className="can" aria-hidden="true"><b>MANGO</b><i /><i /></span>
-        {buddy && !avatar.model && <div className="buddy b-order"><ModelSlot name={avatar.name} /></div>}
+        {buddy && avatar && !avatar.model && <div className="buddy b-order"><ModelSlot name={avatar.name} /></div>}
       </div>
       {open && (gateBlocks ? <Gate info={gateNow} client={client} onClose={() => setOpen(false)} quote={quoteType?.name.toLowerCase()} onQuote={() => quoteType && (setMine({ ...mine, type: quoteType.key, values: defaultValues(quoteType), extras: [] }), setMyStep(1))} /> : (
         <div className="mine" role="dialog" aria-label="your order">

@@ -59,7 +59,13 @@ export type Promo = {
   /** shown to visitors when it is running; {code} in the text becomes the code */
   popup: { title: string; body: string } | null
 }
+/** a finished commission shown on the shop page (model: one of the 3d figures, or '') */
+export type Collab = { name: string; for: string; kind: string; days: number; about: string; model: string; photos: string[]; shown: boolean }
+/** what a client said (when: yyyy-mm-dd or '') */
+export type Review = { who: string; what: string; when: string; text: string; hearts: number; shown: boolean }
 export type ShopConfig = {
+  collabs?: Collab[]
+  reviews?: Review[]
   promos?: Promo[]
   types: TypeConfig[]
   statuses: Status[]

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
+import { publicShowcase } from '../../lib/commissions/showcase'
 import { toPublicPromos } from '../../lib/commissions/promos'
 import { getConfig } from '../../lib/commissions/config'
 import { getClient } from '../../lib/commissions/session'
@@ -36,5 +37,5 @@ export default async function CommissionsHome({ searchParams }: { searchParams: 
   const estimates = Object.fromEntries(config.types.map((t) => [t.key, estimateDays(config, orders, t.key, 0)]))
   const last = client ? await latestOrder(client.id) : null
   const mine = last && client ? { id: last.id, number: last.number, unread: (await unseen(last, client.id)).length } : null
-  return <><script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(LD)} /><Landing config={{ ...config, promos: toPublicPromos(config.promos, Date.now()) }} gated={gated} client={client && { id: client.id, name: client.name, avatar: client.avatar }} draft={draft} startOpen={!!(picked || q.order !== undefined)} estimates={estimates} gate={gate} mine={mine} /></>
+  return <><script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(LD)} /><Landing config={{ ...config, ...publicShowcase(config), promos: toPublicPromos(config.promos, Date.now()) }} gated={gated} client={client && { id: client.id, name: client.name, avatar: client.avatar }} draft={draft} startOpen={!!(picked || q.order !== undefined)} estimates={estimates} gate={gate} mine={mine} /></>
 }
