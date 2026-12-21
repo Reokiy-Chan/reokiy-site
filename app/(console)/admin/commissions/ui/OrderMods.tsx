@@ -97,10 +97,11 @@ export default function OrderMods({ o, cfg, refresh }: { o: BoardOrder; cfg: Sho
       <div className="mod">
         <span className="kick"><span>price · {tag(o.number)}</span><span>{prices}</span></span>
         <div className="receipt">
-          <h4>{quoteWait && !o.quote ? 'no price yet' : eur(quoteWait && o.quote ? o.quote.cents : o.totalCents)}</h4>
+          <h4>{quoteWait && !o.quote ? 'you set the price' : eur(quoteWait && o.quote ? o.quote.cents : o.totalCents)}</h4>
           <div className="lns">{lines.map((l, i) => <div key={i} className="ln"><span>{l.label}{l.flag ? ' · ?' : ''}</span><span>{eur(l.cents)}</span></div>)}</div>
           <div className="ln tot"><span>lines add up to</span><span>{eur(sum)}</span></div>
         </div>
+        {quoteWait && !o.quote && <small className="hint">this type has no fixed price: the lines above are only the starting point. type your price below (or press «use») and send it. they accept it on their page.</small>}
         {quoteWait
           ? <form className="adj" onSubmit={sendQuote}>{!quote && sum > 0 && <button type="button" className="use" onClick={() => setQuote(String(sum / 100))}>use {eur(sum)}</button>}<input value={quote} onChange={(e) => setQuote(e.target.value)} placeholder={o.quote ? `sent ${eur(o.quote.cents)} · ${o.quote.state}` : 'quote €…'} inputMode="decimal" /><button disabled={dis}>{o.quote ? 'resend' : 'send quote'}</button></form>
           : <form className="adj" onSubmit={adjust}><input value={target} onChange={(e) => setTarget(e.target.value)} placeholder="adjust to €…" inputMode="decimal" disabled={dis || finished} /><input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="why" maxLength={80} disabled={dis || finished} /><button disabled={dis || finished || !why.trim()}>set</button></form>}
