@@ -114,6 +114,7 @@ const cmds = {
       if (!isEnc(all.subarray(nl + 1, nl + 1 + size))) bad.push(m[2])
       o = nl + 2 + size
     }
+    if (!blobs.length) throw new Error("no art files found: is .gitattributes missing?")
     if (bad.length) { console.error(`${bad.length} readable:\n${bad.slice(0, 20).join('\n')}`); process.exit(1) }
     console.log(`${blobs.length} art files, all encrypted in ${rev}`)
   },
