@@ -19,7 +19,17 @@
 #avatars.open .fc.sel .who{left:4%;width:34%;height:90%;transform:none}
 #avatars.open .fc.sel .nm{opacity:0}
 #avatars .fc .sheet{position:absolute;inset:14vh 4vw 6vh 40%;display:grid;grid-template-columns:1fr 1.15fr;grid-template-rows:auto auto 1fr;gap:28px 40px;row-gap:clamp(56px,11vh,96px);z-index:4;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,visibility 0s .4s}
-#avatars.open .fc.sel .sheet{opacity:1;visibility:visible;pointer-events:auto;transition-delay:.5s}
+#avatars.open .fc.sel .sheet{opacity:1;visibility:visible;pointer-events:auto;transition-delay:.15s}
+/* the sheet comes in piece by piece: name, outfits, info, then the photos one after another. Leaving is one quick fade */
+@media (prefers-reduced-motion:no-preference){
+  #avatars .fc .sheet > :is(h3,.outf,.info,.x),#avatars .fc .sheet .ph i{opacity:0;translate:0 34px}
+  #avatars .fc .sheet > h3{translate:0 60px}
+  #avatars .fc .sheet .ph i{scale:.9}
+  #avatars.open .fc.sel .sheet > :is(h3,.outf,.info,.x),#avatars.open .fc.sel .sheet .ph i{opacity:1;translate:0 0;scale:1;transition:opacity .35s calc(.18s + var(--k,0)*50ms),translate .8s var(--expo) calc(.18s + var(--k,0)*50ms),scale .8s var(--expo) calc(.18s + var(--k,0)*50ms)}
+  #avatars .fc .sheet > .outf{--k:2}#avatars .fc .sheet > .info{--k:3}#avatars .fc .sheet > .x{--k:9}
+  #avatars .fc .sheet .ph i:nth-of-type(1){--k:4}#avatars .fc .sheet .ph i:nth-of-type(2){--k:5}#avatars .fc .sheet .ph i:nth-of-type(3){--k:6}
+  #avatars .fc .sheet .ph i:nth-of-type(4){--k:7}#avatars .fc .sheet .ph i:nth-of-type(5){--k:8}#avatars .fc .sheet .ph i:nth-of-type(6){--k:9}
+}
 #avatars .sheet h3{grid-column:1/-1;font-size:min(12vw,190px);line-height:.75}
 /* the outfit picker sits right under the name; the model itself stands in .who on the left */
 #avatars .sheet .outf{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:-18px}

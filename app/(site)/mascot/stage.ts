@@ -488,6 +488,22 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
       rehost(had)
       wake()
     }))
+    // Changing clothes: she spins on the spot, the outfit is swapped the moment her back is to us, and she lands facing the front.
+    // It starts once the new one is built (she waits in the old one), so it is always the same short turn.
+    let spin: { t0: number; land: number } | null = null // land = when she turned her back in the new outfit, 0 = still spinning
+    const SPIN_W = (Math.PI * 2) / 0.6 // rad/s
+    const SPIN_BACK = 388 // ms until her back is to us (half a turn, with the pick-up below)
+    const spinAt = (now: number) => {
+      if (!spin) return 0
+      if (spin.land) {
+        const p = (now - spin.land) / 560
+        if (p >= 1) { spin = null; return 0 }
+        const q = p - 1
+        return Math.PI * (2 + q * q * (2.1 * q + 1.1)) // a little past the front, and back
+      }
+      const t = (now - spin.t0) / 1000
+      return Math.min(Math.PI, SPIN_W * (t - 0.09 * (1 - Math.exp(-t / 0.09)))) // picks up speed
+    }
     let sm: { key: string; vh: number; cy: number; x: number; yaw: number } | null = null
     const frameShot = (shot: string | undefined, k = 1, to?: string, t = 0) => {
       const f = SHOTS[shot as keyof typeof SHOTS] ?? SHOTS.full
@@ -512,6 +528,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
           yaw = sm.yaw + (yaw - sm.yaw) * a
         }
         sm = { key, vh, cy, x, yaw }
+        yaw += spinAt(performance.now())
       } else sm = null
       const d = (vh * k) / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2))
       camera.position.set(x + d * Math.sin(yaw), cy, d * Math.cos(yaw))
@@ -1830,12 +1847,22 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
     }
     let swapSeq = 0
     let warmSiblings: (slug: string) => void = () => {}
+    const siblings = (slug: string) => Object.values(FAMILY_OUTFITS).find((l) => l.some((o) => o.slug === slug))?.map((o) => o.slug).filter((x) => x !== slug) ?? []
     const swapTo = async (slug: string) => {
       const seq = ++swapSeq
-      // not built yet: show nothing in the slot while it builds (she used to stand in as the main model for ~2 s, which read as a glitch)
-      if (slug !== curModel && !models.has(slug)) root.visible = false
+      const twirl = !reduced && !document.hidden && slug !== curModel && root.visible && siblings(curModel).includes(slug) // same girl, other clothes
+      spin = null
+      // not built yet, and it is someone else: show nothing in the slot while it builds (she used to stand in as the main model for ~2 s, which read as a glitch)
+      if (!twirl && slug !== curModel && !models.has(slug)) root.visible = false
       const nb = models.get(slug) ?? (await buildModel(slug))
       if (disposed || seq !== swapSeq) return
+      if (twirl && nb) {
+        spin = { t0: performance.now(), land: 0 }
+        wake()
+        await new Promise<void>((r) => setTimeout(r, SPIN_BACK))
+        if (disposed || seq !== swapSeq) return
+      }
+      if (spin) { if (nb) spin.land = performance.now(); else spin = null }
       if (!nb) { root.visible = true; return } // build failed: she keeps the slot
       if (slug === curModel) { root.visible = true; return }
       scene.remove(root)
@@ -1892,7 +1919,6 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
       }
       preloading = --ahead > 0
     }
-    const siblings = (slug: string) => Object.values(FAMILY_OUTFITS).find((l) => l.some((o) => o.slug === slug))?.map((o) => o.slug).filter((x) => x !== slug) ?? []
     setWarm((slug) => {
       if (disposed) return
       if (slug !== MASCOT_OUTFIT) void buildModel(slug)
