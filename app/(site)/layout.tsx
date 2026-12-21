@@ -2,31 +2,33 @@ import type { Metadata, Viewport } from 'next'
 import { Gabarito, Onest } from 'next/font/google'
 import ScrollBars from '../components/ScrollBars'
 import ArtGuard from '../components/ArtGuard'
+import { ADULT, OG_IMAGE, SITE_DESCRIPTION, SITE_TITLE, SITE_URL, THEME_COLORS } from '../lib/seo'
 
 const gabarito = Gabarito({ subsets: ['latin'], weight: ['500', '700', '900'], variable: '--font-gabarito', display: 'swap' })
 const onest = Onest({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-onest', display: 'swap' })
 
 export const metadata: Metadata = {
-  title: 'reokiy • links',
-  description: 'reokiy — VRChat content creator, lewd elf, avatar maker. Links, socials, and more.',
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://reokiy.com'),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  metadataBase: new URL(SITE_URL),
   keywords: ['reokiy', 'VRChat', 'content creator', 'femboy', 'avatar', 'fansly', 'linktree'],
   authors: [{ name: 'reokiy' }],
   creator: 'reokiy',
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    title: 'reokiy • links',
-    description: 'VRChat content creator • your fav lewd elf',
+    url: '/',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     siteName: 'reokiy',
-    images: [{ url: '/images/logo.png', width: 400, height: 400, alt: 'reokiy' }],
+    images: [OG_IMAGE],
   },
   twitter: {
     card: 'summary',
-    title: 'reokiy • links',
-    description: 'VRChat content creator • your fav lewd elf',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     creator: '@Reoki14',
-    images: ['/images/logo.png'],
+    images: [OG_IMAGE.url],
   },
   icons: {
     icon: '/images/icon-64.png',
@@ -37,9 +39,12 @@ export const metadata: Metadata = {
     follow: true,
     googleBot: { index: true, follow: true },
   },
+  other: ADULT,
+  // Search Console's HTML tag method; unset = no tag (public/google*.html is the file method)
+  verification: { google: process.env.GOOGLE_SITE_VERIFICATION || undefined },
 }
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, maximumScale: 5 }
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, maximumScale: 5, themeColor: THEME_COLORS }
 
 // No-flash theme: stored choice, else system preference; storage may be unavailable.
 const THEME_SCRIPT = `try{var t=localStorage.getItem('rk-theme');if(t)document.documentElement.dataset.theme=t;else if(matchMedia('(prefers-color-scheme: light)').matches)document.documentElement.dataset.theme='light'}catch(e){try{if(matchMedia('(prefers-color-scheme: light)').matches)document.documentElement.dataset.theme='light'}catch(_){}}`

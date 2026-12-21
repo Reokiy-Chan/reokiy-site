@@ -1,8 +1,31 @@
+import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
 import { getBackgroundImages } from '../lib/backgrounds'
 import { readLive } from '../lib/fansly-live'
 import Portfolio from './Portfolio'
 import { PREVIEW_COOKIE, validToken } from '../lib/preview'
+import { OG_IMAGE, SITE_DESCRIPTION, SITE_TITLE, SITE_URL, jsonLd } from '../lib/seo'
+import { LINKS } from './content/links'
+
+export const metadata: Metadata = { alternates: { canonical: '/' } }
+
+// her own profiles only (the lovense entry is a partner referral, not a profile)
+const PERSON = {
+  '@type': 'Person',
+  '@id': `${SITE_URL}/#reokiy`,
+  name: 'reokiy',
+  url: SITE_URL,
+  image: SITE_URL + OG_IMAGE.url,
+  description: 'VRChat content creator',
+  sameAs: LINKS.filter((l) => l.key !== 'Lovense').map((l) => l.href),
+}
+const LD = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'WebSite', '@id': `${SITE_URL}/#website`, url: SITE_URL, name: 'reokiy', inLanguage: 'en', publisher: { '@id': PERSON['@id'] } },
+    { '@type': 'ProfilePage', url: SITE_URL, name: SITE_TITLE, description: SITE_DESCRIPTION, isPartOf: { '@id': `${SITE_URL}/#website` }, mainEntity: PERSON },
+  ],
+}
 
 /**
  * Launch countdown end (ms) from NEXT_PUBLIC_COUNTDOWN_END (ISO 8601). Unset, invalid or already past: null, the site as usual.
@@ -15,7 +38,7 @@ function countdownEnd(override: string | undefined, now: number): number | null 
   return Number.isFinite(t) && t > now ? t : null
 }
 
-export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const now = Date.now()
   const end = (await searchParams).end
   // someone with the early-access key (see app/lib/preview.ts) skips the countdown
@@ -32,4 +55,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     live = { isLive: !!s.isLive, title: s.title, url: s.url }
   } catch {}
   return <Portfolio gated={gated} images={getBackgroundImages().filter((s) => !/\/bg\d+\.webp$/.test(s))} live={live} countdown={countdown ? { end: countdown, now } : null} />
+}
+
+export default function Page(props: Parameters<typeof Home>[0]) {
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(LD)} />
+      <Home {...props} />
+    </>
+  )
 }

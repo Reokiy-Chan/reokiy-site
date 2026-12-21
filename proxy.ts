@@ -146,6 +146,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|api|.*\\.(?:png|jpg|jpeg|svg|ico|webp|mp3|mp4)).*)',
+    // robots, sitemap, manifest and the Search Console file stay reachable during maintenance
+    '/((?!_next/static|_next/image|favicon.ico|robots\\.txt|sitemap\\.xml|manifest\\.webmanifest|google[0-9a-f]+\\.html|api|.*\\.(?:png|jpg|jpeg|svg|ico|webp|mp3|mp4)).*)',
   ],
 }

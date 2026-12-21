@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   let moved = 0
   for (const e of ['.json', '.glb']) {
     const f = A(path.join('ready', name + e))
-    if (existsSync(f)) { renameSync(f, path.join(trash, `${name}.${Date.now()}${e}`)); moved++ }
+    if (existsSync(f)) { renameSync(f, path.join(/* turbopackIgnore: true */ trash, `${name}.${Date.now()}${e}`)); moved++ }
   }
   if (!moved) return NextResponse.json({ error: 'esa animación no existe' }, { status: 404 })
 

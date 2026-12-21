@@ -1,9 +1,12 @@
 import { MetadataRoute } from 'next'
+import { SHOP_URL, SITE_URL } from './lib/seo'
 
-const BASE = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://reokiy.com'
-
+// One sitemap for both hosts (allowed: both robots.txt point at it; verify reokiy.com as a domain property).
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
-    { url: BASE, lastModified: new Date(), changeFrequency: 'weekly', priority: 1 },
+    { url: SITE_URL },
+    { url: SHOP_URL },
+    { url: `${SHOP_URL}/c/tos` },
+    { url: `${SITE_URL}/raffles` },
   ]
 }

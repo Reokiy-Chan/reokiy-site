@@ -3,17 +3,23 @@ import { Gabarito, Onest } from 'next/font/google'
 import ScrollBars from '../components/ScrollBars'
 import ArtGuard from '../components/ArtGuard'
 import '../(site)/styles/base.css'
+import { ADULT, OG_IMAGE, SHOP_DESCRIPTION, SHOP_TITLE, SHOP_URL, THEME_COLORS } from '../lib/seo'
 
 const gabarito = Gabarito({ subsets: ['latin'], weight: ['500', '700', '900'], variable: '--font-gabarito', display: 'swap' })
 const onest = Onest({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-onest', display: 'swap' })
 
 export const metadata: Metadata = {
-  title: 'reokiy • commissions',
-  description: 'custom avatars built from a base, photo sets and videos by reokiy.',
+  // canonicals point at the shop's own host, so reokiy.com/c is not a second copy
+  metadataBase: new URL(SHOP_URL),
+  title: SHOP_TITLE,
+  description: SHOP_DESCRIPTION,
+  openGraph: { type: 'website', locale: 'en_US', siteName: 'reokiy', title: SHOP_TITLE, description: SHOP_DESCRIPTION, images: [OG_IMAGE] },
+  twitter: { card: 'summary', creator: '@Reoki14', images: [OG_IMAGE.url] },
+  other: ADULT,
   icons: { icon: '/images/icon-64.png', apple: '/images/icon-192.png' },
 }
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, maximumScale: 5 }
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, maximumScale: 5, themeColor: THEME_COLORS }
 
 // No-flash theme (same as the main site): stored choice, else system preference, set before the first paint so the loader and the page never flash dark in light mode
 const THEME_SCRIPT = `try{var t=localStorage.getItem('rk-theme');if(t)document.documentElement.dataset.theme=t;else if(matchMedia('(prefers-color-scheme: light)').matches)document.documentElement.dataset.theme='light'}catch(e){}`
