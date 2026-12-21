@@ -945,9 +945,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
     r.shadowMap.enabled = true
     r.shadowMap.type = THREE.BasicShadowMap
     r.debug.checkShaderErrors = process.env.NODE_ENV !== 'production'
-    const reattach = mainHair?.detachHelpers() // the clone must not copy the spring bone colliders and virtual tips
     const troot = clone(mainRoot) // her own model: `uploaded` below is its texture set
-    reattach?.()
     shareSkeletons(troot)
     troot.visible = false // in the scene graph only around its own renders (a hidden object still costs a matrix update per render)
     const t: Twin = { r, c, root: troot, life: createLife(troot, { reduced }), hair: null, ready: false, at: null, key: '', last: 0, models: new Map(), making: new Set() }
@@ -1006,9 +1004,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
       if (src.tex.some((x) => { const d = x.source.data as ImageBitmap | null; return !d || (d.width === 0 && d.height === 0) })) return
       const { clone } = await import('three/examples/jsm/utils/SkeletonUtils.js')
       if (disposed) return
-      const reattach = src.hair?.detachHelpers()
       const troot = clone(src.root)
-      reattach?.()
       shareSkeletons(troot)
       // back to the rest pose captured at load (the source may be mid-animation); then its own life
       const rest = src.root.userData.rest as Record<string, number[]> | undefined
@@ -1133,9 +1129,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
   }
   const buildMini = (el: HTMLElement, slug: string, src: NonNullable<ReturnType<typeof miniSrc>>): Mini | null => {
     if (!skelClone) return null
-    const reattach = src.hair?.detachHelpers() // the clone must not copy the spring bone colliders and virtual tips
     const r = skelClone(src.root)
-    reattach?.()
     shareSkeletons(r)
     r.visible = false
     // no inverted-hull outlines at this size: half the draw calls of a mini frame for a line under a pixel wide

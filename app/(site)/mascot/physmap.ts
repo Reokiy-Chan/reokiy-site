@@ -2,8 +2,8 @@
  * PhysBone -> spring bone translation (pure data and maths: no three.js, so node can test it).
  *
  * Unity's VRChat PhysBones are exported by tools/unity/PhysBoneExport.cs as physbones.json (values in each bone's LOCAL Unity
- * space, NOT converted). The web runs @pixiv/three-vrm-springbone, so every PhysBone value is mapped onto its stiffness /
- * drag / gravity model (`jointBase`), and Unity positions are converted to glTF by `u2g` (the GLB comes out of UniGLTF with
+ * space, NOT converted). The web runs its own springs (hair.ts): every PhysBone value is mapped onto a frequency, a
+ * damping and a resting force (`jointBase`), and Unity positions are converted to glTF by `u2g` (the GLB comes out of UniGLTF with
  * InverseAxis X: local axes kept, X mirrored).
  *
  * Deliberately ignored PhysBone fields: stretch, maxStretch(+Curve), immobileType, integration/version, limitRotation and
@@ -31,7 +31,7 @@ export type HairTune = { on: boolean; stiffness: number; gravity: number; drag: 
 export const HAIR_TUNE_DEFAULT: HairTune = { on: true, stiffness: 1, gravity: 1, drag: 1, wind: 0.45, radius: 1 }
 export const TUNE_RANGE = { stiffness: [0.25, 3], gravity: [0, 3], drag: [0.25, 2], wind: [0, 1], radius: [0, 2] } as const
 /** Spring-bone base values of one joint (before HairTune). */
-export type JointBase = { stiffness: number; drag: number; gravityPower: number; gravitySign: 1 | -1; hitRadius: number; immobile: number; maxAngle: number /* radians, 0 = none */ }
+export type JointBase = { /** divides the steady forces: how far gravity and wind bend it */ stiffness: number; /** rad/s */ omega: number; /** damping ratio: 1 = no bounce */ zeta: number; gravityPower: number; gravitySign: 1 | -1; hitRadius: number; immobile: number; maxAngle: number /* radians, 0 = none */ }
 
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
 
@@ -69,7 +69,8 @@ export function jointBase(ch: PbChain, t: number, rootScale: number): JointBase 
   const deg = lt === 'None' ? 0 : lt === 'Polar' ? Math.max(ax, az) : ax
   return {
     stiffness: clamp(0.3 + 2.5 * pull + 1.5 * stiff, 0.1, 4),
-    drag: clamp(0.75 - 0.9 * spring, 0.05, 0.9),
+    omega: 2 * Math.PI * clamp(1.5 + 2.6 * pull + 2 * stiff, 1.2, 5),
+    zeta: clamp(0.5 - 0.35 * spring, 0.12, 0.6),
     gravityPower: clamp(Math.abs(grav) * 1.2 * (1 - 0.6 * (ch.gravityFalloff ?? 0)), 0, 1.2),
     gravitySign: grav < 0 ? -1 : 1,
     hitRadius: Math.max(0, (ch.radius ?? 0) * curveAt(ch.radiusCurve, t) * rootScale),
@@ -77,9 +78,6 @@ export function jointBase(ch: PbChain, t: number, rootScale: number): JointBase 
     maxAngle: (clamp(deg, 0, 180) * Math.PI) / 180,
   }
 }
-
-/** Per-step drag so the inertia is the same at 30, 60 or 144 Hz (the library's drag is per call). */
-export const dragForStep = (drag60: number, h: number): number => 1 - (1 - clamp(drag60, 0, 0.95)) ** (h * 60)
 
 /** Unity local vector -> glTF local (X mirrored). */
 export const u2g = (v: V3): V3 => [-v[0], v[1], v[2]]

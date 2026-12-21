@@ -1,17 +1,6 @@
 import * as THREE from 'three'
 import { createConstraints } from './constraints'
 import {
-  VRMSpringBoneManager,
-  VRMSpringBoneJoint,
-  VRMSpringBoneCollider,
-  VRMSpringBoneColliderShapeSphere,
-  VRMSpringBoneColliderShapeCapsule,
-  VRMSpringBoneColliderShapePlane,
-  VRMSpringBoneColliderHelper,
-  VRMSpringBoneJointHelper,
-  type VRMSpringBoneColliderGroup,
-} from '@pixiv/three-vrm-springbone'
-import {
   FALLBACK_COLLIDERS,
   FALLBACK_PRESETS,
   FALLBACK_RULES,
@@ -19,7 +8,6 @@ import {
   LITE_COLLIDERS,
   TUNE_RANGE,
   capsuleEnds,
-  dragForStep,
   isPbJson,
   jointBase,
   planeNormal,
@@ -35,8 +23,12 @@ export { isPbJson }
 export type { PbJson, HairTune }
 
 /**
- * Hair, ears and ribbons as spring bones (see physmap.ts for the PhysBone translation). Simulated in world space: the stage's
- * root never moves (travel moves the canvas, framing moves the camera). Order per frame: life.update -> hair.update -> render.
+ * Hair, ears, ribbons and skirts as chains of damped springs (see physmap.ts for the PhysBone translation). Our own solver:
+ *  - every joint is a spring towards the pose of its parent, with a real frequency and damping, so it swings, overshoots and settles the same at 30,
+ *    60 or 144 Hz (the library used before threw away two thirds of the speed on every step: hair followed her stiffly and stopped dead)
+ *  - gusts travel through the hair: neighbouring strands move in turn, tips more than roots
+ *  - plain numbers and one matrix product per bone, instead of ~8 objects updated for each one
+ * Simulated in world space: the stage's root never moves (travel moves the canvas, framing the camera). Order per frame: life.update -> hair.update -> render.
  */
 
 export type HairStats = { enabled: boolean; detail: 'full' | 'lite'; source: 'physbones.json' | 'fallback'; chains: number; joints: number; colliders: number; missing: string[]; resets: number; steps: number }
@@ -48,17 +40,14 @@ export type Hair = {
   setTune(t: Partial<HairTune>): void
   getTune(): HairTune
   setExternal(v: THREE.Vector3 | null): void
-  detachHelpers(): () => void
   setDebug(on: boolean): void
   stats(): HairStats
   dispose(): void
 }
 
-type Groups = { full: VRMSpringBoneColliderGroup; lite: VRMSpringBoneColliderGroup }
 type FbSaved = { bone: string; shape: 'sphere' | 'capsule'; a: number[]; b?: number[]; r: number }
 
 const nameOf = (o: THREE.Object3D): string => (o.userData?.name as string | undefined) ?? o.name
-const isHelper = (o: THREE.Object3D) => o.name.startsWith('__hair:')
 const maxScale = (o: THREE.Object3D) => {
   const s = o.getWorldScale(new THREE.Vector3())
   return Math.max(s.x, s.y, s.z)
@@ -72,7 +61,7 @@ function indexOf(top: THREE.Object3D) {
   const san = new Map<string, THREE.Object3D>()
   const pre = new Map<string, THREE.Object3D[]>()
   top.traverse((o) => {
-    if (o === top || isHelper(o)) return
+    if (o === top) return
     const n = nameOf(o)
     if (!exact.has(n)) exact.set(n, o)
     if (!san.has(o.name)) san.set(o.name, o)
@@ -101,7 +90,7 @@ export function createHair(root: THREE.Object3D, json: PbJson | null, opts: { sc
       let cur: THREE.Object3D | undefined = root
       for (const seg of path.split('/')) {
         if (!seg) continue
-        const k: THREE.Object3D | undefined = cur?.children.find((c) => !isHelper(c) && (nameOf(c) === seg || stem(nameOf(c)) === stem(seg)))
+        const k: THREE.Object3D | undefined = cur?.children.find((c) => (nameOf(c) === seg || stem(nameOf(c)) === stem(seg)))
         cur = k
         if (!cur) break
       }
@@ -144,12 +133,11 @@ export function createHair(root: THREE.Object3D, json: PbJson | null, opts: { sc
   const fromFallback = (): Ch[] => {
     const out: Ch[] = []
     const visit = (o: THREE.Object3D) => {
-      if (isHelper(o)) return
       const n = nameOf(o)
       const rule = FALLBACK_RULES.find((r) => r.re.test(n))
       if (rule) {
         const set = new Set<THREE.Object3D>()
-        o.traverse((c) => !isHelper(c) && set.add(c))
+        o.traverse((c) => void set.add(c))
         out.push({ ch: { name: n, root: n, endpoint: null, bones: [], ...FALLBACK_PRESETS[rule.preset] }, node: o, set })
         return // never nest chains
       }
@@ -182,16 +170,14 @@ export function createHair(root: THREE.Object3D, json: PbJson | null, opts: { sc
   if (!rest) root.userData.hairRest = saveRest
   root.updateMatrixWorld(true)
 
-  // ---- 3. colliders ----
-  const colById = new Map<string, VRMSpringBoneCollider>()
-  const colBone = new Map<string, THREE.Object3D>()
-  const addCollider = (id: string, bone: THREE.Object3D, col: VRMSpringBoneCollider) => {
-    col.name = `__hair:col:${id}`
-    bone.add(col)
-    colById.set(id, col)
-    colBone.set(id, bone)
-  }
+  // ---- 3. colliders (bone-local spheres and capsules, planes; world position worked out once per step) ----
+  type Col = { bone: THREE.Object3D; kind: 'sphere' | 'capsule' | 'plane'; a: THREE.Vector3; b: THREE.Vector3; r: number; inside: boolean; wa: THREE.Vector3; wb: THREE.Vector3; lite: boolean }
+  const headBone = humBone('Head')
+  const liteHost = new Set<THREE.Object3D | null>([headBone, humBone('Neck')])
+  const cols = new Map<string, Col>()
   const v3 = (a: ArrayLike<number>) => new THREE.Vector3(a[0], a[1], a[2])
+  const addCol = (id: string, bone: THREE.Object3D, kind: Col['kind'], a: THREE.Vector3, b: THREE.Vector3, r: number, inside = false) =>
+    cols.set(id, { bone, kind, a, b, r, inside, wa: new THREE.Vector3(), wb: new THREE.Vector3(), lite: source === 'fallback' ? LITE_COLLIDERS.includes(id) : liteHost.has(bone) })
   if (source === 'physbones.json' && json) {
     const used = new Set<string>()
     for (const c of chains) if (c.ch.allowCollision !== false) c.ch.colliders.forEach((id) => used.add(id))
@@ -200,17 +186,13 @@ export function createHair(root: THREE.Object3D, json: PbJson | null, opts: { sc
       const bone = pc ? findBone(pc.bone, pc.bonePath) : null
       if (!pc || !bone) continue
       const r = pc.radius * maxScale(bone)
-      let shape
-      if (pc.shape === 'sphere') shape = new VRMSpringBoneColliderShapeSphere({ offset: v3(u2g(pc.position)), radius: r, inside: !!pc.insideBounds })
+      const o = v3(u2g(pc.position))
+      if (pc.shape === 'sphere') addCol(id, bone, 'sphere', o, o, r, !!pc.insideBounds)
       else if (pc.shape === 'capsule') {
         const e = capsuleEnds(pc)
-        shape = new VRMSpringBoneColliderShapeCapsule({ offset: v3(e.a), tail: v3(e.b), radius: r, inside: !!pc.insideBounds })
-      } else if (pc.shape === 'plane') shape = new VRMSpringBoneColliderShapePlane({ offset: v3(u2g(pc.position)), normal: v3(planeNormal(pc)) })
-      else {
-        console.warn(`[mascot] physbones.json: unknown collider shape "${pc.shape}" (${id}), skipped`)
-        continue
-      }
-      addCollider(id, bone, new VRMSpringBoneCollider(shape))
+        addCol(id, bone, 'capsule', v3(e.a), v3(e.b), r, !!pc.insideBounds)
+      } else if (pc.shape === 'plane') addCol(id, bone, 'plane', o, v3(planeNormal(pc)), 0)
+      else console.warn(`[mascot] physbones.json: unknown collider shape "${pc.shape}" (${id}), skipped`)
     }
   } else {
     // fallback: defined in world axes at rest pose, stored in userData so a clone gets the very same local values
@@ -235,105 +217,146 @@ export function createHair(root: THREE.Object3D, json: PbJson | null, opts: { sc
         s = { bone: nameOf(bone), shape: f.shape, a: a.toArray(), b: b?.toArray(), r: f.r }
         toSave[f.id] = s
       }
-      if (!bone) continue
-      const shape = s.shape === 'sphere' ? new VRMSpringBoneColliderShapeSphere({ offset: v3(s.a), radius: s.r }) : new VRMSpringBoneColliderShapeCapsule({ offset: v3(s.a), tail: v3(s.b ?? s.a), radius: s.r })
-      addCollider(f.id, bone, new VRMSpringBoneCollider(shape))
+      if (bone) addCol(f.id, bone, s.shape, v3(s.a), v3(s.b ?? s.a), s.r)
     }
     if (!saved) root.userData.hairCol = toSave
   }
-  const headBone = humBone('Head')
-  const liteHost = new Set<THREE.Object3D>([headBone, humBone('Neck')].filter(Boolean) as THREE.Object3D[])
-  const isLite = (id: string) => (source === 'fallback' ? LITE_COLLIDERS.includes(id) : liteHost.has(colBone.get(id) as THREE.Object3D))
 
   // ---- 4. joints ----
-  const manager = new VRMSpringBoneManager()
-  const joints: VRMSpringBoneJoint[] = []
-  const base: JointBase[] = []
-  const restQ: THREE.Quaternion[] = []
-  const groups: Groups[] = []
-  const bones = new Set<THREE.Object3D>()
-  const tips: THREE.Object3D[] = []
-  for (const c of chains) {
-    const ids = c.ch.allowCollision === false ? [] : c.ch.colliders.filter((id) => colById.has(id))
-    const g: Groups = { full: { colliders: ids.map((id) => colById.get(id) as VRMSpringBoneCollider) }, lite: { colliders: ids.filter(isLite).map((id) => colById.get(id) as VRMSpringBoneCollider) } }
-    const eligible = (o: THREE.Object3D) => o.children.filter((k) => c.set.has(k) && !isHelper(k))
-    const depth = new Map<THREE.Object3D, number>()
+  type Joint = {
+    bone: THREE.Object3D; q0: THREE.Quaternion; m0: THREE.Matrix4 // rest pose
+    tail: THREE.Vector3; axis: THREE.Vector3 // child end, bone space, and its direction
+    cur: THREE.Vector3; prev: THREE.Vector3 // tail in the world now and one step ago
+    b: JointBase; cols: Col[]; lite: Col[]; chain: number; phase: number; depth: number
+  }
+  const joints: Joint[] = []
+  const byBone = new Map<THREE.Object3D, Joint>()
+  const chainRoots: { node: THREE.Object3D; last: THREE.Vector3; move: THREE.Vector3 }[] = []
+  chains.forEach((c, ci) => {
+    const mine = c.ch.allowCollision === false ? [] : c.ch.colliders.map((id) => cols.get(id)).filter((x): x is Col => !!x)
+    const lite = mine.filter((x) => x.lite)
+    chainRoots.push({ node: c.node, last: new THREE.Vector3(), move: new THREE.Vector3() })
+    const eligible = (o: THREE.Object3D) => o.children.filter((k) => c.set.has(k))
     let maxD = 1
-    const measure = (o: THREE.Object3D, d: number) => {
-      depth.set(o, d)
-      maxD = Math.max(maxD, d)
-      eligible(o).forEach((k) => measure(k, d + 1))
-    }
+    const depth = new Map<THREE.Object3D, number>()
+    const measure = (o: THREE.Object3D, d: number) => { depth.set(o, d); maxD = Math.max(maxD, d); eligible(o).forEach((k) => measure(k, d + 1)) }
     measure(c.node, 0)
     const scale = maxScale(c.node)
     const mc = source === 'fallback' ? 'Ignore' : c.ch.multiChild ?? 'Ignore'
-    const tip = (parent: THREE.Object3D, p: THREE.Vector3) => {
-      const t = new THREE.Object3D()
-      t.name = '__hair:tip'
-      t.position.copy(p)
-      parent.add(t)
-      tips.push(t)
-      return t
-    }
+    const at = c.node.getWorldPosition(new THREE.Vector3())
     const walk = (o: THREE.Object3D) => {
       const kids = eligible(o)
-      bones.add(o)
       if (o !== c.node) {
-        let tail: THREE.Object3D | null = null
-        if (kids.length === 1) tail = kids[0]
+        let tail: THREE.Vector3 | null = null
+        if (kids.length === 1) tail = kids[0].position.clone()
         else if (kids.length > 1) {
-          if (mc === 'First') tail = kids[0]
-          else if (mc === 'Average') tail = tip(o, kids.reduce((s, k) => s.add(k.position), new THREE.Vector3()).divideScalar(kids.length))
+          if (mc === 'First') tail = kids[0].position.clone()
+          else if (mc === 'Average') tail = kids.reduce((s, k) => s.add(k.position), new THREE.Vector3()).divideScalar(kids.length)
         } else if (source === 'physbones.json') {
-          if (c.ch.endpoint) tail = tip(o, v3(u2g(c.ch.endpoint)))
-        } else if (!nameOf(o).endsWith('_end')) {
-          tail = tip(o, o.position.clone().applyQuaternion(o.quaternion.clone().invert()).multiplyScalar(0.7))
-        }
-        if (tail) {
-          const j = new VRMSpringBoneJoint(o, tail, {}, [g.full])
-          o.matrixAutoUpdate = true // the library switches it off; with it on a bone stays coherent when the physics is off
+          if (c.ch.endpoint) tail = v3(u2g(c.ch.endpoint))
+        } else if (!nameOf(o).endsWith('_end')) tail = o.position.clone().applyQuaternion(o.quaternion.clone().invert()).multiplyScalar(0.7)
+        if (tail && tail.lengthSq() > 1e-12 && !byBone.has(o)) {
+          o.updateMatrix()
+          const d = (depth.get(o) ?? 0) / maxD
+          const j: Joint = { bone: o, q0: o.quaternion.clone(), m0: o.matrix.clone(), tail, axis: tail.clone().normalize(), cur: new THREE.Vector3(), prev: new THREE.Vector3(), b: jointBase(c.ch, d, scale), cols: mine, lite, chain: ci, phase: at.x * 9 + at.y * 5 + at.z * 7 - d * 1.6, depth: d }
           joints.push(j)
-          base.push(jointBase(c.ch, (depth.get(o) ?? 0) / maxD, scale))
-          restQ.push(o.quaternion.clone())
-          groups.push(g)
+          byBone.set(o, j)
         }
       }
       kids.forEach(walk)
     }
     walk(c.node)
+  })
+  // what has to be up to date before the springs: every bone above a joint or a collider. In tree order, split at the first joint
+  const needed = new Set<THREE.Object3D>()
+  const above = (o: THREE.Object3D | null) => { for (; o && !needed.has(o); o = o.parent) needed.add(o) }
+  joints.forEach((j) => above(j.bone))
+  cols.forEach((c) => above(c.bone))
+  chainRoots.forEach((c) => above(c.node))
+  const still: THREE.Object3D[] = []
+  const order: (Joint | THREE.Object3D)[] = []
+  const sortTree = (o: THREE.Object3D, under: boolean) => {
+    if (!needed.has(o)) return
+    const j = byBone.get(o)
+    if (j || under) order.push(j ?? o)
+    else still.push(o)
+    for (const k of o.children) sortTree(k, under || !!j)
   }
-  root.updateMatrixWorld(true)
-  joints.forEach((j) => manager.addJoint(j))
-  manager.setInitState()
-  const maxAngle = base.map((b) => b.maxAngle)
+  sortTree(root, false)
+  const isJoint = (x: Joint | THREE.Object3D): x is Joint => (x as Joint).b !== undefined
 
   // ---- state ----
   let qOn = true // quality gate (setEnabled)
   let eff = true // qOn && tune.on, as last applied
   let detail: 'full' | 'lite' = 'full'
-  let groupsDetail: 'full' | 'lite' = 'full'
   const tune: HairTune = { ...HAIR_TUNE_DEFAULT }
   let time = 0
-  let acc = 0
+  let lastH = 1 / 60
   let resets = 0
   let steps = 0
   const ext = new THREE.Vector3()
   const extTarget = new THREE.Vector3()
-  const wind = new THREE.Vector3()
   const headQ = new THREE.Quaternion()
   const prevHeadQ = new THREE.Quaternion()
   let hasHead = false
+  const _f = new THREE.Vector3()
+  const _h = new THREE.Vector3()
+  const _t = new THREE.Vector3()
+  const _n = new THREE.Vector3()
+  const _d = new THREE.Vector3()
+  const _r = new THREE.Vector3()
+  const _m = new THREE.Matrix4()
   const _q = new THREE.Quaternion()
-  const _force = new THREE.Vector3()
+
+  const place = (o: THREE.Object3D) => {
+    if (o.matrixAutoUpdate) o.updateMatrix()
+    if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix)
+    else o.matrixWorld.copy(o.matrix)
+  }
+  const placeCols = () => {
+    for (const c of cols.values()) {
+      c.wa.copy(c.a).applyMatrix4(c.bone.matrixWorld)
+      if (c.kind === 'plane') c.wb.copy(c.b).transformDirection(c.bone.matrixWorld)
+      else c.wb.copy(c.b).applyMatrix4(c.bone.matrixWorld)
+    }
+  }
+  /** Pushes `p` (a tail of radius `r`) out of every collider. */
+  const collide = (p: THREE.Vector3, r: number, list: Col[]): boolean => {
+    let hit = false
+    for (const c of list) {
+      let gap: number
+      if (c.kind === 'plane') {
+        _n.copy(c.wb)
+        gap = _d.subVectors(p, c.wa).dot(_n) - r
+      } else {
+        _d.copy(c.wa)
+        if (c.kind === 'capsule') {
+          _r.subVectors(c.wb, c.wa)
+          const l2 = _r.lengthSq()
+          if (l2 > 1e-12) _d.addScaledVector(_r, clamp((_n.subVectors(p, c.wa).dot(_r)) / l2, 0, 1))
+        }
+        _n.subVectors(p, _d)
+        const len = _n.length()
+        if (len < 1e-9) continue
+        _n.divideScalar(len)
+        gap = c.inside ? c.r - r - len : len - c.r - r
+        if (c.inside) _n.negate()
+      }
+      if (gap < 0) { p.addScaledVector(_n, -gap); hit = true }
+    }
+    return hit
+  }
 
   const reset = () => {
+    for (const j of joints) j.bone.quaternion.copy(j.q0)
     root.updateMatrixWorld(true)
-    manager.reset()
-    root.updateMatrixWorld(true) // the second pass sees coherent world matrices for the non-joint bones in between
-    manager.reset()
+    for (const j of joints) {
+      j.cur.copy(j.tail).applyMatrix4(j.bone.matrixWorld)
+      j.prev.copy(j.cur)
+    }
+    for (const c of chainRoots) c.last.setFromMatrixPosition(c.node.matrixWorld)
     ext.set(0, 0, 0)
     hasHead = false
-    acc = 0
     resets++
   }
   const sync = () => {
@@ -343,18 +366,68 @@ export function createHair(root: THREE.Object3D, json: PbJson | null, opts: { sc
       reset()
     }
   }
-  const useGroups = (d: 'full' | 'lite') => {
-    if (d === groupsDetail) return
-    groupsDetail = d
-    for (let i = 0; i < joints.length; i++) joints[i].colliderGroups = [d === 'lite' ? groups[i].lite : groups[i].full]
+
+  const step = (h: number, share: number) => {
+    const carry = h / lastH // the step length may change from frame to frame: the speed must not
+    lastH = h
+    const wx = ext.x, wy = ext.y, wz = ext.z
+    for (const o of order) {
+      if (!isJoint(o)) { place(o); continue }
+      const j = o
+      const b = j.b
+      const bone = j.bone
+      const pw = bone.parent ? bone.parent.matrixWorld : root.matrixWorld
+      _m.multiplyMatrices(pw, j.m0) // where the animation alone would put it
+      _h.setFromMatrixPosition(_m)
+      _t.copy(j.tail).applyMatrix4(_m)
+      const L = _t.distanceTo(_h)
+      if (L < 1e-7) { place(bone); continue }
+      // "immobile" bones (VRChat) travel with their root instead of trailing behind it
+      if (b.immobile > 0) { const mv = chainRoots[j.chain].move; j.cur.addScaledVector(mv, b.immobile * share); j.prev.addScaledVector(mv, b.immobile * share) }
+      const w = b.omega * Math.sqrt(tune.stiffness)
+      const keep = Math.exp(-2 * clamp(b.zeta * tune.drag, 0.02, 1.2) * w * h) * carry
+      const k = Math.min(w * w * h * h, 0.9)
+      // steady forces, as a share of the bone's length: the hair rests exactly where it used to, only the way there changed
+      const f = L / (b.stiffness * tune.stiffness)
+      const free = 1 - b.immobile
+      const g = time * 1.15 + j.phase * 0.55
+      const gust = 0.35 + 0.65 * Math.max(0, Math.sin(time * 0.37 + j.phase * 0.12)) // calm, then a breath of wind
+      const wd = tune.wind * free * gust * (0.35 + 0.95 * j.depth)
+      _f.set(wd * (0.5 * Math.sin(g) + 0.22 * Math.sin(g * 2.3 + 1.7)) + wx * free, wd * 0.12 * Math.sin(g * 1.7) + wy * free - b.gravitySign * b.gravityPower * tune.gravity, wd * (0.3 * Math.sin(g * 1.3 + 0.4) + 0.15) + wz * free)
+      _n.subVectors(j.cur, j.prev).multiplyScalar(keep)
+      j.prev.copy(j.cur)
+      j.cur.add(_n).addScaledVector(_d.subVectors(_t, j.prev), k).addScaledVector(_f, k * f)
+      // back to its length, inside its cone, out of the body
+      _t.sub(_h).divideScalar(L)
+      const hold = () => {
+        _d.subVectors(j.cur, _h).normalize()
+        if (b.maxAngle > 0) {
+          const a = _d.angleTo(_t)
+          if (a > b.maxAngle) { _q.setFromUnitVectors(_t, _d); _d.copy(_t).applyQuaternion(_r4.identity().slerp(_q, b.maxAngle / a)) }
+        }
+        j.cur.copy(_h).addScaledVector(_d, L)
+      }
+      hold()
+      const list = detail === 'lite' ? j.lite : j.cols
+      if (list.length && collide(j.cur, b.hitRadius * tune.radius, list)) hold()
+      // direction -> rotation. The transposed 3x3 is the inverse here (uniform scale): no matrix inversion
+      const e = _m.elements
+      _n.subVectors(j.cur, _h)
+      _d.set(e[0] * _n.x + e[1] * _n.y + e[2] * _n.z, e[4] * _n.x + e[5] * _n.y + e[6] * _n.z, e[8] * _n.x + e[9] * _n.y + e[10] * _n.z).normalize()
+      bone.quaternion.setFromUnitVectors(j.axis, _d).premultiply(j.q0)
+      bone.updateMatrix()
+      bone.matrixWorld.multiplyMatrices(pw, bone.matrix)
+    }
   }
+  const _r4 = new THREE.Quaternion()
 
   const update = (dt: number) => {
-    if (!eff || !(dt > 0)) return
+    if (!eff || !(dt > 0) || !joints.length) return
     if (dt > 0.25) {
       reset() // woke up from a hidden tab or a parked stage: never simulate the gap
       return
     }
+    for (const o of still) place(o)
     if (headBone) {
       headBone.getWorldQuaternion(headQ)
       if (hasHead && 2 * Math.acos(Math.min(1, Math.abs(headQ.dot(prevHeadQ)))) > (40 * Math.PI) / 180) {
@@ -364,56 +437,11 @@ export function createHair(root: THREE.Object3D, json: PbJson | null, opts: { sc
       prevHeadQ.copy(headQ)
       hasHead = true
     }
-    time += dt
-    wind.set(0.55 * Math.sin(0.9 * time) + 0.25 * Math.sin(2.3 * time + 1.7), 0.08 * Math.sin(1.7 * time), 0.35 + 0.25 * Math.sin(1.3 * time + 0.4)).multiplyScalar(tune.wind)
-    ext.addScaledVector(_force.copy(extTarget).sub(ext), 1 - Math.exp(-dt / 0.12))
-    let n: number
-    let h: number
-    if (detail === 'full') {
-      n = clamp(Math.ceil(dt / (1 / 30)), 1, 3)
-      h = dt / n
-    } else {
-      acc = Math.min(acc + dt, 2 / 30 + 1 / 30)
-      n = Math.min(2, Math.floor(acc * 30))
-      acc -= n / 30
-      h = 1 / 30
-      if (n === 0) return
-    }
-    useGroups(detail)
-    const wx = wind.x + ext.x
-    const wy = wind.y + ext.y
-    const wz = wind.z + ext.z
-    for (let i = 0; i < joints.length; i++) {
-      const b = base[i]
-      const s = joints[i].settings
-      s.stiffness = b.stiffness * tune.stiffness
-      s.dragForce = dragForStep(clamp(b.drag * tune.drag, 0, 0.95), h)
-      s.hitRadius = b.hitRadius * tune.radius
-      const k = 1 - b.immobile
-      const gx = wx * k
-      const gy = -b.gravitySign * b.gravityPower * tune.gravity + wy * k
-      const gz = wz * k
-      const len = Math.sqrt(gx * gx + gy * gy + gz * gz)
-      if (len < 1e-6) {
-        s.gravityPower = 0
-        s.gravityDir.set(0, -1, 0)
-      } else {
-        s.gravityPower = len
-        s.gravityDir.set(gx / len, gy / len, gz / len)
-      }
-    }
-    for (let k = 0; k < n; k++) manager.update(h)
-    for (let i = 0; i < joints.length; i++) {
-      const m = maxAngle[i]
-      if (m <= 0) continue
-      const bone = joints[i].bone
-      const ang = 2 * Math.acos(Math.min(1, Math.abs(bone.quaternion.dot(restQ[i]))))
-      if (ang > m) {
-        _q.copy(bone.quaternion)
-        bone.quaternion.copy(restQ[i]).slerp(_q, m / ang)
-        bone.updateMatrix()
-      }
-    }
+    placeCols()
+    for (const c of chainRoots) { _h.setFromMatrixPosition(c.node.matrixWorld); c.move.subVectors(_h, c.last); c.last.copy(_h) }
+    ext.addScaledVector(_f.copy(extTarget).sub(ext), 1 - Math.exp(-dt / 0.12))
+    const n = clamp(Math.ceil(dt * 60 - 0.2), 1, 4)
+    for (let k = 0; k < n; k++) { time += dt / n; step(dt / n, 1 / n) }
     steps += n
   }
 
@@ -421,28 +449,29 @@ export function createHair(root: THREE.Object3D, json: PbJson | null, opts: { sc
   let debug: THREE.Object3D[] = []
   const setDebug = (on: boolean) => {
     if (process.env.NODE_ENV === 'production' || !opts.scene) return
-    for (const d of debug) {
-      opts.scene.remove(d)
-      ;(d as unknown as { dispose?: () => void }).dispose?.()
-    }
+    for (const d of debug) d.removeFromParent()
     debug = []
     if (!on) return
-    for (const c of colById.values()) debug.push(new VRMSpringBoneColliderHelper(c))
-    for (const j of joints) debug.push(new VRMSpringBoneJointHelper(j))
-    debug.forEach((d) => opts.scene?.add(d))
-  }
-
-  const detachHelpers = () => {
-    const held: [THREE.Object3D, THREE.Object3D][] = []
-    root.traverse((o) => {
-      if (isHelper(o) && o.parent) held.push([o, o.parent])
-    })
-    held.forEach(([o]) => o.removeFromParent())
-    return () => held.forEach(([o, p]) => p.add(o))
+    for (const c of cols.values()) {
+      if (c.kind === 'plane') continue
+      for (const p of c.kind === 'capsule' ? [c.a, c.b] : [c.a]) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(c.r / maxScale(c.bone), 12, 8), new THREE.MeshBasicMaterial({ wireframe: true, color: 0x33ff99, depthTest: false }))
+        m.position.copy(p)
+        c.bone.add(m)
+        debug.push(m)
+      }
+    }
+    for (const j of joints) {
+      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), j.tail]), new THREE.LineBasicMaterial({ color: 0xffee33, depthTest: false }))
+      j.bone.add(l)
+      debug.push(l)
+    }
   }
 
   // the outfit's VRChat constraints (sleeves, collar, skirt roots follow the body): before the springs read the bones
   const cons = json?.constraints?.length ? createConstraints(root, json.constraints, findBone) : null
+  reset()
+  resets = 0
   return {
     update(dt) {
       cons?.update()
@@ -469,16 +498,11 @@ export function createHair(root: THREE.Object3D, json: PbJson | null, opts: { sc
       if (v) extTarget.copy(v)
       else extTarget.set(0, 0, 0)
     },
-    detachHelpers,
     setDebug,
-    stats: () => ({ enabled: eff, detail, source, chains: chains.length, joints: joints.length, colliders: colById.size, missing: [...missing], resets, steps }),
+    stats: () => ({ enabled: eff, detail, source, chains: chains.length, joints: joints.length, colliders: cols.size, missing: [...missing], resets, steps }),
     dispose() {
       setDebug(false)
       reset()
-      detachHelpers()
-      bones.forEach((b) => (b.matrixAutoUpdate = true))
-      joints.forEach((j) => (j.bone.matrixAutoUpdate = true))
-      tips.length = 0
     },
   }
 }

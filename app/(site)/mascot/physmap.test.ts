@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { curveAt, jointBase, dragForStep, u2g, capsuleEnds, isPbJson, FALLBACK_RULES, type PbChain, type PbCollider } from './physmap.ts'
+import { curveAt, jointBase, u2g, capsuleEnds, isPbJson, FALLBACK_RULES, type PbChain, type PbCollider } from './physmap.ts'
 
 const near = (a: number, b: number, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol, `${a} != ${b}`)
 const chain = (o: Partial<PbChain> = {}): PbChain => ({ name: 'c', root: 'r', endpoint: null, pull: 0.2, spring: 0.2, stiffness: 0.2, gravity: 0.1, gravityFalloff: 0, radius: 0.03, radiusCurve: null, limitType: 'Angle', maxAngleX: 60, colliders: [], bones: [], ...o })
@@ -17,7 +17,8 @@ test('curveAt', () => {
 test('jointBase long hair reference', () => {
   const b = jointBase(chain(), 0, 1)
   near(b.stiffness, 1.1)
-  near(b.drag, 0.57)
+  near(b.omega / (2 * Math.PI), 2.42)
+  near(b.zeta, 0.43)
   near(b.gravityPower, 0.12)
   assert.equal(b.gravitySign, 1)
   near(b.hitRadius, 0.03)
@@ -31,13 +32,7 @@ test('jointBase signs, limits and clamps', () => {
   near(jointBase(chain({ limitType: 'Polar', maxAngleX: 20, maxAngleZ: 50 }), 0, 1).maxAngle, (50 * Math.PI) / 180)
   assert.equal(jointBase(chain({ limitType: 'None' }), 0, 1).maxAngle, 0)
   assert.equal(jointBase(chain({ pull: 1, stiffness: 1 }), 0, 1).stiffness, 4)
-  assert.equal(jointBase(chain({ spring: 1 }), 0, 1).drag, 0.05)
-})
-
-test('dragForStep is framerate independent', () => {
-  near(dragForStep(0.4, 1 / 60), 0.4)
-  near(dragForStep(0.4, 1 / 30), 0.64)
-  near(dragForStep(0.99, 1 / 60), 0.95)
+  near(jointBase(chain({ spring: 1 }), 0, 1).zeta, 0.15)
 })
 
 test('Unity -> glTF conversion', () => {
