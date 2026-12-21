@@ -2,6 +2,7 @@
 // One idea per moment: the photos fly onto the board once, then everything holds still until you touch it.
 // Hover lights one string and shows its sticky note; click pins the note; drag moves a photo; "tug" is the one gag.
 import { COLLABORATORS, type CollabKind, type Collaborator } from '../../content/collabs'
+import { thumb } from '../thumb'
 import { bag, clamp, eOut, freeKey, lerp, loop, pilot, q, qa, sleep } from '../stageKit'
 
 type Pt = { x: number; y: number }
@@ -77,7 +78,7 @@ export function mountCollabs(sec: HTMLElement, people: Collaborator[] = COLLABOR
     el.setAttribute('role', 'button')
     el.dataset.i = String(i)
     el.setAttribute('aria-label', `${c.name}, ${c.kind}. press enter for links`)
-    el.innerHTML = `<div class="fr"><div class="ph"><img alt="" src="${esc(c.avatar)}" draggable="false" loading="lazy" decoding="async"></div><b>${esc(c.name)}</b></div>`
+    el.innerHTML = `<div class="fr"><div class="ph"><img alt="" src="${esc(thumb(c.avatar))}" draggable="false" loading="lazy" decoding="async"></div><b>${esc(c.name)}</b></div>`
     polsL.appendChild(el)
     const pin = document.createElement('span')
     pin.className = 'pinhead'

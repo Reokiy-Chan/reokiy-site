@@ -44,6 +44,9 @@ const nextConfig = {
       { source: '/(.*)', headers: securityHeaders },
       { source: '/mascot/:outfit/tex/:file', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
       { source: '/mascot/:outfit/:file', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' }] },
+      // clips and pictures were revalidated on every visit (max-age=0): a day of cache, then refreshed in the background
+      { source: '/anim/ready/:file', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=2592000' }] },
+      { source: '/images/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=2592000' }] },
     ]
   },
   // lab routes are dev tools that touch public/ via fs at runtime; without this the tracer bundles the whole project (1.65 GB) into each function

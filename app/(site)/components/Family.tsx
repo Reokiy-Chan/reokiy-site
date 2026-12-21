@@ -8,6 +8,7 @@ import { warmModel } from '../mascot/warm'
 import { gagPose } from '../mascot/flags'
 import type { Pose } from '../mascot/director'
 import { useSectionIn } from '../lib/useSectionIn'
+import { thumb } from '../lib/thumb'
 import '../styles/sections/avatars.css'
 
 /** Which box the chibi lives in: lie/peek on the photo grid, the rest on the info box. */
@@ -22,6 +23,8 @@ const CUT = ['Scarlet', 'Shiro', 'Sakura', 'Kurumi']
 export default function Family() {
   const [sel, setSel] = useState<number | null>(null)
   const [outfit, setOutfit] = useState<Record<string, number>>({}) // member name -> index into her outfits
+  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set()) // members whose sheet photos may load (hovered, focused or opened)
+  const see = (name: string) => setSeen((s) => (s.has(name) ? s : new Set(s).add(name)))
   const root = useRef<HTMLElement>(null)
   const [hint, setHint] = useState(false) // "drag to turn her": shown until the first drag ever
   useEffect(() => { try { setHint(!localStorage.getItem('rk-turned')) } catch {} }, [])
@@ -57,7 +60,9 @@ export default function Family() {
   }
 
   const pick = (i: number) => {
-    if (!open) setSel(i)
+    if (open) return
+    see(FAMILY[i].name)
+    setSel(i)
   }
   const key = (e: KeyboardEvent, i: number) => {
     if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
@@ -88,8 +93,8 @@ export default function Family() {
             className={sel === i ? 'fc sel' : 'fc'}
             style={{ '--c': `var(--${m.color === 'rose' ? 'rose' : 'fam-' + m.color})`, '--i': i } as CSSProperties}
             onClick={() => pick(i)}
-            onPointerEnter={() => outfits && warmModel(cur!.slug)} /* start building her model before the click */
-            onFocus={() => outfits && warmModel(cur!.slug)}
+            onPointerEnter={() => { see(m.name); if (outfits) warmModel(cur!.slug) }} /* start building her model before the click */
+            onFocus={() => { see(m.name); if (outfits) warmModel(cur!.slug) }}
             onKeyDown={(e) => key(e, i)}
             role={open ? undefined : 'button'}
             tabIndex={open ? -1 : 0}
@@ -157,7 +162,7 @@ export default function Family() {
               <div className="ph">
                 {m.photos.slice(0, SHOWN).map((p) => (
                   <i key={p.src}>
-                    <img src={p.src} width={p.w} height={p.h} alt="" loading="lazy" decoding="async" draggable={false} />
+                    {seen.has(m.name) && <img src={p.src} srcSet={`${thumb(p.src)} 480w, ${p.src} 1280w`} sizes="(max-width:767px) 60vw, 24vw" width={p.w} height={p.h} alt="" loading="lazy" decoding="async" draggable={false} />}
                   </i>
                 ))}
                 {onPhotos && chibi}

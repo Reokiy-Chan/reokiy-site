@@ -50,7 +50,7 @@ export default function Collabs() {
               <p><b>{all.length} friends</b> · hover one ♡</p>
             </div>
             <div className="abs hub" role="button" tabIndex={0} aria-label="reokiy. click to tug every string">
-              <div className="fr"><div className="ph"><img alt="" src="/images/logo-1024.webp" /></div><b>reokiy</b></div>
+              <div className="fr"><div className="ph"><img alt="" src="/images/logo-320.webp" /></div><b>reokiy</b></div>
             </div>
             <div className="pols" />
             <svg className="strings" aria-hidden="true" />

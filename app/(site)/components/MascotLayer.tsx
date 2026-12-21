@@ -50,9 +50,11 @@ export default function MascotLayer({ ready, lite }: { ready: boolean; lite?: bo
       if (!on) setLoad({ state: 'off' })
       setShow(on)
     }
-    evaluate()
+    // hasWebGL() starts the browser's GPU process (300+ ms, synchronous): after the first paint, never inside hydration
+    let t = 0
+    const raf = requestAnimationFrame(() => { t = window.setTimeout(evaluate) })
     mq.addEventListener('change', evaluate)
-    return () => mq.removeEventListener('change', evaluate)
+    return () => { cancelAnimationFrame(raf); clearTimeout(t); mq.removeEventListener('change', evaluate) }
   }, [ready])
 
   useEffect(() => {
@@ -71,12 +73,12 @@ export default function MascotLayer({ ready, lite }: { ready: boolean; lite?: bo
           if (!cancelled) setShow(false)
         })
     }
-    // After first paint, in an idle moment (800 ms cap: the gate waits for her, but hydration and the gate's own entrance
+    // After first paint, in an idle moment (300 ms cap: the gate waits for her, but hydration and the gate's own entrance
     // go first so the page never freezes while three.js parses and compiles).
     let t = 0
     let idle = 0
     const ric = window.requestIdleCallback as typeof window.requestIdleCallback | undefined
-    const raf = requestAnimationFrame(() => { t = window.setTimeout(() => { if (ric) idle = ric(run, { timeout: 800 }); else run() }, 120) })
+    const raf = requestAnimationFrame(() => { t = window.setTimeout(() => { if (ric) idle = ric(run, { timeout: 300 }); else run() }, 60) })
     const stop = () => { cancelAnimationFrame(raf); clearTimeout(t); if (ric && idle) cancelIdleCallback(idle) }
     return () => {
       cancelled = true

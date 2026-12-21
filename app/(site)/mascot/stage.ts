@@ -200,31 +200,6 @@ export async function startStage(canvas: HTMLCanvasElement, opts: { reduced: boo
   }
 }
 
-/**
- * The bytes of the other models this site shows (GLB, mats.json, physbones.json and textures), all fetched in parallel into the
- * HTTP cache while the loader runs; the preload then builds them one at a time from the cache (see "Full preload" in run()).
- * `onPct` gets 0..1. Never rejects; a file that fails is simply fetched later.
- */
-async function prefetchModels(slugs: string[], onPct: (f: number) => void): Promise<void> {
-  let done = 0
-  let total = slugs.length * 3 // GLB + mats + physbones per model; textures are added once its mats.json is known
-  const tick = () => onPct(total ? Math.min(1, done / total) : 1)
-  const get = (url: string) => fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null).then(() => { done++; tick() })
-  await Promise.all(
-    slugs.map(async (slug) => {
-      const b = mascotBase(slug).replace(/\/$/, '')
-      const mats = await fetch(`${b}/mats.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-      done++
-      const urls: string[] = []
-      if (mats) JSON.stringify(mats, (k, v) => { if (k === 'tex' && typeof v === 'string' && v && !urls.includes(v)) urls.push(v); return v })
-      total += urls.length
-      tick()
-      await Promise.all([get(`${b}/${MASCOT_GLB}`), get(`${b}/${MASCOT_PHYS ?? 'physbones.json'}`), ...urls.map((u) => get(`${b}/${u}`))])
-    }),
-  )
-  onPct(1)
-}
-
 async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: boolean }): Promise<() => void> {
   // Read once: life captures the rest pose at creation, so a later preference change is ignored until reload.
   const { reduced } = opts
@@ -308,15 +283,11 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
     // GLB counts for 50% of the progress, textures for the other 50%. Never goes backwards.
     let glbPct = 0
     let texPct = 0
-    // The rest of the models count for the last 30% of the bar (the lite admin console skips them)
+    // Models built ahead of time in the background (the lite admin console skips them)
     // per site: the commissions page only shows the giveaway pair, the portfolio only the family's outfits (nothing else is ever asked for there)
     const onCommissions = location.pathname === '/c' || location.pathname.startsWith('/c/')
     const others = lite ? [] : (onCommissions ? GIVEAWAY_MODELS : ALL_MODELS.filter((m) => !GIVEAWAY_MODELS.includes(m))).filter((m) => m !== MASCOT_OUTFIT)
     const mainW = 50 // the bar is only her own files: the other outfits load after the reveal
-    let pfPct = others.length ? 0 : 1
-    let pfNet = 0 // downloads of the other models 0..1
-    let pfBuilt = 0 // of them built on the GPU 0..1 (the slower part)
-    const pfSet = () => { pfPct = 0.35 * pfNet + 0.65 * pfBuilt } // background progress: no longer part of the loader bar (report() would pull pct back to 99 after 'ready')
     const report = () => {
       const next = Math.round(glbPct * mainW + texPct * mainW)
       if (next > cur) setLoad({ pct: (cur = Math.min(next, 99)) })
@@ -333,8 +304,6 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
       }),
       matsP,
     ])
-    // Start the other models' downloads now that her own files are in; they are awaited before the loader may finish (below)
-    const preloaded: Promise<void> = others.length ? prefetchModels(others, (f) => { pfNet = f; pfSet() }) : Promise.resolve()
     let root = gltf.scene // swapped for another model by swapTo() below
     shareSkeletons(root)
     const mainRoot = root // the twin is always a clone of her own model, whatever is shown when it is built
@@ -665,6 +634,8 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
     const warmStep = () => {
       const j = warmQ[0]
       if (!j) return
+      // a model nobody asked for yet waits for the scroll to end (its uploads and links are the hitch)
+      if (j.root.userData.slug !== wantModel && performance.now() - lastScroll < 300) return
       const t0 = performance.now()
       renderer.getViewport(miniVp)
       renderer.getScissor(miniSc)
@@ -1720,9 +1691,10 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
     // by Source: material uniforms hold clones of each texture (same Source = one GPU texture in three's cache)
     type Src = import('three').Source
     const counted = new Set<Src>()
+    const srcVersion = new Map<Src, number>() // Source.version at upload time
     let gpuBytes = 0
     const keepImg = new Set<Src>([...uploaded].map((t) => t.source)) // her own: the twin uploads them again into its context
-    for (const t of uploaded) if (!counted.has(t.source)) { counted.add(t.source); gpuBytes += texBytes(t) }
+    for (const t of uploaded) if (!counted.has(t.source)) { counted.add(t.source); srcVersion.set(t.source, t.source.version); gpuBytes += texBytes(t) }
     /** Draws every mesh of `r` once (warmStep, inside her frames) and resolves when all are done. */
     const warmModelDraw = (r: import('three').Object3D) =>
       new Promise<void>((done) => {
@@ -1804,6 +1776,9 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
         })
         const used = new Set<unknown>([...tex].map((t) => t.source.data))
         for (const bp of bmps) void bp.then((bm) => { if (!used.has(bm)) bm.close() }, () => {})
+        // cloning a texture into a material marks its Source as changed: put the version back for the ones already on the GPU, or three
+        // uploads them all over again (from a bitmap that is closed by now)
+        for (const t of tex) { const v = srcVersion.get(t.source); if (v !== undefined) t.source.version = v }
         const fresh = new Map<Src, import('three').Texture>()
         for (const t of tex) if (!counted.has(t.source) && !fresh.has(t.source)) fresh.set(t.source, t)
         let add = 0
@@ -1815,9 +1790,12 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
           r.traverse((o) => (o as import('three').Mesh).geometry?.dispose())
           return null
         }
-        await compileChunked(renderer, r, new THREE.PerspectiveCamera(FOV, 1, 0.1, 50), scene)
+        // built ahead (nobody is waiting for it): every step waits for a still page. As soon as a slot asks for it, it goes full speed.
+        const pace = async () => { for (let i = 0; pre && i < 60 && !disposed && wantModel !== slug && performance.now() - lastScroll < 300; i++) await new Promise<void>((ok) => setTimeout(ok, 60)) }
+        await compileChunked(renderer, r, new THREE.PerspectiveCamera(FOV, 1, 0.1, 50), scene, pre && FIREFOX ? pace : undefined)
         if (disposed) return null
-        await chunked(tex, (v) => renderer.initTexture(v), 4) // clones of an uploaded Source are cache hits
+        for (const v of fresh.values()) { await pace(); renderer.initTexture(v); await tick() } // one per task: a 1024 px upload with its mipmaps is 5-20 ms
+        await chunked(tex, (v) => renderer.initTexture(v), 4) // the clones of an uploaded Source are cache hits
         await gpuIdle(renderer)
         if (disposed) return null
         // shadow-pass programs, bone / morph textures and vertex buffers: made now, not in the first frame she wears it
@@ -1831,6 +1809,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
         const closers: (() => void)[] = []
         for (const [src] of fresh) {
           counted.add(src)
+          srcVersion.set(src, src.version)
           if (keepImg.has(src)) continue
           if (twinWants) closers.push(() => (src.data as ImageBitmap | null)?.close?.())
           else (src.data as ImageBitmap | null)?.close?.()
@@ -1857,6 +1836,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
       return p
     }
     let swapSeq = 0
+    let warmSiblings: (slug: string) => void = () => {}
     const swapTo = async (slug: string) => {
       const seq = ++swapSeq
       // not built yet: show nothing in the slot while it builds (she used to stand in as the main model for ~2 s, which read as a glitch)
@@ -1886,7 +1866,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
       hair?.reset()
       wake()
     }
-    swapModel = (slug) => { void swapTo(slug) }
+    swapModel = (slug) => { void swapTo(slug).then(() => { if (curModel === slug && slug !== MASCOT_OUTFIT) warmSiblings(slug) }) } // the rest of her wardrobe follows once she is on
     modelSrc = async (slug) => {
       const b = models.get(slug) ?? (await buildModel(slug))
       return b && b.tex ? { root: b.root, hair: b.hair, pj: b.pj ?? null, tex: b.tex, release: () => b.free?.() } : null
@@ -1895,41 +1875,60 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
       const b = models.get(curModel)
       return b ? { slug: curModel, root: b.root, hair: b.hair, top } : null
     }
-    setWarm((slug) => { if (!disposed && slug !== MASCOT_OUTFIT) void buildModel(slug) })
-    if (wantModel !== MASCOT_OUTFIT) swapModel(wantModel)
-    // Full preload under the loader: every model this site shows is downloaded (all in parallel), then built one at a time:
-    // decoded, compiled, its textures uploaded and warm-drawn, so wearing it later is a pointer swap. Built models wait outside
-    // the scene graph (zero per-frame cost) and share textures by content. The earlier attempt built a dozen models at once,
-    // after the reveal, and kept them all in the scene (hidden, but matrix-updated in every render): that tanked the fps.
-    // Order: each member's first outfit (what a sheet opens on), then the rest. Stops at the GPU budget or after 90 s
-    // (slow connection): whatever is left is built on demand as before.
-    const first = new Set(Object.values(FAMILY_OUTFITS).map((o) => o[0].slug))
-    const order = [...others].sort((a, b) => Number(!first.has(a)) - Number(!first.has(b)))
+    // The loader only waits for HER. The other models are neither downloaded nor built until the visitor is about to meet them:
+    // all of them up front was 35 MB of outfits most visits never open. /c shows its giveaway pair right away, so that one starts
+    // after the reveal; the portfolio starts when #avatars comes on screen, first outfits first (what a sheet opens on), and
+    // a member's other outfits when her sheet opens (or her strip is hovered). Anything asked for sooner is built on demand.
     if (disposed) throw new Error('disposed')
-    // The loader only waits for HER: she is built, compiled and warm-drawn here. Everything else (the other outfits, her twin) is
-    // built right after the reveal in the background, one step at a time, whenever the browser is idle, so it never competes with
-    // the first seconds on screen. An outfit asked for before its turn is built on demand (the chain below serialises builds).
-    preloading = order.length > 0 || (!lite && !reduced)
-    void (async () => {
-      const idle = () => new Promise<void>((r) => {
-        if (document.hidden) return void setTimeout(r, 50)
-        if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 2500 })
-        else setTimeout(r, 150)
-      })
-      await new Promise<void>((r) => setTimeout(r, 6000)) // her first seconds (loader hand-off, hero fall) run untouched
-      let n = 0
-      for (const slug of order) {
+    const idle = () => new Promise<void>((r) => {
+      if (document.hidden) return void setTimeout(r, 50)
+      if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 2500 })
+      else setTimeout(r, 150)
+    })
+    // never in the middle of a scroll: decoding, linking and uploading a model are what a scroll hitch is made of (4 s cap)
+    const calm = async () => { for (let i = 0; i < 16 && !disposed && performance.now() - lastScroll < 350; i++) await new Promise<void>((r) => setTimeout(r, 250)); await idle() }
+    let ahead = 0
+    const buildAhead = async (slugs: string[]) => {
+      ahead++
+      preloading = true
+      for (const slug of slugs) {
         if (disposed) return
-        await new Promise<void>((r) => setTimeout(r, 500)) // a breather between builds
-        await idle()
+        if (models.has(slug) || building.has(slug)) continue
+        await calm()
         await buildModel(slug, true)
-        pfBuilt = ++n / order.length
-        pfSet()
       }
-      await Promise.race([preloaded, new Promise<void>((r) => setTimeout(r, 90000))])
-      // Her twin (the gag renderer: second context, shader links, texture uploads, warm draw) is built in the background too
-      if (!lite && !reduced && !disposed) { await idle(); await Promise.race([buildTwin().catch(() => {}), new Promise<void>((r) => setTimeout(r, 25000))]) }
-      preloading = false
+      preloading = --ahead > 0
+    }
+    const siblings = (slug: string) => Object.values(FAMILY_OUTFITS).find((l) => l.some((o) => o.slug === slug))?.map((o) => o.slug).filter((x) => x !== slug) ?? []
+    setWarm((slug) => {
+      if (disposed) return
+      if (slug !== MASCOT_OUTFIT) void buildModel(slug)
+    })
+    warmSiblings = (slug) => { if (!lite && !disposed) void buildAhead(siblings(slug)) }
+    if (wantModel !== MASCOT_OUTFIT) swapModel(wantModel)
+    void (async () => {
+      await new Promise<void>((r) => setTimeout(r, 6000)) // her first seconds (loader hand-off, hero fall) run untouched
+      if (disposed) return
+      // Her twin (the gag renderer: second context, shader links, texture uploads, warm draw)
+      if (!lite && !reduced) {
+        preloading = true
+        ahead++
+        await idle()
+        await Promise.race([buildTwin().catch(() => {}), new Promise<void>((r) => setTimeout(r, 25000))])
+        preloading = --ahead > 0
+      }
+      if (disposed || !others.length) return
+      if (onCommissions) return void buildAhead(others)
+      const fam = document.getElementById('avatars')
+      if (!fam) return
+      const io = new IntersectionObserver((es) => {
+        if (!es.some((e) => e.isIntersecting)) return
+        io.disconnect()
+        const first = Object.values(FAMILY_OUTFITS).map((o) => o[0].slug)
+        void buildAhead(others.filter((x) => first.includes(x)))
+      }, { rootMargin: '-1px 0px' })
+      io.observe(fam)
+      cleanups.push(() => io.disconnect())
     })()
     // the governor's warm-up starts now, at the reveal (the quality level is final from the first frame; it only ever moves after 3 s of real frames)
     g.restart(performance.now() + 2000)

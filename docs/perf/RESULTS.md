@@ -42,3 +42,17 @@ Not measured: the effect of the IO prefilter in isolation (no baseline build).
 - Her first appearance: she is warmed with off-screen draws before reveal. No visual path changed, but check the gate/loader hand-off and the hero drop-in once.
 - Slot selection with IO prefilter: gag slots (`data-overlay`) and section slots should still win in the same order.
 - Paused off-screen animations resume from where they stopped (collabs drift, stats marquee).
+
+## 2026-12-21: first visit weight (prod build, Chrome, 1400x800, localhost)
+
+| Home | Before | After |
+|---|---|---|
+| Downloaded until usable | 39.6 MB | 5.2 MB |
+| Worst long task of the load | 775 ms | 203 ms |
+| Usable at | 8.3 s | 7.0 s |
+| One extra outfit, asked for -> on screen | ~4.8 s | ~1 s |
+
+- Outfits load when #avatars comes on screen (first ones), or when a sheet opens (the rest of that wardrobe). Before: all ten under the loader.
+- `tools/mascot/share-tex.mjs`: byte-identical textures of different outfits have one url (10.4 MB of repeats). Re-run after any outfit export.
+- WebGL probe and the raffle machine set-up moved out of hydration.
+- Not fixed: the first scroll of a first visit still drops frames (50-300 ms) while the browser compiles GPU pipelines for each section's CSS effects. A second visit in the same browser had 3 such frames instead of 17.

@@ -114,7 +114,7 @@ export default function Loader({ onDone, heroTitle, heroPanel }: Props) {
       const l = getLoad()
       const real = l.state !== 'off' && !l.reduced
       if (real) {
-        n = Math.min(100, Math.max(n, n + Math.ceil((l.pct - n) * 0.06)))
+        n = Math.min(100, Math.max(n, n + Math.ceil((l.pct - n) * 0.1)))
         show(n)
         if (l.state !== 'ready' && Date.now() - t0 >= 9500 && hint.current) hint.current.textContent = 'still waking her up…'
         if (l.state === 'ready' && Date.now() - t0 >= 1200 && n >= 100) introOn.current ? autoBoop() : end()

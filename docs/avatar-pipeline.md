@@ -92,6 +92,7 @@ Lista de comprobación; el modelo pasa solo si **todo** está bien:
 ```powershell
 python -P tools/avatar.py publish --outfit <slug>          # -> public/mascot/<slug>/
 python tools/mascot/make-lite-glb.py public/mascot/<slug>  # airi.lite.glb sin morph targets que nadie usa
+node tools/mascot/share-tex.mjs   # texturas repetidas entre outfits -> una sola descarga (repetir tras publicar o reexportar cualquiera)
 ```
 
 Copiar `physbones.json` a `public/mascot/<slug>/`. Después, un slot pide el modelo con `data-model="<slug>"` en su elemento `.m`; sin el atributo se usa el de la mascota (`MASCOT_OUTFIT`). En Journey cada etapa lo elige con `model` en `app/(site)/content/journey.ts`. El escenario construye cada modelo la primera vez que se pide, lo guarda en caché y lo cambia en el sitio; si falla, avisa por consola y mantiene el actual.

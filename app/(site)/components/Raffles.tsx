@@ -123,17 +123,25 @@ export default function Raffles() {
   useEffect(() => {
     const el = root.current
     if (!el || unpinned) return
-    const s = mountRaffles(el, dataRef.current, {
-      join: (b) => hooks.current.join(b),
-      redeem: (c, b) => hooks.current.redeem(c, b),
-      zero: () => hooks.current.zero(),
-    })
-    stage.current = s
-    // dev only: play the winner ceremony without a live raffle, e.g. __rafflesDraw('someone')
     const w = window as unknown as { __rafflesDraw?: (n: string) => void }
-    if (process.env.NODE_ENV !== 'production') w.__rafflesDraw = (n) => s.draw(n)
+    let s: RaffleStage | undefined
+    const boot = () => {
+      const st = mountRaffles(el, dataRef.current, {
+        join: (b) => hooks.current.join(b),
+        redeem: (c, b) => hooks.current.redeem(c, b),
+        zero: () => hooks.current.zero(),
+      })
+      s = stage.current = st
+      // dev only: play the winner ceremony without a live raffle, e.g. __rafflesDraw('someone')
+      if (process.env.NODE_ENV !== 'production') w.__rafflesDraw = (n) => st.draw(n)
+    }
+    // six sections down: its set-up (300 ms with the layout it forces) waits for a quiet moment instead of holding the first paint
+    const ric = window.requestIdleCallback as typeof window.requestIdleCallback | undefined
+    const id = ric ? ric(boot, { timeout: 1500 }) : window.setTimeout(boot, 300)
     return () => {
-      s.destroy()
+      if (ric) cancelIdleCallback(id)
+      else clearTimeout(id)
+      s?.destroy()
       stage.current = null
       delete w.__rafflesDraw
     }
