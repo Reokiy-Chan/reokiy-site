@@ -6,6 +6,8 @@
 //     here can reach the jar.
 // The one theatre gesture is the spotlight: it switches on when the section arrives, sits on the toy machine, and swings
 // to the sealed jar for the real draw.
+import { face } from '../motion'
+import { mascotOn } from '../../mascot/presence'
 import { bag, clamp, eBack, eIn, eInOut, eOut, freeKey, lerp, loop, pick, pilot, q, qa, rnd, sleep } from '../stageKit'
 
 export type RaffleData = {
@@ -53,6 +55,7 @@ export function mountRaffles(sec: HTMLElement, first: RaffleData, hooks: RaffleH
   const anims = new Set<A>()
   const anim = (dur: number, fn: (t: number) => void, free = false) => new Promise<void>((res) => anims.add({ t0: performance.now(), dur, fn, res, free }))
   function cancelChoreo() {
+    face(slot, 0)
     for (const a of anims)
       if (!a.free) {
         anims.delete(a)
@@ -69,22 +72,58 @@ export function mountRaffles(sec: HTMLElement, first: RaffleData, hooks: RaffleH
     })
   }
   function jump(x: number, y = FLOOR, h = 80, dur = 520) {
-    const x0 = H.x, y0 = H.y, s = x >= x0 ? 1 : -1
-    return anim(dur, (t) => {
+    const x0 = H.x, y0 = H.y, s = x >= x0 ? 1 : -1, wind = 130 // crouch first, then go
+    if (Math.abs(x - x0) > 60) face(slot, s, 32)
+    return anim(dur + wind, (t0) => {
+      const c = Math.min(1, (t0 * (dur + wind)) / wind), t = clamp((t0 * (dur + wind) - wind) / dur)
+      if (t >= 1) face(slot, 0)
+      if (!t) {
+        H.sy = 1 - 0.16 * c
+        H.sx = 1 + 0.1 * c
+        return
+      }
       H.x = lerp(x0, x, eInOut(t))
       H.y = lerp(y0, y, t) - h * 4 * t * (1 - t)
       const a = Math.sin(Math.PI * t)
-      H.sy = 1 + 0.15 * a
+      H.sy = 1 + 0.15 * a - 0.16 * Math.max(0, 1 - t * 6)
       H.sx = 1 - 0.1 * a
       H.r = s * 8 * a
     })
   }
+  // in 3D she turns to where she goes and really walks (the clip carries the bob); the capsule waddles as before
   function walk(x: number, dur: number, bob = 7) {
-    const x0 = H.x
+    const x0 = H.x, real = slot.classList.contains('has-3d') && Math.abs(x - x0) > 60, act = acting
+    if (real) {
+      P0.act('stroll', act[0])
+      face(slot, x > x0 ? 1 : -1)
+      bob = 0
+    }
     return anim(dur, (t) => {
-      H.x = lerp(x0, x, eInOut(t))
+      H.x = lerp(x0, x, real ? lerp(t, eInOut(t), 0.4) : eInOut(t))
       H.y = FLOOR - Math.abs(Math.sin((t * dur) / 90)) * bob
       H.r = Math.sin((t * dur) / 90) * (bob / 2)
+    }).then(() => {
+      if (!real) return
+      face(slot, 0)
+      if (acting === act && !dead) P0.act(act[1], act[0])
+    })
+  }
+  // the camera: looks at (x,y) of the stage from z times closer. Scale and translate on their own, so shake() keeps the transform
+  const cam = { x: 640, y: 360, z: 1 }
+  const floorEl = $('.floor')
+  function camera(x: number, y: number, z: number, dur: number, ease = eInOut) {
+    const c0 = { ...cam }
+    return anim(dur, (t) => {
+      const e = ease(t)
+      cam.x = lerp(c0.x, x, e)
+      cam.y = lerp(c0.y, y, e)
+      cam.z = lerp(c0.z, z, e)
+      const tx = 640 - cam.x * cam.z, ty = 360 - cam.y * cam.z, flat = z === 1 && t >= 1
+      for (const el of [shakeEl, fx]) {
+        el.style.translate = flat ? '' : `${tx}px ${ty}px`
+        el.style.scale = flat ? '' : String(cam.z)
+      }
+      floorEl.style.translate = flat ? '' : `0 ${(FLOOR * cam.z + ty - FLOOR) * S}px`
     })
   }
   async function land(power = 8) {
@@ -102,7 +141,9 @@ export function mountRaffles(sec: HTMLElement, first: RaffleData, hooks: RaffleH
     }, true)
   }
   let sayH = 40
+  let acting: [string, string] = ['', 'idle_glass'] // what she is doing, to go back to it after a walk
   function sayIt(txt: string, pose: string) {
+    acting = [txt, pose]
     P0.act(pose, txt)
     sayH = say?.offsetHeight ?? 40
   }
@@ -608,6 +649,7 @@ export function mountRaffles(sec: HTMLElement, first: RaffleData, hooks: RaffleH
   let TOK = 0, busy = false, lastInput = performance.now(), idleN = 0
   const poke = () => (lastInput = performance.now())
   const lid = $('.lid')
+  let lidA: Animation | undefined
 
   // warm-up gag: the 3rd crank turn pops the toy dome lid
   async function domeGag() {
@@ -618,7 +660,7 @@ export function mountRaffles(sec: HTMLElement, first: RaffleData, hooks: RaffleH
     await tween({ sy: 1.15, sx: 0.9 }, 160, eOut)
     shake(14, 420)
     bang(820, 90, '*POP*')
-    const lidA = lid.animate([{ transform: 'none' }, { transform: 'translate(60px,-150px) rotate(200deg)', offset: 0.35 }, { transform: 'translate(170px,510px) rotate(530deg)', offset: 0.8 }, { transform: 'translate(176px,486px) rotate(540deg)', offset: 0.9 }, { transform: 'translate(178px,508px) rotate(540deg)' }], { duration: 1300, easing: 'cubic-bezier(.3,.2,.6,1)', fill: 'forwards' })
+    lidA = lid.animate([{ transform: 'none' }, { transform: 'translate(60px,-150px) rotate(200deg)', offset: 0.35 }, { transform: 'translate(170px,510px) rotate(530deg)', offset: 0.8 }, { transform: 'translate(176px,486px) rotate(540deg)', offset: 0.9 }, { transform: 'translate(178px,508px) rotate(540deg)' }], { duration: 1300, easing: 'cubic-bezier(.3,.2,.6,1)', fill: 'forwards' })
     later(() => dust(990, FLOOR), 1050)
     toyMode = 'free'
     bodies.forEach((b) => {
@@ -721,7 +763,7 @@ export function mountRaffles(sec: HTMLElement, first: RaffleData, hooks: RaffleH
     await sleep(800)
     if (!ok()) return cap.remove()
     sayIt('grabs the toy, holds it over her head, twists it open. it is stuck. it is NOT stuck', 'twist_toy_overhead')
-    await walk(900, 500)
+    await walk(900, 900)
     if (!ok()) return cap.remove()
     cap.remove()
     shakeEl.appendChild(cap)
@@ -761,7 +803,7 @@ export function mountRaffles(sec: HTMLElement, first: RaffleData, hooks: RaffleH
     setEnergy(0)
     if (ok()) {
       busy = false
-      await walk(HX, 500)
+      await walk(HX, 1000)
       sayIt(IDLE_CAPTION, 'idle_glass')
       poke()
     }
@@ -773,18 +815,39 @@ export function mountRaffles(sec: HTMLElement, first: RaffleData, hooks: RaffleH
     busy = true
     const tok = ++TOK, ok = () => tok === TOK && !dead
     cancelChoreo()
+    // whatever the warm-up side was doing stops here
+    agitate = 0
+    mach.style.transform = ''
+    lidA?.cancel()
+    toyMode = 'dome'
+    Object.assign(H, { y: FLOOR, r: 0, sx: 1, sy: 1 })
     const dim = $('.dim')
+    // 1. lights: the room goes dark but for the jar, the camera leans in with her walk
     dim.classList.add('on')
     spot.classList.remove('hot')
     spot.classList.add('jar')
     sayIt('the real clock hit zero. she straightens her bow and walks to the sealed jar, very serious', 'solemn_walk')
-    await walk(JAR.x + JAR.R + 70, 1800, 3)
+    void camera(590, 440, 1.18, 2700)
+    await walk(JAR.x + JAR.R + 70, 2700, 3)
     if (!ok()) return
+    // 2. the padlock drops, the drum roll grows: light and jar beat faster and faster while the camera creeps closer
     sayIt('unlocks the padlock. closes her eyes. a soft drum roll', 'unlock_jar_eyes_closed')
     const lockA = $('.lock').animate([{ transform: 'none' }, { transform: 'translateY(-6px) rotate(-20deg)', offset: 0.3 }, { transform: 'translateY(300px) rotate(-200deg)', opacity: 0 }], { duration: 1200, easing: 'cubic-bezier(.5,0,.9,.5)', fill: 'forwards' })
-    await anim(2400, (t) => (jarWobble = 0.3 + t * 0.4))
+    void camera(570, 400, 1.36, 3000, eIn)
+    const glass = qa(sec, '.jarback,.jarglass,.jarcap')
+    await anim(3000, (t) => {
+      jarWobble = 0.2 + t * t * 1.5
+      const beat = Math.sin(t * t * 60)
+      spot.style.opacity = String(0.75 + 0.25 * beat)
+      glass.forEach((g) => (g.style.rotate = `${beat * t * 1.6}deg`))
+    })
     jarWobble = 0
+    spot.style.opacity = ''
+    glass.forEach((g) => (g.style.rotate = ''))
     if (!ok()) return
+    await sleep(380) // everything holds its breath
+    if (!ok()) return
+    // 3. pop: the cap flies, one capsule shoots out, hangs in the light and falls into her hands
     let b = bodies.find((x) => x.kind === 'real' && !x.hidden && !x.own)
     if (!b) {
       b = mkBody(winner, 'real')
@@ -796,48 +859,88 @@ export function mountRaffles(sec: HTMLElement, first: RaffleData, hooks: RaffleH
     cap.style.left = '0'
     cap.style.top = '0'
     sayIt('a single capsule floats up out of the jar. she catches it with both hands', 'catch_floating_capsule')
-    // up out of the jar, a little hover in the spotlight, then down into her hands
-    const hx = H.x - 24, hy = FLOOR - 200
-    await new Promise<void>((r) => (cap.animate([{ transform: `translate(${JAR.x - 24}px,${JAR.y - 24}px) scale(.8)` }, { transform: `translate(${JAR.x - 24}px,${JAR.y - JAR.R - 120}px) scale(1.2)`, offset: 0.55 }, { transform: `translate(${JAR.x - 24}px,${JAR.y - JAR.R - 110}px) scale(1.2)`, offset: 0.7 }, { transform: `translate(${hx}px,${hy}px) scale(1)` }], { duration: 2400, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }).onfinish = () => r()))
+    const capA = $('.jarcap').animate([{ transform: 'none', easing: 'cubic-bezier(.1,.8,.4,1)' }, { transform: 'translate(-70px,-150px) rotate(-220deg)', offset: 0.4, easing: 'cubic-bezier(.6,0,.9,.5)' }, { transform: 'translate(-130px,270px) rotate(-540deg)' }], { duration: 1300, fill: 'forwards' })
+    shake(9, 320)
+    dust(JAR.x, JAR.y - JAR.R, 5)
+    const cx = JAR.x - 24, top = JAR.y - JAR.R - 112, hx = H.x - 24, hy = FLOOR - 200
+    await cap.animate([
+      { transform: `translate(${cx}px,${JAR.y - 24}px) scale(.7,1.3)`, easing: 'cubic-bezier(.1,.8,.3,1)' },
+      { transform: `translate(${cx}px,${top - 14}px) scale(1.35)`, offset: 0.24, easing: 'ease-in-out' },
+      { transform: `translate(${cx}px,${top}px) rotate(180deg) scale(1.3)`, offset: 0.48, easing: 'ease-in-out' },
+      { transform: `translate(${cx}px,${top - 10}px) rotate(360deg) scale(1.3)`, offset: 0.72, easing: 'cubic-bezier(.5,0,.8,.6)' },
+      { transform: `translate(${hx}px,${hy}px) rotate(360deg)` },
+    ], { duration: 2600, fill: 'forwards' }).finished.catch(() => {})
     if (!ok()) return
-    await sleep(300)
+    await tween({ sy: 0.9, sx: 1.07 }, 90, eOut)
+    await tween({ sy: 1, sx: 1 }, 260, eBack)
+    await sleep(350)
+    if (!ok()) return
+    // 4. the reveal: a flash, the room breathes out, the card comes out of the capsule and the name lands letter by letter
     sayIt('opens it gently. reads the name. gasps, hand over mouth', 'open_read_gasp')
+    void camera(470, 420, 1.2, 900, eOut)
+    const flash = document.createElement('i')
+    flash.className = 'flash'
+    flash.style.cssText = `left:${H.x}px;top:${hy + 24}px`
+    shakeEl.appendChild(flash)
+    gone(flash.animate([{ transform: 'scale(.1)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], { duration: 900, easing: 'cubic-bezier(.16,1,.3,1)' }), flash)
     cap.style.overflow = 'visible'
-    q(cap, '.t').animate([{ transform: 'none' }, { transform: 'translateY(-40px) rotate(-30deg)', opacity: 0 }], { duration: 900, fill: 'forwards', easing: 'cubic-bezier(.16,1,.3,1)' })
-    await tween({ sy: 1.08, r: -6 }, 300, eBack)
-    if (!ok()) return
-    const card = document.createElement('div')
+    q(cap, '.t').animate([{ transform: 'none' }, { transform: 'translate(40px,-120px) rotate(160deg)', opacity: 0 }], { duration: 900, fill: 'forwards', easing: 'cubic-bezier(.16,1,.3,1)' })
+    void tween({ sy: 1.08, r: -6 }, 300, eBack)
+    const name = [...at(winner)], card = document.createElement('div')
     card.className = 'prize realc'
-    card.innerHTML = `<em>the real draw</em><b>${esc(at(winner))}</b>${esc(D.prize.toLowerCase())}<small>picked at random from ${D.entries} entries ♡</small>`
-    shakeEl.appendChild(card)
-    card.style.left = JAR.x - 125 + 'px'
-    card.style.top = JAR.y - 70 + 'px'
-    card.animate([{ transform: 'translateY(60px) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 900, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'forwards' })
-    renderTrophies([{ name: winner, prize: D.prize, month: 'just now' }])
-    lastEl.animate([{ transform: 'translateY(12px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: 'cubic-bezier(.16,1,.3,1)' })
-    confetti(JAR.x, 40, 50, Math.PI / 2, 1.6, 0.35, ['#f0a0b8', '#fde8ef'])
-    await sleep(700)
+    card.style.setProperty('--n', `${Math.min(68, Math.floor(400 / (name.length * 0.58)))}px`)
+    card.innerHTML = `<em>the real draw</em><b aria-label="${esc(at(winner))}">${name.map((c) => `<i aria-hidden="true">${esc(c)}</i>`).join('')}</b>${esc(D.prize.toLowerCase())}<small>picked at random from ${D.entries} entries ♡</small>`
+    stage.appendChild(card) // on the stage, not under the camera
+    await card.animate([{ transform: `translate(${470}px,140px) scale(.08) rotate(20deg)`, opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: 'rotate(-2deg)', opacity: 1 }], { duration: 700, easing: 'cubic-bezier(.34,1.4,.64,1)', fill: 'forwards' }).finished.catch(() => {})
+    if (!ok()) return card.remove()
+    const step = Math.min(90, 900 / name.length)
+    qa(card, 'b i').forEach((c, k) => c.animate([{ transform: 'translateY(-46px) rotate(-14deg) scale(1.5)', opacity: 0 }, { transform: 'translateY(4px) scale(1.1,.86)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: 250 + k * step, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'forwards' }))
+    await sleep(250 + name.length * step + 300)
+    if (!ok()) return card.remove()
+    // 5. the whole room cheers: confetti from both wings, the toys jump in their dome
+    dim.classList.add('half')
+    shake(7, 300)
+    confetti(40, 660, 60, -1.15, 0.6, 2.1, ['#f0a0b8', '#fde8ef', '#c41428'])
+    confetti(960, 660, 60, -Math.PI + 1.15, 0.6, 2.1, ['#f0a0b8', '#fde8ef', '#c41428'])
+    bodies.forEach((t) => {
+      if (t.kind === 'toy' && !t.hidden) t.vy = -rnd(6, 12)
+    })
+    card.animate([{ scale: '1' }, { scale: '1.07', offset: 0.3 }, { scale: '1' }], { duration: 500, easing: 'ease-out' })
     sayIt(`bows to ${at(winner)}. claps. one tiny happy hop`, 'bow_clap_hop')
-    await tween({ sy: 0.82, r: 20 }, 400, eInOut)
-    await tween({ sy: 1, r: 0 }, 400, eBack)
-    await jump(H.x, FLOOR, 30, 360)
+    await tween({ sy: 0.86, sx: 1.08, r: 0 }, 200, eOut)
+    await jump(H.x, FLOOR, 70, 520)
+    await land(4)
+    await jump(H.x, FLOOR, 34, 360)
     await land(2)
     if (D.joined) {
       await sleep(1200)
-      if (!ok()) return
+      if (!ok()) return card.remove()
       sayIt('turns to you with a tiny consolation hug. next month maybe', 'consolation_hug')
       toast('<b>a consolation hug ♡</b> not a prize, just a hug. non transferable. (if it was you, she will DM you)', 4000)
     }
-    await sleep(2500)
-    if (!ok()) return
-    gone(card.animate([{ opacity: 1 }, { transform: 'scale(1.1)', opacity: 0 }], { duration: 400, fill: 'forwards' }), card)
-    cap.remove()
-    dim.classList.remove('on')
+    await sleep(3200)
+    if (!ok()) return card.remove()
+    // 6. lights up: the camera steps back and the card flies home, to the "last winner" line
+    dim.classList.remove('on', 'half')
     spot.classList.remove('jar')
     lockA.cancel()
-    await walk(HX, 1200)
+    capA.cancel()
+    cap.remove()
+    b.hidden = false
+    dropInto(b)
+    await camera(640, 360, 1, 900)
+    if (!ok()) return card.remove()
+    const to = lastEl.getBoundingClientRect(), c = card.getBoundingClientRect()
+    const dx = (to.left + to.width / 2 - c.left - c.width / 2) / S, dy = (to.top + to.height / 2 - c.top - c.height / 2) / S
+    await card.animate([{ transform: 'rotate(-2deg)' }, { transform: 'translateY(-16px) rotate(2deg) scale(1.04)', offset: 0.25, easing: 'cubic-bezier(.6,0,.8,.4)' }, { transform: `translate(${dx}px,${dy}px) rotate(-8deg) scale(.12)`, opacity: 0.6 }], { duration: 750, fill: 'forwards' }).finished.catch(() => {})
+    card.remove()
+    renderTrophies([{ name: winner, prize: D.prize, month: 'just now' }])
+    lastEl.animate([{ transform: 'scale(1.25,.7)' }, { transform: 'scale(.95,1.1)', offset: 0.5 }, { transform: 'none' }], { duration: 480, easing: 'ease-out' })
+    dust(76 + to.width / S / 2, (to.top + to.height / 2 - scene.getBoundingClientRect().top - OY) / S, 3)
+    await walk(HX, 2200)
     if (!ok()) return
     busy = false
+    sayIt(IDLE_CAPTION, 'idle_glass')
     poke()
   }
 
@@ -949,25 +1052,25 @@ export function mountRaffles(sec: HTMLElement, first: RaffleData, hooks: RaffleH
   B.on(sec, 'pointermove', poke)
 
   function intro() {
+    poke() // the idle bit counted from the page load: it started on top of her entrance
+    const hello = () => {
+      sayIt(D.none ? 'no real draw tonight. this side is the warm-up show, just for fun ♡' : 'this side is the warm-up show, just for fun. the real draw is the pink button on the left ♡', 'point_both_sides')
+      poke()
+    }
+    // the 3D her makes her own entrance into the slot (useArrival): only the landing is ours. A second fall here made her enter twice
+    if (mascotOn()) {
+      slot.addEventListener('mascot:landed', () => {
+        if (dead || busy) return
+        void land(10)
+        later(() => !busy && hello(), 1700)
+      }, { once: true })
+      return
+    }
     H.y = -300
     H.sy = 1.3
     sayIt('drops onto the warm-up side from the rigging, lands next to the toy crank', 'drop_from_rigging')
-    // her stage travel into the slot and this fall used to run at once (she drifted sideways while dropping): wait until she has landed in her slot, then fall
-    const slot = sec.querySelector<HTMLElement>('#rm')
-    let fell = false
-    const fall = () => {
-      if (fell) return
-      fell = true
-      // gravity-like (t²), 0.8 s: the old cubic over 0.5 s hit ~10 px/ms right before the impact, 3 frames of streak
-      anim(800, (t) => (H.y = lerp(-300, FLOOR, t * t)))
-        .then(() => land(10))
-        .then(() => {
-          sayIt(D.none ? 'no real draw tonight. this side is the warm-up show, just for fun ♡' : 'this side is the warm-up show, just for fun. the real draw is the pink button on the left ♡', 'point_both_sides')
-          poke()
-        })
-    }
-    slot?.addEventListener('mascot:landed', fall, { once: true })
-    later(fall, slot?.classList.contains('has-3d') && document.getElementById('mascot3d')?.dataset.trav === undefined ? 500 : 1800)
+    // gravity-like (t²), 0.8 s
+    later(() => anim(800, (t) => (H.y = lerp(-300, FLOOR, t * t))).then(() => land(10)).then(hello), 500)
   }
 
   /* ---------- layout ---------- */
@@ -1024,7 +1127,7 @@ export function mountRaffles(sec: HTMLElement, first: RaffleData, hooks: RaffleH
           if (busy) return
           busy = true
           sayIt('runs to the sealed jar and points as your capsule drops in. that one is in the real draw ♡', 'point_your_entry')
-          walk(JAR.x + JAR.R + 70, 900).then(() => tween({ r: -18 }, 240, eBack)).then(() => sleep(1600)).then(() => tween({ r: 0 }, 300, eBack)).then(() => walk(HX, 1000)).then(() => {
+          walk(JAR.x + JAR.R + 70, 1700).then(() => tween({ r: -18 }, 240, eBack)).then(() => sleep(1600)).then(() => tween({ r: 0 }, 300, eBack)).then(() => walk(HX, 2000)).then(() => {
             busy = false
             poke()
           })

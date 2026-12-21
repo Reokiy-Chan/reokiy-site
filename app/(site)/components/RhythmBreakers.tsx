@@ -28,6 +28,7 @@ export default function RhythmBreakers() {
       document.body.classList.contains('locked') ||
       !!document.getElementById('gate') ||
       'heroRun' in document.body.dataset ||
+      'show' in document.body.dataset || // any other section in the middle of an act
       !!document.querySelector('#pfhang:not([data-away])') || // the profile menu is open: she is busy hanging from it
       document.body.hasAttribute('data-rafbusy') ||
       !!document.querySelector('dialog[open]')
@@ -37,6 +38,7 @@ export default function RhythmBreakers() {
 
     let tok = 0 // bumped by every abort: a knock in flight checks it after each await
     let knocking = false
+    let held = false
     let rise: Animation | null = null
     // her twin knocks (data-twin slot): she herself stays in her section. The twin sinks back below the edge.
     const up = () => {
@@ -54,7 +56,8 @@ export default function RhythmBreakers() {
     }
     const knock = async () => {
       if (off() || !has3d()) return resetIdle()
-      if (blocked() || travelling()) return retry() // waits for a popup or a flight to finish
+      if (blocked() || travelling()) { held = true; return retry() } // waits for a show, a popup or a flight to finish...
+      if (held) { held = false; return resetIdle() } // ...and then a full quiet spell: she used to knock right on top of the ending
       const my = ++tok
       const stop = () => dead || my !== tok
       knocking = true

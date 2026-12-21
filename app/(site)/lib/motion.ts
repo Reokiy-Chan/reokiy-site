@@ -6,6 +6,11 @@ export const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout
 export const anim = (el: Element, kf: Keyframe[], o?: KeyframeAnimationOptions): Promise<void> =>
   el.animate(kf, Object.assign({ fill: 'forwards' as FillMode }, o)).finished.then(() => undefined)
 
+/** Turns the 3D her towards where she is walking: -1 left, 1 right, 0 back to us. Without it a walk is a slide with her face to the camera. */
+export const face = (slot: HTMLElement | null | undefined, dir: -1 | 0 | 1, deg = 64): void => {
+  if (slot) slot.dataset.uyaw = String(-dir * deg)
+}
+
 const cl = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 
 export function confetti(host: HTMLElement, x: number, y: number, n = 26): void {

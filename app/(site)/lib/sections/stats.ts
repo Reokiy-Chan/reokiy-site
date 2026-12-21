@@ -2,6 +2,7 @@
 // Which step is on screen and how far its odometers have rolled come ONLY from the scroll position of the pinned section.
 // Her choreography is one-shot juice fired when a step is entered; a newer step cancels it cleanly.
 import { STAT_GONE, STAT_STEPS, type StatItem, type StatStep } from '../../content/stats'
+import { face } from '../motion'
 import { THUMB, bag, clamp, eBack, eIn, eInOut, eOut, freeKey, lerp, loop, pilot, pinProgress, q, qa, rnd, scrollToProgress, sleep } from '../stageKit'
 
 type Shop = { slotsTotal: number; slotsLeft: number } | null
@@ -68,6 +69,7 @@ export function mountStats(sec: HTMLElement, shop: Shop, base: StatStep[] = STAT
   const anims = new Set<A>()
   const anim = (dur: number, fn: (t: number) => void, free = false) => new Promise<void>((res) => anims.add({ t0: performance.now(), dur, fn, res, free }))
   function cancelChoreo() {
+    face(slot, 0)
     for (const a of anims)
       if (!a.free) {
         anims.delete(a)
@@ -84,12 +86,20 @@ export function mountStats(sec: HTMLElement, shop: Shop, base: StatStep[] = STAT
     })
   }
   function jump(x: number, y: number, h = 90, dur = 520) {
-    const x0 = H.x, y0 = H.y, s = x >= x0 ? 1 : -1
-    return anim(dur, (t) => {
+    const x0 = H.x, y0 = H.y, s = x >= x0 ? 1 : -1, wind = 130 // crouch first, then go
+    if (Math.abs(x - x0) > 60) face(slot, s, 32)
+    return anim(dur + wind, (t0) => {
+      const c = Math.min(1, (t0 * (dur + wind)) / wind), t = clamp((t0 * (dur + wind) - wind) / dur)
+      if (t >= 1) face(slot, 0)
+      if (!t) {
+        H.sy = 1 - 0.16 * c
+        H.sx = 1 + 0.1 * c
+        return
+      }
       H.x = lerp(x0, x, eInOut(t))
       H.y = lerp(y0, y, t) - h * 4 * t * (1 - t)
       const a = Math.sin(Math.PI * t)
-      H.sy = 1 + 0.16 * a
+      H.sy = 1 + 0.16 * a - 0.16 * Math.max(0, 1 - t * 6)
       H.sx = 1 - 0.1 * a
       H.r = s * 9 * a
     })
@@ -415,7 +425,11 @@ export function mountStats(sec: HTMLElement, shop: Shop, base: StatStep[] = STAT
     const e = I.fig.querySelector<HTMLElement>('.sfx')
     const par = slot.offsetParent as HTMLElement | null
     if (!e || !par || !e.offsetWidth) return [I.x + I.w + 88, baseOf(I) + 6]
+    // the suffix may still be falling in from the ceiling: where it is going to be, not where it is (she used to jump after it, off the screen)
+    const falling = [e, ...qa(I.el, '*')].flatMap((n) => n.getAnimations()).concat(I.el.getAnimations()), at = falling.map((a) => a.currentTime)
+    falling.forEach((a) => { const end = a.effect?.getComputedTiming().endTime; if (typeof end === 'number' && Number.isFinite(end)) a.currentTime = end - 0.01 })
     const o = par.getBoundingClientRect(), k = o.width / par.offsetWidth || 1, r = e.getBoundingClientRect()
+    falling.forEach((a, n) => (a.currentTime = at[n]))
     return [(r.left + r.width / 2 - o.left) / k, (r.top + r.height * 0.14 - o.top) / k]
   }
   async function waitRoll(ok: () => boolean, ms = 2400) {
@@ -602,11 +616,14 @@ export function mountStats(sec: HTMLElement, shop: Shop, base: StatStep[] = STAT
       if (!ok()) return
       sayIt('walks along the top like a balance beam. the number bends under her', 'balance_walk')
       const x0 = H.x, x1 = I.cols[I.cols.length - 1].cx + 60
+      const real = slot.classList.contains('has-3d') // the walking clip has its own bob; she only sways for balance
+      if (real) face(slot, x1 > x0 ? 1 : -1)
       await anim(2600, (t) => {
-        H.x = lerp(x0, x1, eInOut(t))
-        H.r = Math.sin(t * 14) * 7
-        H.y = topOf(I) - Math.abs(Math.sin(t * 14)) * 6
+        H.x = lerp(x0, x1, lerp(t, eInOut(t), 0.4))
+        H.r = Math.sin(t * 14) * (real ? 4 : 7)
+        H.y = topOf(I) - (real ? 0 : Math.abs(Math.sin(t * 14)) * 6)
       })
+      face(slot, 0)
       if (!ok()) return
       await tween({ r: 0 }, 200)
       sayIt('turns her back to read it... looks over her shoulder. proud smile ✧', 'turn_back_proud')

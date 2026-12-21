@@ -253,27 +253,42 @@ export default function Commissions() {
     // The gag needs the mascot: not on small screens, not with reduced motion.
     if (reducedMotion() || !matchMedia('(min-width:768px)').matches) return
     rings.current++
+    // each ring gets under her skin a little more; the fifth is one too many
+    const act = (p: Parameters<typeof gagPose>[1]) => { if (acts()) { acting.current++; gagPose('commissions:bell', p) } }
+    const squash = (...f: string[]) => { if (acts()) slotEl.current?.animate(f.map((scale) => ({ scale, transformOrigin: '50% 100%' })), { duration: 520, easing: 'ease-out' }) }
     if (rings.current < 5) {
       setCap(BELL_CAPTIONS[rings.current - 1])
+      act((['stareTry', 'blush', 'cheekyCover', 'flail'] as const)[rings.current - 1])
+      squash('1 1', `${1 + rings.current * 0.03} ${1 - rings.current * 0.04}`, '1 1')
       return
     }
     bellBusy.current = true
     setCap('Grabs the bell. YEETS it into the ceiling.')
+    act('paperPlane')
+    squash('1 1', '1.12 .84', '.94 1.08', '1 1')
+    await wait(260)
     b.classList.add('gone')
     await wait(900)
     if (!alive.current) return
     b.classList.add('stuck')
+    // it goes into the ceiling hard enough to shake the shop
+    root.current?.querySelector('.counter')?.animate([{ transform: 'none' }, { transform: 'translateY(6px)' }, { transform: 'translateY(-3px)' }, { transform: 'none' }], { duration: 260 })
     setCap('Smiles sweetly. "How can I help you?"')
+    act('waveHero')
     await wait(4200)
     if (!alive.current) return
     setCap('…the bell comes loose.')
     b.classList.remove('gone', 'stuck')
-    await anim(b, [{ transform: 'translate(-20vw,-80vh) rotate(170deg)' }, { transform: 'translate(-20vw,-30vh) rotate(380deg)' }], {
-      duration: 600,
-      easing: 'cubic-bezier(.5,0,.9,.5)',
-      fill: 'none',
-    })
+    // down onto her head, wherever she stands, and off it back to its place on the counter
+    const br = b.getBoundingClientRect(), sr = slotEl.current?.getBoundingClientRect()
+    const hx = sr?.width ? sr.left + sr.width / 2 - br.left - br.width / 2 : innerWidth * -0.2, hy = sr?.width ? sr.top + 24 - br.bottom : innerHeight * -0.3
+    await anim(b, [{ transform: 'translate(30vw,-80vh) rotate(170deg)' }, { transform: `translate(${hx}px,${hy}px) rotate(360deg)` }], { duration: 600, easing: 'cubic-bezier(.5,0,.9,.5)', fill: 'none' })
     if (!alive.current) return
+    void b.animate([{ transform: `translate(${hx}px,${hy}px) rotate(360deg)`, easing: 'cubic-bezier(.2,.7,.5,1)' }, { transform: `translate(${hx / 2}px,${hy - 110}px) rotate(180deg)`, offset: 0.45, easing: 'cubic-bezier(.5,0,.85,.45)' }, { transform: 'none', offset: 0.85 }, { transform: 'scale(1.15,.8)', offset: 0.92 }, { transform: 'none' }], { duration: 900 })
+    act('rubHead')
+    squash('1 1', '1.24 .7', '.94 1.08', '1 1')
+    const mine = acting.current
+    wait(2200).then(() => alive.current && acting.current === mine && acts() && setPose('idle'))
     cmBody.current?.animate([{ transform: 'none' }, { transform: 'scale(1.25,.6)' }, { transform: 'scale(.9,1.1)' }, { transform: 'none' }], {
       duration: 700,
       easing: 'cubic-bezier(.34,1.56,.64,1)',

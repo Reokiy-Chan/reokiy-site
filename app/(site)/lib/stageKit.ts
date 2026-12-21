@@ -98,10 +98,10 @@ const POSES: Record<string, Pose> = {
   // shy, pout, melt
   puff_cheeks: 'blush', pout_cheeks_puff: 'blush', consolation_hug: 'blush', melt: 'blush', hop_out_blush: 'blush', sip: 'holdCup',
   // lazy, idle, leaving
-  idle_lost: 'stareTry', idle_whistle: 'cheekyCover', whistle_innocent: 'cheekyCover', hop_down_whistle: 'cheekyCover', whistle_walk_away: 'walkOff',
+  idle_lost: 'stareTry', idle_whistle: 'cheekyCover', whistle_innocent: 'cheekyCover', hop_down_whistle: 'cheekyCover', whistle_walk_away: 'walkOff', stroll: 'walkOff',
   dust_hands: 'idle', lean_nod: 'leanSign', count_fingers: 'countCash', out_of_fingers: 'countCash', count_heads: 'countCash', react_comparison: 'blush',
   sit_in_slot: 'sitWave', sleep_on_board: 'dozeCounter', tap_pencil: 'dozeCounter', yawn_stretch: 'yawnArrive', foot_tap: 'idle', poke_digit: 'reachRow',
-  jump_wish_mark: 'reachRow', wishful_roll_back: 'reachRow', cheek_glass: 'pressGlass', whisper_jar: 'leanIn', close_curtains: 'reachRow',
+  balance_walk: 'walkOff', jump_wish_mark: 'reachRow', wishful_roll_back: 'reachRow', cheek_glass: 'pressGlass', whisper_jar: 'leanIn', close_curtains: 'reachRow',
   open_curtains: 'reachRow', shrug: 'idle', sigh: 'idle', idle_glass: 'pressGlass',
 }
 

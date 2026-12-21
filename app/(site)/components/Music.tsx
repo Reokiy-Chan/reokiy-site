@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react'
 import { ARTIST, FALLBACK_TRACKS, toTracks, type Track } from '../content/songs'
-import { anim, reducedMotion, wait } from '../lib/motion'
+import { anim, face, reducedMotion, wait } from '../lib/motion'
 import { getPose, setPose, type Pose } from '../mascot/director'
 import { gagPose } from '../mascot/flags'
 import { claim, isHolder, mascotOn, onMascotOn, unclaim } from '../mascot/presence'
@@ -461,6 +461,7 @@ export default function Music() {
     if (run !== k.run || !k.alive) return
     stopDance()
     k.climbing = true
+    document.body.dataset.show = '' // the idle knock waits for the end of the act
     mm.style.visibility = ''
     mm.getAnimations().forEach((x) => x.cancel())
     mm.style.transform = ''
@@ -472,108 +473,99 @@ export default function Music() {
     const edge = tr.right - br0.left + 10
     const a = aud.current
     try {
+      const act = (key: string, p: Pose) => { if (mm.classList.contains('has-3d')) gagPose(key, p) }
+      const at = (x: number, y: number, more = '') => `translate(${x}px,${y}px) ${more}`
+      const sq = (...f: string[]) => mm.animate(f.map((scale) => ({ scale })), { duration: 420, easing: 'ease-out' })
+      mm.style.transformOrigin = '50% 100%'
       say('Walks up to the turntable.')
-      await anim(mm, [{ transform: 'none' }, { transform: `translateX(${edge}px)` }], { duration: 900, easing: 'ease-in-out' })
+      act('gag:climb', 'walkOff')
+      face(mm, edge < 0 ? -1 : 1)
+      await anim(mm, [{ transform: 'none' }, { transform: at(edge, 0) }], { duration: Math.max(1100, Math.abs(edge) / 0.22), easing: 'cubic-bezier(.3,.1,.7,.9)' })
       for (const [h, txt] of [[-90, 'Jumps… not high enough.'], [-140, 'Jumps again… nope. Grumbles, kicks the plinth.']] as [number, string][]) {
         say(txt)
-        await anim(
-          mm,
-          [{ transform: `translateX(${edge}px)` }, { transform: `translateX(${edge}px) translateY(${h}px)`, easing: 'cubic-bezier(.2,.8,.4,1)' }, { transform: `translateX(${edge}px)` }],
-          { duration: 650 },
-        )
-        await anim(b, [{ transform: 'scale(1.3,.7)' }, { transform: 'none' }], { duration: 300, easing: 'ease-out' })
+        face(mm, -1, 40)
+        act('gag:climb', 'stareTry')
+        await sq('1 1', '1.14 .8').finished
+        void sq('1.14 .8', '.9 1.12', '1 1')
+        await anim(mm, [{ transform: at(edge, 0), easing: 'cubic-bezier(.2,.8,.4,1)' }, { transform: at(edge, h), offset: 0.5, easing: 'cubic-bezier(.6,0,.8,.2)' }, { transform: at(edge, 0) }], { duration: 650 })
+        await sq('1.24 .72', '.95 1.06', '1 1').finished
       }
+      say('Kicks the plinth.')
+      act('gag:climb', 'footFlick')
+      await wait(420)
+      tt.animate([{ transform: 'none' }, { transform: 'translate(-9px,2px)' }, { transform: 'translate(5px,-1px)' }, { transform: 'none' }], { duration: 300, easing: 'ease-out', composite: 'add' })
+      await wait(620)
       say('Big run-up… she made it!')
-      await anim(b, [{ transform: 'none' }, { transform: 'scale(1.25,.65)' }], { duration: 260 })
+      act('gag:climbhop', 'idle')
+      await sq('1 1', '1.2 .7').finished
       const pr = rider.getBoundingClientRect()
       // slot centre-bottom (her feet) onto the rider's spot
       const px = pr.left + pr.width / 2 - (br0.left + br0.width / 2), py = pr.top + pr.height * 0.7 - br0.bottom
-      await anim(
-        mm,
-        [
-          { transform: `translateX(${edge}px)` },
-          { transform: `translate(${px}px,${py - 160}px)`, offset: 0.6 },
-          { transform: `translate(${px}px,${py}px)` },
-        ],
-        { duration: 700, easing: 'ease-out' },
-      )
-      b.getAnimations().forEach((x) => x.cancel())
-      // she (the 3D mascot) stays in her slot, parked on the platter: the dashed capsule is only the placeholder
-      mm.style.transform = `translate(${px}px,${py}px)`
+      void sq('1.2 .7', '.88 1.14', '1 1')
+      await anim(mm, [{ transform: at(edge, 0), easing: 'cubic-bezier(.2,.7,.5,1)' }, { transform: at((edge + px) / 2, Math.min(0, py) - 150), offset: 0.55, easing: 'cubic-bezier(.5,0,.85,.45)' }, { transform: at(px, py, 'scale(.72)') }], { duration: 850 }) // a little smaller up there: her head stays under the menu
+      void sq('1.22 .74', '.94 1.08', '1 1')
       if (!k.on) play(true)
       say('Spinning with the record… the music speeds up…')
-      for (let n = 1; n <= 8; n++) {
-        k.target = 1 + n * 0.55
-        if (a) a.playbackRate = Math.min(2.4, 1 + n * 0.17)
-        await wait(420)
-        if (n === 5) say("…faster… FASTER… she can't hold on!")
+      act('gag:climb', 'flail')
+      // she turns with the platter, faster and faster, and leans out as it pulls her
+      let deg = 0, last = performance.now()
+      const whirl = () => {
+        const now = performance.now()
+        deg += (now - last) * 0.06 * Math.min(8, k.target)
+        last = now
+        if (run !== k.run || !k.alive || !whirling) return
+        mm.dataset.uyaw = String(deg)
+        requestAnimationFrame(whirl)
+      }
+      let whirling = true
+      whirl()
+      try {
+        for (let n = 1; n <= 8; n++) {
+          k.target = 1 + n * 0.55
+          if (a) a.playbackRate = Math.min(2.4, 1 + n * 0.17)
+          await anim(mm, [{ rotate: `${(n % 2 ? 1 : -1) * n * 1.6}deg` }], { duration: 420, easing: 'ease-in-out' })
+          if (n === 5) say("…faster… FASTER… she can't hold on!")
+          else if (run !== k.run || !k.alive) throw 0
+        }
+      } finally {
+        whirling = false
       }
       say('LAUNCHED!')
-      const rr = rider.getBoundingClientRect()
-      rider.classList.remove('on')
-      mm.style.visibility = 'hidden'
-      mm.style.transform = ''
-      const fl = document.createElement('div')
-      fl.className = 'flyer'
-      fl.innerHTML = '<div class="m" style="position:static"><div class="body" style="--w:90px;--h:170px;border-color:#fef0f4;color:#fef0f4">mascot</div></div>'
-      fl.style.cssText = `left:${rr.left}px;top:${rr.top - 80}px`
-      M.appendChild(fl)
-      try {
-        let x = 0
-        let y = 0
-        let r = 0
-        const vx = 34
-        let vy = -14
-        const wallX = mr.right - 94
-        await new Promise<void>((res) => {
-          const f = () => {
-            vy += 0.9
-            x += vx
-            y += vy
-            r += 24
-            fl.style.transform = `translate(${x}px,${y}px) rotate(${r}deg)`
-            if (rr.left + x >= wallX || !k.alive || run !== k.run) res()
-            else requestAnimationFrame(f)
-          }
-          f()
-        })
-        const spl = document.createElement('i')
-        spl.className = 'splat'
-        spl.style.top = rr.top - 80 + y - mr.top + 60 + 'px'
-        M.appendChild(spl)
-        say('SPLAT against the wall. Slides down… slowly…')
-        k.target = 1
-        if (a) a.playbackRate = 1
-        const X = wallX - rr.left
-        await anim(
-          fl,
-          [
-            { transform: `translate(${X}px,${y}px) scale(.35,1.3)`, transformOrigin: '100% 50%' },
-            { transform: `translate(${X}px,${y}px) scale(.35,1.3)`, transformOrigin: '100% 50%' },
-          ],
-          { duration: 700 },
-        )
-        const floorY = mr.bottom - 210 - (rr.top - 80)
-        await anim(
-          fl,
-          [
-            { transform: `translate(${X}px,${y}px) scale(.35,1.3)`, transformOrigin: '100% 50%' },
-            { transform: `translate(${X}px,${floorY}px) scale(.6,1.1)`, transformOrigin: '100% 50%' },
-          ],
-          { duration: 1800, easing: 'cubic-bezier(.5,0,.9,.6)' },
-        )
-      } finally {
-        fl.remove()
-      }
-      mm.getAnimations().forEach((x) => x.cancel())
-      mm.style.visibility = ''
+      face(mm, 0)
+      const wall = mr.right - br0.right, D = Math.max(80, wall - px), ms = Math.min(900, Math.max(420, D / 1.7)), hit = Math.min(-40, py - 30)
+      const kf: Keyframe[] = []
+      for (let t = 0; t <= 1.0001; t += 0.1) kf.push({ transform: at(px + D * t, py + (hit - py) * t - 620 * t * (1 - t), `rotate(${720 * t}deg) scale(${0.72 + 0.28 * t})`), transformOrigin: '50% 50%' })
+      await anim(mm, kf, { duration: ms })
+      const flat = 'scale(.3,1.18)'
+      const spl = document.createElement('i')
+      spl.className = 'splat'
+      spl.style.top = br0.top - mr.top + hit + br0.height / 2 - 45 + 'px'
+      M.appendChild(spl)
+      document.querySelector('main')?.animate([{ transform: 'none' }, { transform: 'translate(12px,2px)' }, { transform: 'translate(-6px,-1px)' }, { transform: 'none' }], { duration: 320, easing: 'ease-out' })
+      say('SPLAT against the wall. Slides down… slowly…')
+      k.target = 1
+      if (a) a.playbackRate = 1
+      const o = '100% 50%'
+      await anim(mm, [{ transform: at(wall, hit, 'scale(.16,1.3)'), transformOrigin: o }, { transform: at(wall, hit, 'scale(.36,1.12)'), transformOrigin: o, offset: 0.3 }, { transform: at(wall, hit, flat), transformOrigin: o }], { duration: 750 })
+      // down the wall to her own spot on the floor, then she pops back into shape
+      await anim(mm, [{ transform: at(wall, hit, flat), transformOrigin: o }, { transform: at(wall, 0, 'scale(.45,1.05)'), transformOrigin: o }], { duration: 1500, easing: 'cubic-bezier(.5,0,.9,.6)' })
       say('Wobbles up, dizzy stars. Tries again? (↻)')
-      await anim(b, [{ transform: 'rotate(-12deg)' }, { transform: 'rotate(10deg)' }, { transform: 'rotate(-6deg)' }, { transform: 'none' }], { duration: 1200 })
+      act('gag:climb', 'rubHead')
+      await anim(mm, [{ transform: at(wall, 0, 'scale(.45,1.05)'), transformOrigin: o }, { transform: at(0, 0, 'scale(1.16,.84)'), transformOrigin: o, offset: 0.55 }, { transform: at(0, 0, 'scale(1)'), transformOrigin: o }], { duration: 520, easing: 'cubic-bezier(.34,1.56,.64,1)' })
+      mm.getAnimations().forEach((x) => x.cancel())
+      mm.style.transformOrigin = '50% 100%'
+      await anim(mm, [{ rotate: '-7deg' }, { rotate: '6deg' }, { rotate: '-4deg' }, { rotate: '0deg' }], { duration: 1500, easing: 'ease-in-out', fill: 'none' })
     } catch {
       /* superseded by another run, or unmounted */
     } finally {
       if (run === k.run) {
         k.climbing = false
+        delete document.body.dataset.show
+        k.target = k.on ? 1 : 0
+        mm.getAnimations().forEach((x) => x.cancel())
+        mm.style.transformOrigin = ''
+        face(mm, 0)
+        if (k.alive && mm.classList.contains('has-3d')) setPose('idle')
         if (a) a.playbackRate = 1
       }
     }
@@ -887,6 +879,7 @@ export default function Music() {
       onHide()
       k.alive = false
       k.run++
+      delete document.body.dataset.show
       io.disconnect()
       cancelAnimationFrame(raf)
       cancelAnimationFrame(dg.current.raf)

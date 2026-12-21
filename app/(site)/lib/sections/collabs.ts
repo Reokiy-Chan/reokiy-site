@@ -3,6 +3,7 @@
 // Hover lights one string and shows its sticky note; click pins the note; drag moves a photo; "tug" is the one gag.
 import { COLLABORATORS, type CollabKind, type Collaborator } from '../../content/collabs'
 import { thumb } from '../thumb'
+import { face } from '../motion'
 import { bag, clamp, eOut, freeKey, lerp, loop, pilot, q, qa, sleep } from '../stageKit'
 
 type Pt = { x: number; y: number }
@@ -242,6 +243,9 @@ export function mountCollabs(sec: HTMLElement, people: Collaborator[] = COLLABOR
       p.rope.heavy = false
       p.rope.b = personPin(i)
       squash(p.pin, 1.4)
+      p.tilt = 14
+      twang(p.rope, 10)
+      puff(p.home.x, p.home.y)
       gagSay('hammer_pin', `re-pins ${p.name}. tok!`, 1600)
       await sleep(600)
       if (!dead) await walkTo(720)
@@ -262,7 +266,7 @@ export function mountCollabs(sec: HTMLElement, people: Collaborator[] = COLLABOR
   B.on($('.tug'), 'click', tug)
 
   /* ---------- loop ---------- */
-  let inView = false, started = false
+  let inView = false, started = false, strolling = false, lastNow = 0
   function frame(now: number) {
     const r = sec.getBoundingClientRect()
     inView = r.top < innerHeight * 0.6 && r.bottom > innerHeight * 0.4
@@ -283,19 +287,26 @@ export function mountCollabs(sec: HTMLElement, people: Collaborator[] = COLLABOR
       hubV *= 0.8
       hubDy += hubV
     }
+    const dt = Math.min(50, now - (lastNow || now))
+    lastNow = now
     const dx = her.tx - her.x
     if (Math.abs(dx) > 1) {
-      her.x += Math.sign(dx) * Math.min(Math.abs(dx), 10)
-      her.walk += 0.35
+      her.x += Math.sign(dx) * Math.min(Math.abs(dx), dt * 0.42) // by the clock: it used to go twice as fast on a 144 Hz screen
+      her.walk += dt * 0.021
     } else if (her.res) {
       her.x = her.tx
       const rr = her.res
       her.res = null
       rr()
     }
-    const walking = Math.abs(dx) > 1
+    const walking = Math.abs(dx) > 1, real = slot.classList.contains('has-3d')
+    if (walking !== strolling) {
+      strolling = walking
+      face(slot, walking ? (dx > 0 ? 1 : -1) : 0)
+      if (walking) gagSay('stroll', 'walks over', (Math.abs(dx) / 0.42) + 60)
+    }
     slot.style.translate = `${her.x - 48}px ${FLOOR - 196}px`
-    slot.style.transform = walking ? `translateY(${-Math.abs(Math.sin(her.walk)) * 8}px) rotate(${Math.sign(dx) * 4}deg)` : ''
+    slot.style.transform = walking && !real ? `translateY(${-Math.abs(Math.sin(her.walk)) * 8}px) rotate(${Math.sign(dx) * 4}deg)` : ''
     hit.style.transform = `translate(${her.x - 48}px,${FLOOR - 196}px)`
     P.forEach((p) => {
       if (p.intro) {
@@ -307,8 +318,13 @@ export function mountCollabs(sec: HTMLElement, people: Collaborator[] = COLLABOR
           p.rot = p.rot0 + (1 - e) * 30
         }
         if (t >= 1) {
+          // it hits the board: the pin bites, its string sings, her own photo takes the knock
           p.intro = null
           p.rot = p.rot0
+          p.tilt = (Math.random() < 0.5 ? -1 : 1) * 16
+          squash(p.pin, 1.6)
+          twang(p.rope, 9)
+          hubV += 1.6
         }
       } else if (p.free) {
         const a = p.rope.pts[NSEG - 1], b = p.rope.pts[NSEG]
@@ -451,7 +467,7 @@ export function mountCollabs(sec: HTMLElement, people: Collaborator[] = COLLABOR
     sec.setAttribute('data-board', '')
     const t0 = performance.now() + 900
     P.forEach((p, i) => (p.intro = { from: { x: her.x, y: 620 }, t0: t0 + i * 90 }))
-    later(() => puff(720, FLOOR - 20), 900)
+    later(() => { puff(690, FLOOR - 20); puff(750, FLOOR - 20); squash(slot, 0.7) }, 820)
     gagSay('throw_photos', 'tosses the photos up onto the board, one by one', 2600)
   }
 
