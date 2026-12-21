@@ -77,6 +77,8 @@ export function createLightRig(scene: THREE.Scene, opts: { hairCam?: boolean } =
   return { dir, ambient, shadow: key, ambientLight, env }
 }
 
+const HAIR_SATIN = '0.45' // strength of the band on the hair
+
 const VERT = /* glsl */ `
 #include <common>
 #include <shadowmap_pars_vertex>
@@ -132,6 +134,8 @@ uniform vec4 envRim; uniform vec3 envShade; uniform float envQ;
 varying vec2 vUv; varying vec3 vN; varying vec3 vV;
 
 float toon(float v, float border, float blur){ return clamp((v - border) / max(blur, 0.001) + 0.5, 0.0, 1.0); }
+// a hard toon step exactly one pixel wide at any zoom: no stairs in close-ups, no blur when she is small
+float crisp(float v, float border, float w){ return toon(v, border, max(fwidth(v) * 1.4, w)); }
 float luma(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 float hash12(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 // interleaved gradient noise: a regular, much less visible dither than white-noise hash (the PCSS rotation used to leave a salt-and-pepper grain on skin)
@@ -152,8 +156,17 @@ float pcss(sampler2D map, vec4 coord){
       lit9 += step(rcv, unpackRGBAToDepth(textureLod(map, sc.xy + vec2(float(ix), float(iy)) * rr, 0.0)));
     return lit9 / 9.0;
   }
-  float ang = ign(gl_FragCoord.xy) * 6.2831853;
   const mat2 G = mat2(-0.7373688, 0.6754903, -0.6754903, -0.7373688); // rotation by the golden angle
+  #if defined(STICKER) && !defined(SKIN)
+  // cloth and hair cut this shadow to a hard edge anyway: the same 16 taps on every pixel give a clean contour. The rotated search below left
+  // speckles along that edge, for 72 taps
+  {
+    float c = 0.0; vec2 w = vec2(1.0, 0.0);
+    for (int i = 0; i < 16; i++) { c += step(rcv, unpackRGBAToDepth(textureLod(map, sc.xy + w * (sqrt((float(i) + 0.5) / 16.0) * 0.0022), 0.0))); w = G * w; }
+    return c / 16.0;
+  }
+  #endif
+  float ang = ign(gl_FragCoord.xy) * 6.2831853;
   int nb = envQ > 1.5 ? 24 : envQ > 0.5 ? 8 : 4; // quality level: samples per pass (24 = the full look)
   float blk = 0.0, n = 0.0;
   vec2 v = vec2(cos(ang), sin(ang));
@@ -165,6 +178,7 @@ float pcss(sampler2D map, vec4 coord){
     v = G * v;
   }
   if (n < 0.5) return 1.0;
+  if (n > float(nb) - 0.5) return 0.0; // deep inside a shadow: every tap would say the same, skip the 48 of them
   float pen = clamp((rcv - blk / n) * penK, 0.0006, 0.02);
   int nt = nb * 2;
   float lit = 0.0;
@@ -227,7 +241,7 @@ void main(){
     shadow = pcss(directionalShadowMap[0], vDirectionalShadowCoord[0]);
   #endif
   #if defined(STICKER) && !defined(SKIN)
-    shadow = smoothstep(0.45, 0.55, shadow); // crisp cast-shadow shapes, like a printed sticker; skin keeps the soft PCSS (her signature)
+    shadow = crisp(shadow, 0.5, 0.1); // crisp cast-shadow shapes, like a printed sticker; skin keeps the soft PCSS (her signature)
   #endif
 
   vec3 col = albedo;
@@ -245,7 +259,7 @@ void main(){
     if (useShadowMask > 0.5) lns *= texture2D(tShadowBorder, vUv).r;
     float s1 = toon(lns, shadowBorder, shadowBlur);
     #if defined(STICKER) && !defined(SKIN)
-      s1 = toon(lns, shadowBorder, 0.015);
+      s1 = crisp(lns, shadowBorder, 0.015);
     #endif
     float sStr = shadowStrength;
     vec3 sc1 = shadowColor.rgb;
@@ -269,10 +283,26 @@ void main(){
       // matte satin: only a broad, soft lift of the base colour (no specular streak)
       vec3 H = normalize(L + V);
       col += albedo * lightCol * 0.22 * pow(max(dot(N, H), 0.0), 3.0) * max(dot(N, L), 0.0) * shadow;
+      // satin along the strands (Kajiya-Kay): a wide band in the hair's own colour, broken up by the painted strands. Never white: that read as plastic
+      vec3 S = normalize(B + N * (0.12 + 0.5 * (luma(mainC.rgb) - 0.2)));
+      float sh = dot(S, H);
+      col += albedo * lightCol * HAIR_SATIN * pow(max(1.0 - sh * sh, 0.0), 14.0) * smoothstep(0.0, 0.5, dot(N, L)) * shadow;
     }
+  #elif defined(SKIN)
+    col = mix(col, col * envShade * vec3(1.18, 1.03, 1.02), (1.0 - shadow)); // blood under it: skin in shade stays warm instead of going grey
   #else
     col = mix(col, col * envShade, (1.0 - shadow));
   #endif
+  #ifdef SKIN
+  {
+    // light scattered under the skin: a thin warm glow in the soft edge of each shadow, and a touch where the form turns away from the light
+    float edge = 4.0 * shadow * (1.0 - shadow);
+    float turn = 1.0 - smoothstep(0.0, 0.45, abs(dot(N, L)));
+    col += albedo * lightCol * vec3(0.17, 0.035, 0.03) * max(edge, turn * 0.3 * shadow);
+  }
+  #endif
+  // sky and floor: what faces down gets a little less light, tinted by the page. Gives flat cloth and hair some volume
+  col *= mix(mix(vec3(0.80), envShade + 0.35, 0.5), vec3(1.0), smoothstep(-1.0, 0.35, Nbase.y));
 
   float lum = luma(albedo);
   #ifndef NO_MATCAP
@@ -316,7 +346,7 @@ void main(){
     // page glow wrapping the silhouette: strongest on the side away from the key light, so she sits in the page instead of on it
     float er = smoothstep(0.45, 0.9, pow(1.0 - max(dot(Nbase, V), 0.0), 2.0));
     #ifdef STICKER
-      er = smoothstep(0.55, 0.6, er) * 1.4; // one flat band of page colour at the edge
+      er = crisp(er, 0.575, 0.05) * 1.4; // one flat band of page colour at the edge
     #endif
     col += envRim.rgb * envRim.a * er * (1.0 - 0.6 * max(dot(Nbase, L), 0.0));
   }
@@ -404,7 +434,7 @@ export function applyLilMaterials(root: THREE.Object3D, mats: MatsJson, base: st
     if (sh.includes('Cutout') || (P._Cutoff > 0.4 && !sh.includes('Transparent') && sh.includes('lilToonMulti'))) defines.CUTOUT = ''
     const hair = HAIR_RE.test(name)
     const dragon = DRAGON_RE.test(name)
-    if (hair) defines.HAIR = ''
+    if (hair) { defines.HAIR = ''; defines.HAIR_SATIN = HAIR_SATIN }
     if (/^(White Blue|Blue$|White(#2)?$)/.test(name)) defines.SILVER = ''
     if (/^Metal 1#2/.test(name) || (name === 'Metal 1' && sh.includes('Outline'))) defines.METAL = ''
     if (/Body|elf/i.test(name)) defines.SKIN = '' // the elf ears are skin too: soft shadow, tamed rim / specular (as a plain material they came out blown-out and speckled)

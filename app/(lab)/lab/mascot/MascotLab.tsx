@@ -28,8 +28,13 @@ export default function MascotLab() {
       const THREE = await import('three')
       const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
       const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js')
-      const { applyLilMaterials, createLightRig } = await import('../../../(site)/mascot/material')
+      const { applyLilMaterials, createLightRig, setPageLight } = await import('../../../(site)/mascot/material')
       const { createLife } = await import('../../../(site)/mascot/life')
+      const { createHair, isPbJson } = await import('../../../(site)/mascot/hair')
+      // ?outfit=serene &light=dark|light (the site's look) &t=2 (simulate 2 s in fixed steps, draw one frame and stop: comparable captures)
+      const Q = new URLSearchParams(location.search)
+      const site = Q.get('light') as 'dark' | 'light' | null
+      const freeze = Number(Q.get('t')) || 0
       if (disposed || !host.current) return
 
       const renderer = new THREE.WebGLRenderer({ antialias: true })
@@ -49,15 +54,19 @@ export default function MascotLab() {
       camera.lookAt(...CAM.lookAt)
       const rig = createLightRig(scene)
 
-      const base = '/mascot/serene'
+      const base = `/mascot/${(Q.get('outfit') ?? 'serene').replace(/[^a-z0-9]/g, '')}`
       const loader = new GLTFLoader()
       loader.setMeshoptDecoder(MeshoptDecoder)
-      const [gltf, mats] = await Promise.all([loader.loadAsync(`${base}/airi.glb`), fetch(`${base}/mats.json`).then((r) => r.json())])
+      const [gltf, mats, pj] = await Promise.all([loader.loadAsync(`${base}/airi.lite.glb`), fetch(`${base}/mats.json`).then((r) => r.json()), fetch(`${base}/physbones.json`).then((r) => r.json()).catch(() => null)])
       if (disposed) return
       console.log('[mascot] humanoid map', gltf.scene.userData.humanoid ?? gltf.scenes[0]?.userData?.humanoid)
-      applyLilMaterials(gltf.scene, mats, base, rig, { maxTextures, debugShadow: new URLSearchParams(location.search).has('dbgshadow') })
+      applyLilMaterials(gltf.scene, mats, base, rig, { maxTextures, sticker: !!site, debugShadow: new URLSearchParams(location.search).has('dbgshadow') })
       scene.add(gltf.scene)
-      window.__mascot = { gltf, renderer, scene, camera }
+      if (site) {
+        setPageLight(rig, site)
+        scene.background = new THREE.Color().setStyle(site === 'dark' ? '#2a0a18' : '#f6d5df', THREE.SRGBColorSpace)
+      }
+      window.__mascot = { gltf, renderer, scene, camera, rig, THREE }
 
       THREE.DefaultLoadingManager.onLoad = () => {
         window.__ready = true
@@ -75,6 +84,8 @@ export default function MascotLab() {
       window.addEventListener('pointermove', onMove)
       let life = createLife(gltf.scene, { reduced: reducedRef.current })
       let lifeReduced = reducedRef.current
+      const hair = createHair(gltf.scene, isPbJson(pj) ? pj : null, { scene })
+      ;(window.__mascot as Record<string, unknown>).hair = hair
       const expose = () => ((window.__mascot as Record<string, unknown>).life = life)
       expose()
       ;(window.__mascot as Record<string, unknown>).setPointer = (p: typeof pointer) => (pointer = p)
@@ -87,12 +98,17 @@ export default function MascotLab() {
           life = createLife(gltf.scene, { reduced: lifeReduced })
           expose()
         }
-        life.update((now - last) / 1000, pointer)
+        const dt = Math.min(0.1, (now - last) / 1000)
+        life.update(dt, pointer)
+        hair.update(dt)
         last = now
         renderer.render(scene, camera)
         raf = requestAnimationFrame(frame)
       }
-      frame()
+      if (freeze) {
+        for (let t = 0; t < freeze; t += 1 / 60) { life.update(1 / 60, pointer); hair.update(1 / 60) }
+        renderer.render(scene, camera)
+      } else frame()
       cleanup = () => {
         cancelAnimationFrame(raf)
         window.removeEventListener('pointermove', onMove)
