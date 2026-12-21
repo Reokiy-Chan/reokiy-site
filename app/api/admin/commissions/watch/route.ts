@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { getWatch, cleanWatch, saveWatch, watchStates, queueTest, PLATFORMS, type WatchPlatform } from '@/app/lib/commissions/watch'
+import { getOwner, saveOwner, getWatch, cleanWatch, saveWatch, watchStates, queueTest, PLATFORMS, type WatchPlatform } from '@/app/lib/commissions/watch'
 import { botStatus } from '@/app/lib/commissions/bot'
 import { guard, audit, send, bad } from '../guard'
 
@@ -9,8 +9,8 @@ export const runtime = 'nodejs'
 export async function GET(req: NextRequest) {
   const s = await guard(req)
   if (!('uid' in s)) return s
-  const [sources, states, bot] = await Promise.all([getWatch(), watchStates(), botStatus()])
-  return send({ sources, states, bot: bot.state })
+  const [sources, states, bot, ownerId] = await Promise.all([getWatch(), watchStates(), botStatus(), getOwner()])
+  return send({ sources, states, bot: bot.state, ownerId })
 }
 
 /** { sources } saves the accounts and channels */
@@ -20,7 +20,10 @@ export async function PUT(req: NextRequest) {
   const body = await req.json().catch(() => null)
   const c = cleanWatch(body?.sources)
   if (!c.ok) return bad(c.error)
-  await saveWatch(c.sources)
+  const ownerId = String(body?.ownerId ?? '').trim()
+  if (ownerId && !/^\d{15,25}$/.test(ownerId)) return bad('your discord id is the long number (profile, copy user id)')
+  if (!ownerId && c.sources.some((x) => x.dmX)) return bad('write your discord id so the bot knows who to remind')
+  await Promise.all([saveWatch(c.sources), saveOwner(ownerId)])
   await audit(s, 'commission.config', 'watch', 'social alerts saved')
   return send({ ok: true })
 }

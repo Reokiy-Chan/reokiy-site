@@ -4,7 +4,7 @@
 import { store } from './store'
 
 export type WatchPlatform = 'bluesky' | 'x' | 'fansly'
-export type WatchSource = { platform: WatchPlatform; enabled: boolean; handle: string; feed: string; channelId: string; message: string }
+export type WatchSource = { platform: WatchPlatform; enabled: boolean; handle: string; feed: string; channelId: string; message: string; /** bluesky and fansly only: DM the owner to put the link on X (X cannot be read) */ dmX: boolean }
 export const PLATFORMS: WatchPlatform[] = ['bluesky', 'x', 'fansly']
 export const NAMES: Record<WatchPlatform, string> = { bluesky: 'Bluesky', x: 'X', fansly: 'Fansly' }
 const DEFAULT_MSG = 'new post on {platform} ♡'
@@ -15,7 +15,7 @@ export type Alert = { channelId: string; platform: WatchPlatform; message: strin
 
 const CFG = 'watch-config'
 const stateKey = (p: WatchPlatform) => `watch-${p}`
-const blank = (platform: WatchPlatform): WatchSource => ({ platform, enabled: false, handle: '', feed: '', channelId: '', message: DEFAULT_MSG })
+const blank = (platform: WatchPlatform): WatchSource => ({ platform, enabled: false, handle: '', feed: '', channelId: '', message: DEFAULT_MSG, dmX: false })
 
 export async function getWatch(): Promise<WatchSource[]> {
   const saved = (await store.get<WatchSource[]>(CFG)) ?? []
@@ -32,7 +32,7 @@ export function cleanWatch(input: unknown): { ok: true; sources: WatchSource[] }
   const out: WatchSource[] = []
   for (const p of PLATFORMS) {
     const r = (input.find((x) => x?.platform === p) ?? {}) as Partial<WatchSource>
-    const s: WatchSource = { platform: p, enabled: !!r.enabled, handle: String(r.handle ?? '').trim().replace(/^@/, ''), feed: String(r.feed ?? '').trim(), channelId: String(r.channelId ?? '').trim(), message: String(r.message ?? '').trim().slice(0, 200) || DEFAULT_MSG }
+    const s: WatchSource = { platform: p, enabled: !!r.enabled, handle: String(r.handle ?? '').trim().replace(/^@/, ''), feed: String(r.feed ?? '').trim(), channelId: String(r.channelId ?? '').trim(), message: String(r.message ?? '').trim().slice(0, 200) || DEFAULT_MSG, dmX: p !== 'x' && !!r.dmX }
     if (s.handle && !HANDLE.test(s.handle)) return { ok: false, error: `${NAMES[p]}: the account name has odd characters` }
     if (s.channelId && !CHANNEL.test(s.channelId)) return { ok: false, error: `${NAMES[p]}: the channel id is the long number (right click the channel, copy id)` }
     if (s.feed) {
@@ -47,6 +47,14 @@ export function cleanWatch(input: unknown): { ok: true; sources: WatchSource[] }
   return { ok: true, sources: out }
 }
 export const saveWatch = (sources: WatchSource[]) => store.set(CFG, sources)
+/** the Discord user the bot writes to (the reminders to post on X) */
+export const getOwner = async () => (await store.get<string>('watch-owner')) ?? ''
+export const saveOwner = (id: string) => store.set('watch-owner', id)
+const reminder = async (s: WatchSource, p: Post, test = false) => {
+  const owner = await getOwner()
+  if (!s.dmX || !owner) return
+  await store.rpush('dmq', { clientId: owner, text: `${test ? '(test) ' : ''}new post on ${NAMES[s.platform]} ♡ put the link on X too: ${p.url}` })
+}
 
 export async function watchStates(): Promise<Record<WatchPlatform, WatchState>> {
   const out = {} as Record<WatchPlatform, WatchState>
@@ -117,7 +125,7 @@ export async function pollWatch(): Promise<Alert[]> {
       try {
         const posts = await fetchPosts(s)
         const fresh = st.checkedAt === null ? [] : posts.filter((p) => !st.seen.includes(p.id) && p.at > (st.checkedAt ?? 0) - 6 * 3600_000)
-        for (const p of fresh.sort((a, b) => a.at - b.at).slice(-3)) out.push(alertOf(s, p))
+        for (const p of fresh.sort((a, b) => a.at - b.at).slice(-3)) { out.push(alertOf(s, p)); await reminder(s, p) }
         const top = posts[0]
         await store.set(stateKey(s.platform), {
           seen: [...new Set([...posts.map((p) => p.id), ...st.seen])].slice(0, 60), checkedAt: Date.now(), error: null,
@@ -135,7 +143,9 @@ export async function pollWatch(): Promise<Alert[]> {
 export async function queueTest(platform: WatchPlatform): Promise<string | null> {
   const s = (await getWatch()).find((x) => x.platform === platform)
   if (!s?.channelId) return 'pick the channel first and save'
-  await store.rpush('watch-out', { ...alertOf(s, { id: 'test', url: 'https://reokiy.com', text: 'this is a test, nothing was posted ♡', at: Date.now() }), test: true } satisfies Alert)
+  const post = { id: 'test', url: 'https://reokiy.com', text: 'this is a test, nothing was posted ♡', at: Date.now() }
+  await store.rpush('watch-out', { ...alertOf(s, post), test: true } satisfies Alert)
+  await reminder(s, post, true)
   return null
 }
 export const takeQueued = () => store.lpop<Alert>('watch-out', 10)

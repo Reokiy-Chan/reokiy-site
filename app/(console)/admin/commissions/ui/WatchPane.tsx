@@ -6,7 +6,7 @@ import { API, call, ago } from './lib'
 import { useDraft } from './useDraft'
 import { Save } from './bits'
 
-type Src = { platform: 'bluesky' | 'x' | 'fansly'; enabled: boolean; handle: string; feed: string; channelId: string; message: string }
+type Src = { platform: 'bluesky' | 'x' | 'fansly'; enabled: boolean; handle: string; feed: string; channelId: string; message: string; dmX: boolean }
 type St = { checkedAt: number | null; error: string | null; last: { text: string; url: string; at: number } | null }
 const NAME = { bluesky: 'Bluesky', x: 'X', fansly: 'Fansly' }
 const HOW = {
@@ -15,7 +15,7 @@ const HOW = {
   x: 'X has no free way to read posts. paste the https address of an RSS feed of the account (from an RSS bridge you trust).',
 }
 
-type Data = { sources: Src[]; states: Record<string, St>; bot: string }
+type Data = { sources: Src[]; states: Record<string, St>; bot: string; ownerId: string }
 
 export default function WatchPane({ say, toast }: { say: (t: string) => void; toast: (t: string) => void }) {
   const w = usePoll<Data>(`${API}/watch`, 15000)
@@ -24,13 +24,15 @@ export default function WatchPane({ say, toast }: { say: (t: string) => void; to
 }
 
 function Form({ data, refresh, say, toast }: { data: Data; refresh: () => void; say: (t: string) => void; toast: (t: string) => void }) {
-  const [rows, setRows, dirty] = useDraft<Src[]>(data.sources)
+  const [form, setForm, dirty] = useDraft({ rows: data.sources, ownerId: data.ownerId })
+  const rows = form.rows
+  const setRows = (f: (r: Src[]) => Src[]) => setForm((x) => ({ ...x, rows: f(x.rows) }))
   const [busy, setBusy] = useState(false)
   const st = data.states
   const patch = (i: number, p: Partial<Src>) => setRows((rs) => rs.map((r, k) => (k === i ? { ...r, ...p } : r)))
   const save = async () => {
     setBusy(true)
-    const r = await call(`${API}/watch`, 'PUT', { sources: rows })
+    const r = await call(`${API}/watch`, 'PUT', { sources: rows, ownerId: form.ownerId })
     setBusy(false)
     if (!r.ok) return void toast(r.error ?? 'that did not save')
     say('alerts saved ♡ the first look only learns what is already posted'); refresh()
@@ -44,6 +46,10 @@ function Form({ data, refresh, say, toast }: { data: Data; refresh: () => void; 
     <div className="shop one">
       <section>
         <p className="hint">The bot looks at her accounts every minute. When there is a new post it writes in the channel you choose. Save first, then press «send a test».</p>
+        <div className="tcard on"><div className="tedit">
+          <label>your discord id (for reminders)<input value={form.ownerId} inputMode="numeric" placeholder="profile, copy user id" onChange={(e) => setForm({ ...form, ownerId: e.target.value })} /></label>
+          <small className="hint">X cannot be read, so for Bluesky and Fansly you can tick «remind me»: the bot writes you a DM with the link when something is posted, so you paste it on X.</small>
+        </div></div>
         {rows.map((r, i) => {
           const s = st[r.platform]
           return (
@@ -59,6 +65,7 @@ function Form({ data, refresh, say, toast }: { data: Data; refresh: () => void; 
                   ? <label>rss address<input value={r.feed} placeholder="https://…/user/rss" onChange={(e) => patch(i, { feed: e.target.value })} /></label>
                   : <label>account<input value={r.handle} placeholder={r.platform === 'bluesky' ? 'reokiy.bsky.social' : 'Reokiy'} onChange={(e) => patch(i, { handle: e.target.value })} /></label>}
                 <label>discord channel id<input value={r.channelId} inputMode="numeric" placeholder="right click the channel, copy id" onChange={(e) => patch(i, { channelId: e.target.value })} /></label>
+                {r.platform !== 'x' && <label className="first"><input type="checkbox" checked={r.dmX} onChange={(e) => patch(i, { dmX: e.target.checked })} /> remind me by DM to put the link on X</label>}
                 <label>message<input value={r.message} maxLength={200} onChange={(e) => patch(i, { message: e.target.value })} /></label>
                 <small className="hint">{HOW[r.platform]} · «{'{platform}'}» becomes the name.</small>
                 <button className="open" onClick={() => test(r.platform)} disabled={dirty || !r.channelId}>send a test</button>
