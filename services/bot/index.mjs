@@ -47,6 +47,25 @@ async function pump() {
   } catch (e) { console.warn('pump:', e.message) }
 }
 setInterval(pump, 3000)
+
+// social alerts: once a minute the site says which of her accounts posted; each one goes to the channel set in the admin (needs "send messages" there)
+async function watch() {
+  if (!ready) return
+  try {
+    const { alerts } = await api('watch')
+    for (const a of alerts) {
+      try {
+        const ch = await client.channels.fetch(a.channelId)
+        const embed = new EmbedBuilder().setTitle((a.test ? 'test · ' : '') + a.message.slice(0, 250)).setURL(a.url).setColor(0xf0a0b8).setTimestamp()
+        if (a.text) embed.setDescription(a.text.slice(0, 280))
+        if (a.image) embed.setImage(a.image)
+        const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setLabel('open').setURL(a.url).setStyle(ButtonStyle.Link))
+        await ch.send({ embeds: [embed], components: [row] })
+      } catch (e) { console.warn('watch send:', a.platform, String(e?.message ?? e).slice(0, 80)) }
+    }
+  } catch (e) { console.warn('watch:', e.message) }
+}
+setInterval(watch, 60000)
 setInterval(() => api('beat').catch(() => {}), 30000)
 
 // in: a client writes to the bot. One open order takes it; several get buttons to choose.

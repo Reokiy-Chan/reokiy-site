@@ -23,7 +23,7 @@ export const CANCELLED = 'cancelled'
 
 export type Res = { ok: boolean; error?: string; [k: string]: unknown }
 /** json or FormData in, { ok, error } out; a network failure is an answer too, never a throw */
-export async function call(url: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown): Promise<Res> {
+export async function call(url: string, method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', body?: unknown): Promise<Res> {
   const form = typeof FormData !== 'undefined' && body instanceof FormData
   try {
     const r = await fetch(url, { method, headers: form || body === undefined ? undefined : { 'Content-Type': 'application/json' }, body: form ? (body as FormData) : body === undefined ? undefined : JSON.stringify(body) })

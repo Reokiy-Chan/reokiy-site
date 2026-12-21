@@ -20,3 +20,6 @@ It keeps no data: the site's queue (`dmq`) is the source of truth, so if the bot
 6. Check: the admin commissions sign must say `bot online` within a minute.
 
 Not tested against real Discord yet: the web side of this contract is tested locally (see the notes in docs/superpowers/2026-12-20-panel-y-bot.md).
+
+## Social alerts
+Every minute the bot calls `/api/bot/watch`. The site looks at her accounts (Bluesky, Fansly, X through an RSS address), and what is new comes back to be sent to the channel chosen in the admin (commissions → social alerts). The bot needs **View Channel** and **Send Messages** in that channel. A new account only learns what is already posted, it never announces old posts.
