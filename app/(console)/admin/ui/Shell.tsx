@@ -17,6 +17,8 @@ export interface ShellApi {
   setStatus(s: HomeData['status']): void
   /** she acts out a pose for a moment, then goes back to what the console status calls for */
   act(pose: Pose, ms?: number): void
+  /** moves her (and her bubble) off the deck into this element, full body; null brings her back */
+  stand(el: HTMLElement | null): void
 }
 
 const ShellContext = createContext<ShellApi | null>(null)
@@ -63,7 +65,8 @@ export default function Shell({ children }: { children: ReactNode }) {
     setPose(pose)
     actTimer.current = setTimeout(() => { actTimer.current = null; setPose(restPose.current) }, ms)
   }, [])
-  const api = useMemo<ShellApi>(() => ({ say, toast, setStatus, act }), [say, toast, setStatus, act])
+  const [host, stand] = useState<HTMLElement | null>(null)
+  const api = useMemo<ShellApi>(() => ({ say, toast, setStatus, act, stand }), [say, toast, setStatus, act])
   const wallRef = useRef<HTMLDivElement>(null)
   const modsRef = useRef<HTMLDivElement>(null)
   useEffect(() => { setSlots({ wall: wallRef.current, mods: modsRef.current }) }, [])
@@ -90,7 +93,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           <TopBar status={status} say={say} toast={toast} />
           <div className="wallscr" ref={wallRef} />
           <div className="deckwrap">
-            <Airi text={bubble.text} n={bubble.n} />
+            {host ? createPortal(<Airi text={bubble.text} n={bubble.n} full />, host) : <Airi text={bubble.text} n={bubble.n} />}
             <div className="deck">
               <div className="ledrow" aria-hidden="true">
                 {Array.from({ length: 12 }, (_, i) => <span className="led" key={i} />)}

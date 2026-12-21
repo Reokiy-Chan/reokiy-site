@@ -49,25 +49,24 @@ export const ago = (t: number) => {
 export const typeName = (cfg: ShopConfig | undefined, key: string) => cfg?.types.find((t) => t.key === key)?.name ?? key
 
 export const waitingQuote = (cfg: ShopConfig | undefined, o: Order) => cfg?.types.find((t) => t.key === o.type)?.pricing === 'quote' && o.quote?.state !== 'accepted'
-/** what she should do with this order right now, in one line */
-export function nextStep(cfg: ShopConfig | undefined, o: Order): { n: number; text: string } | null {
-  if (o.status === 'cancelled') return null
-  const dep = o.payments.deposit, rest = o.payments.rest
-  const fin = cfg?.statuses.find((s) => s.finished)
-  if (o.status === fin?.id) return { n: 6, text: 'delivered. nothing left to do ♡' }
-  if (waitingQuote(cfg, o)) {
-    if (!o.quote) return { n: 1, text: 'send your price: the lines on the receipt show what the options add up to. type the quote under it and press send. they pay half up front after accepting.' }
-    if (o.quote.state === 'declined') return { n: 1, text: `they declined €${(o.quote.cents / 100).toFixed(0)}. send another quote or write to them.` }
-    return { n: 1, text: `they have your quote of €${(o.quote.cents / 100).toFixed(0)}. waiting for them to accept it.` }
-  }
-  if (!dep.paid) return { n: 2, text: `the deposit is €${(dep.cents / 100).toFixed(2)} (half). when the money reaches you, press "mark paid" under payments.${dep.claimed ? ' they say they already paid.' : ''}` }
-  if (!o.previews.length) return { n: 3, text: 'deposit received. work on it, then drop a preview in the preview box.' }
-  if (!rest.paid) return { n: 4, text: `preview sent. when they pay the rest (€${(rest.cents / 100).toFixed(2)}) press "mark paid".${rest.claimed ? ' they say they already paid.' : ''}` }
-  if (!o.delivery) return { n: 5, text: 'paid in full. make the delivery code so the files reach them.' }
-  return { n: 6, text: 'delivered. nothing left to do ♡' }
+/** where an order stands on the line: which of the five machines (0 price, 1 deposit, 2 make and show, 3 the rest, 4 deliver), and whose move it is */
+export type Stage = { step: 0 | 1 | 2 | 3 | 4; turn: 'you' | 'them' } | { step: 5; turn: 'none' }
+export function stage(cfg: ShopConfig | undefined, o: Order): Stage {
+  const { deposit, rest } = o.payments
+  if (o.status === CANCELLED || o.delivery || cfg?.statuses.find((s) => s.id === o.status)?.finished) return { step: 5, turn: 'none' }
+  if (waitingQuote(cfg, o)) return { step: 0, turn: o.quote?.state === 'sent' ? 'them' : 'you' }
+  if (!deposit.paid) return { step: 1, turn: deposit.claimed ? 'you' : 'them' }
+  if (rest.paid || (o.loved && rest.cents <= 0)) return { step: 4, turn: 'you' }
+  if (rest.claimed) return { step: 3, turn: 'you' }
+  if (o.loved) return { step: 3, turn: 'them' }
+  // a preview newer than their last «change this» is with them; asking for changes brings it back
+  const shown = o.previews.at(-1)?.at ?? 0
+  const asked = o.thread.findLast((m) => m.from === 'client' && m.pins)?.at ?? 0
+  return { step: 2, turn: shown > asked ? 'them' : 'you' }
 }
+/** the last time anything happened on an order */
+export const lastNews = (o: Order) => Math.max(o.createdAt, o.thread.at(-1)?.at ?? 0, o.events.at(-1)?.at ?? 0, o.previews.at(-1)?.at ?? 0)
 export const paidCents = (o: Order) => (o.payments.deposit.paid ? o.payments.deposit.cents : 0) + (o.payments.rest.paid ? o.payments.rest.cents : 0)
-export const paidCount = (o: Order) => Number(o.payments.deposit.paid) + Number(o.payments.rest.paid)
 /** clients messages after her last one: what is waiting for an answer */
 export const unanswered = (o: Order) => { let n = 0; for (let i = o.thread.length - 1; i >= 0 && o.thread[i].from === 'client'; i--) n++; return n }
 /** a reference is a stored file id (long) or one of the seed photos */

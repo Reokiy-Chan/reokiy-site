@@ -2,10 +2,10 @@
 // The book over the panel: a page per job, each with a real capture of the panel and the numbers drawn on it.
 import { useEffect, useRef, useState } from 'react'
 import { CaretLeft, CaretRight, X } from '@phosphor-icons/react'
-import { PAGES, type Page } from './guideData'
+import { PAGES, type Tab } from './guideData'
 import './guide.css'
 
-export default function Guide({ onClose, go }: { onClose: () => void; go: (tab: NonNullable<Page['go']>['tab']) => void }) {
+export default function Guide({ onClose, go }: { onClose: () => void; go: (tab: Tab) => void }) {
   const [i, setI] = useState(() => { const n = Number(localStorage.getItem('cm-book') ?? 0); return n >= 0 && n < PAGES.length ? n : 0 })
   const [turn, setTurn] = useState<'next' | 'prev' | null>(null)
   const leaf = useRef<HTMLDivElement>(null)
