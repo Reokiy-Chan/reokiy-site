@@ -48,7 +48,7 @@ export default function ShopPane({ part, cfg, saved, toast }: { part: 'prices' |
     <div className="shop">
       {part === 'rules' && (
       <section>
-        <span className="kick">statuses · drag to reorder</span>
+        <details className="adv"><summary className="kick">advanced · the steps an order goes through (drag to reorder)</summary>
         {rows.map((s, i) => (
           <div key={s.id ?? `new-${i}`} className={`srow${from === i ? ' lifted' : ''}${over === i && from !== null && from !== i && i > 0 ? (from < i ? ' into-after' : ' into-before') : ''}`}
             onDragOver={(e) => { if (from !== null) { e.preventDefault(); setOver(i) } }} onDrop={(e) => { e.preventDefault(); move(i); setOver(null) }}>
@@ -70,6 +70,7 @@ export default function ShopPane({ part, cfg, saved, toast }: { part: 'prices' |
           <button className="add" onClick={() => setRows((rs) => [...rs, { label: 'new status', client: '', act: null, active: false, finished: false }])} disabled={rows.length >= 11}>+ status</button>
           <Save dirty={rowsDirty} busy={busy} onClick={() => save({ statuses: rows }, 'statuses saved ♡')} />
         </div>
+      </details>
       </section>
       )}
 

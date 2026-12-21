@@ -227,3 +227,9 @@
 
 .cmr .chhelp{position:absolute;left:22px;right:230px;top:52px;margin:0;font:500 12px/1.35 var(--fb);opacity:.62;z-index:2}
 .cmr .shop.one{grid-template-columns:1fr;max-width:680px}
+.cmr .chans .bookbtn{margin-left:6px;background:var(--pink);color:var(--night);opacity:1}
+.cmr .bookbtn:hover{filter:brightness(1.08)}
+.cmr .chhelp .back{margin-right:12px;padding:3px 10px;border-radius:999px;border:1.5px solid var(--pink);color:var(--pink);font:700 11px var(--fb);cursor:pointer}
+.cmr .shop details.adv>summary{cursor:pointer;list-style:none;opacity:.7}
+.cmr .shop details.adv>summary::before{content:'▸ '}
+.cmr .shop details.adv[open]>summary::before{content:'▾ '}

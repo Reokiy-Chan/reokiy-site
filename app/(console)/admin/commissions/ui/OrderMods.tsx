@@ -28,11 +28,6 @@ export default function OrderMods({ o, cfg, refresh }: { o: BoardOrder; cfg: Sho
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
   const [hot, setHot] = useState(false)
-  // the how-it-works help: on the first visit, then remembered
-  const [help, setHelp] = useState(false)
-  useEffect(() => { setHelp(localStorage.getItem('cm-help') !== 'off') }, [])
-  const toggleHelp = () => setHelp((h) => { localStorage.setItem('cm-help', h ? 'off' : 'on'); return !h })
-  const tip = (n: string, text: string) => help && <p className="tip"><b>{n}</b>{text}</p>
   const thread = useRef<HTMLDivElement>(null)
 
   useEffect(() => { setTarget(''); setWhy(''); setQuote(''); setMsg(''); setLink(''); setFile(null); setBanning(false); setSure(false) }, [o.id])
@@ -99,13 +94,8 @@ export default function OrderMods({ o, cfg, refresh }: { o: BoardOrder; cfg: Sho
 
   return (
     <div className="cmr cmmodsc">
-      <div className="helpbar">
-        <button type="button" className={help ? 'on' : ''} onClick={toggleHelp}>{help ? 'hide the guide' : '? how this panel works'}</button>
-        {help && <span>work left to right: <b>1</b> price · <b>2</b> deposit · <b>3</b> preview · <b>4</b> rest · <b>5</b> deliver. the yellow line above the order says which one is next. the thread is always open.</span>}
-      </div>
       <div className="mod">
-        <span className="kick"><span>{help && <i className="stepn">1</i>}price · {tag(o.number)}</span><span>{prices}</span></span>
-        {tip('what you charge', quoteWait ? 'this is what the options add up to. type your own price below and send it: they accept or decline on their page. the deposit (half) opens after they accept.' : 'fixed price from the options they picked. nothing to do here unless you want to adjust it.')}
+        <span className="kick"><span>price · {tag(o.number)}</span><span>{prices}</span></span>
         <div className="receipt">
           <h4>{quoteWait && !o.quote ? 'no price yet' : eur(quoteWait && o.quote ? o.quote.cents : o.totalCents)}</h4>
           <div className="lns">{lines.map((l, i) => <div key={i} className="ln"><span>{l.label}{l.flag ? ' · ?' : ''}</span><span>{eur(l.cents)}</span></div>)}</div>
@@ -117,8 +107,7 @@ export default function OrderMods({ o, cfg, refresh }: { o: BoardOrder; cfg: Sho
       </div>
 
       <div className="mod">
-        <span className="kick"><span>{help && <i className="stepn">2 · 4</i>}payments</span><span>{eur(paidCents(o))} paid</span></span>
-        {tip('did the money arrive?', 'they pay you outside the site. when you see it in your account press "mark paid". the deposit comes first (it starts the work), the rest comes after they have seen the preview.')}
+        <span className="kick"><span>payments</span><span>{eur(paidCents(o))} paid</span></span>
         {([['deposit', dep], ['rest', rest]] as const).map(([k, p]) => (
           <div key={k} className={`pay ${p.paid ? 'ok' : ''}`}>
             <div>
@@ -134,7 +123,6 @@ export default function OrderMods({ o, cfg, refresh }: { o: BoardOrder; cfg: Sho
 
       <div className="mod">
         <span className="kick"><span>thread</span><span>{o.thread.length} message{o.thread.length === 1 ? '' : 's'}</span></span>
-        {tip('talk to them', 'this is the chat with the client. what you write here also reaches them as a Discord DM. what they answer in Discord shows up here.')}
         <div className="thread" ref={thread}>
           {o.thread.length === 0 && <p className="you"><b>{o.client.name}</b>nothing yet</p>}
           {o.thread.map((m, i) => (
@@ -145,8 +133,7 @@ export default function OrderMods({ o, cfg, refresh }: { o: BoardOrder; cfg: Sho
       </div>
 
       <div className="mod">
-        <span className="kick"><span>{help && <i className="stepn">3</i>}preview</span><span>round {o.rounds + 1} of {ROUNDS_INCLUDED}</span></span>
-        {tip('show your progress', 'drag images onto the box (or click it). they are watermarked and made smaller automatically before the client sees them. two rounds of changes are included.')}
+        <span className="kick"><span>preview</span><span>round {o.rounds + 1} of {ROUNDS_INCLUDED}</span></span>
         <label className={`dz${hot ? ' hot' : ''}${busy ? ' busy' : ''}${dis || finished ? ' off' : ''}`}
           onDragEnter={(e) => { e.preventDefault(); setHot(true) }} onDragOver={(e) => { e.preventDefault(); setHot(true) }}
           onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setHot(false) }}
@@ -159,8 +146,7 @@ export default function OrderMods({ o, cfg, refresh }: { o: BoardOrder; cfg: Sho
       </div>
 
       <div className="mod">
-        <span className="kick"><span>{help && <i className="stepn">5</i>}deliver</span><span>{o.delivery ? 'sent' : 'not yet'}</span></span>
-        {tip('give them the files', 'once everything is paid: paste a link to the full-size files (or attach one) and press "make the code". they get a redeem code that opens the download.')}
+        <span className="kick"><span>deliver</span><span>{o.delivery ? 'sent' : 'not yet'}</span></span>
         {o.delivery
           ? <div className="lcd"><b>{d?.delivery?.code ?? '…'}</b>bound to {o.client.name} · single use{d?.delivery?.redeemed ? ' · redeemed' : ''}</div>
           : (

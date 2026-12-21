@@ -13,15 +13,18 @@ import WaitingPane from './ui/WaitingPane'
 import ContentPane from './ui/ContentPane'
 import PromosPane from './ui/PromosPane'
 import WatchPane from './ui/WatchPane'
+import Guide from './ui/Guide'
+import { BookOpenText } from '@phosphor-icons/react'
 import './commissions.css'
 
 type Ch = 'board' | 'order' | 'waiting' | 'prices' | 'rules' | 'content' | 'promos' | 'watch'
 // day to day first (orders, people waiting), then what you set up once (prices, rules, texts, promos, social alerts)
-const CHANNELS: Ch[] = ['board', 'order', 'waiting', 'prices', 'rules', 'content', 'promos', 'watch']
-const LABEL: Record<Ch, string> = { board: 'orders', order: 'order', waiting: 'waitlist', prices: 'prices', rules: 'shop rules', content: 'texts', promos: 'promos', watch: 'social alerts' }
+// («order» is not a tab: clicking an order on the board opens it, and «all orders» comes back)
+const CHANNELS: Ch[] = ['board', 'waiting', 'prices', 'rules', 'content', 'promos', 'watch']
+const LABEL: Record<Ch, string> = { board: 'orders', order: 'orders', waiting: 'waitlist', prices: 'prices', rules: 'shop rules', content: 'texts', promos: 'promos', watch: 'social alerts' }
 const HELP: Record<Ch, string> = {
   board: 'every order in its column. drag one to a new column to change its status, or click it to open it.',
-  order: 'one order: what they asked for, the thread with the client, and below the controls to price it, get paid, preview and deliver.',
+  order: 'this order: what they asked for. the controls to price it, get paid, preview and deliver are in the panel below.',
   waiting: 'people waiting for a free slot when the shop is full, and people who left the order form halfway.',
   prices: 'what each commission type costs, the extras, and the prices of the usage and gallery rights.',
   rules: 'how many slots you have, the list of statuses an order goes through, and the ways people can pay you.',
@@ -41,6 +44,7 @@ export default function CommissionsRoom() {
   const orders = data?.columns.flatMap((c) => c.orders) ?? []
   const o = orders.find((x) => x.id === sel) ?? null
   const greeted = useRef(false)
+  const [book, setBook] = useState(false)
 
   useEffect(() => {
     if (!data || greeted.current) return
@@ -52,6 +56,7 @@ export default function CommissionsRoom() {
   const why = board.status === 401 ? 'out' : board.status === 403 ? 'denied' : 'down'
   useEffect(() => { if (board.error && !data && why === 'down') toast("can't reach the board, retrying") }, [board.error, data, why, toast])
 
+  useEffect(() => { if (ch === 'order' && !o) setCh('board') }, [ch, o])
   const refresh = () => { board.refresh(); conf.refresh() }
   const open = (x: BoardOrder) => { setSel(x.id); setCh('order'); say(`${tag(x.number)}, ${x.client.name}`) }
 
@@ -98,12 +103,13 @@ export default function CommissionsRoom() {
         <div className="cmr cmwallc">
           <nav className="chans" aria-label="commissions">
             {CHANNELS.map((c) => (
-              <button key={c} className={ch === c ? 'on' : ''} aria-pressed={ch === c} onClick={() => setCh(c)}>
-                {c === 'order' ? (o ? tag(o.number) : 'order') : LABEL[c]}{c === 'waiting' && !!shop?.waiting && <em>{shop.waiting}</em>}
+              <button key={c} className={ch === c || (c === 'board' && ch === 'order') ? 'on' : ''} aria-pressed={ch === c} onClick={() => setCh(c)}>
+                {LABEL[c]}{c === 'waiting' && !!shop?.waiting && <em>{shop.waiting}</em>}
               </button>
             ))}
+            <button className="bookbtn" onClick={() => setBook(true)} title="step by step: how to use this panel"><BookOpenText size={15} weight="fill" aria-hidden /> guide</button>
           </nav>
-          <p className="chhelp">{HELP[ch]}</p>
+          <p className="chhelp">{ch === 'order' && <button className="back" onClick={() => setCh('board')}>← all orders</button>}{HELP[ch]}</p>
           {shop && (
             <button className={`sign ${shop.open ? '' : 'shut'}`} onClick={flip} title="open or close the shop for new orders" aria-pressed={shop.open}>
               <b>{shop.open ? 'open' : 'closed'}</b>
@@ -116,9 +122,7 @@ export default function CommissionsRoom() {
           {!data && board.error && why === 'out' && <p className="none wait">your session ended. <a className="open" href="/admin/login?next=/admin/commissions">sign in again</a></p>}
           {!data && (!board.error || why === 'down') && <p className="none wait">{board.error ? "can't reach the server, retrying" : 'tuning in ♡'}</p>}
           {data && ch === 'board' && <Board board={data} cfg={cfg} sel={sel} onOpen={open} onMove={move} />}
-          {data && ch === 'order' && (o
-            ? <OrderWall o={o} cfg={cfg} onMove={move} onNote={note} />
-            : <p className="none wait">pick an order on the board first ♡</p>)}
+          {data && ch === 'order' && o && <OrderWall o={o} cfg={cfg} onMove={move} onNote={note} />}
           {data && (ch === 'prices' || ch === 'rules') && (cfg ? <ShopPane part={ch} cfg={cfg} saved={saved} toast={toast} /> : <p className="none wait">loading…</p>)}
           {data && ch === 'waiting' && <WaitingPane cfg={cfg} orders={orders} say={say} toast={toast} />}
           {data && ch === 'content' && (cfg ? <ContentPane cfg={cfg} saved={saved} toast={toast} /> : <p className="none wait">loading…</p>)}
@@ -126,6 +130,7 @@ export default function CommissionsRoom() {
           {data && ch === 'watch' && <WatchPane say={say} toast={toast} />}
         </div>
       </Wall>
+      {book && <Guide onClose={() => setBook(false)} go={(c) => { setCh(c); setBook(false) }} />}
       <Mods>
         {o
           ? <OrderMods o={o} cfg={cfg} refresh={refresh} />
