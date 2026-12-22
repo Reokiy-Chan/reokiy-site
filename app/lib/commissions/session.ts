@@ -7,6 +7,9 @@ export type ClientSession = { id: string; name: string; avatar: string | null; i
 export const CLIENT_COOKIE = 'rk_client'
 export const CLIENT_MAX_AGE = 30 * 86400
 
+/** Sign-in needs the secret. Without it (a deploy missing the variable) visitors are simply signed out: pages must not 500. */
+export const clientReady = () => !!process.env.CLIENT_SESSION_SECRET || process.env.NODE_ENV !== 'production'
+
 export function clientSecret(): string {
   const s = process.env.CLIENT_SESSION_SECRET
   if (s) return s
@@ -57,6 +60,7 @@ export function safeReturnTo(r: string | null | undefined): string {
 
 export async function getClient(req?: NextRequest): Promise<ClientSession | null> {
   const token = req ? req.cookies.get(CLIENT_COOKIE)?.value : (await cookies()).get(CLIENT_COOKIE)?.value
+  if (!clientReady()) return null
   return verifyClient(token, clientSecret())
 }
 

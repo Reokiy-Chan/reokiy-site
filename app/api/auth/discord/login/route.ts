@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
       setClientCookie(res, { id: as ?? 'dev-client', name: q.get('name') ?? as ?? 'mochi.vr', avatar: null })
       return res
     }
-    console.warn('[discord] DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET are not set: sign in is unavailable')
+    console.warn('[discord] DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET / CLIENT_SESSION_SECRET are not set: sign in is unavailable')
     return NextResponse.redirect(dest(withAuthError(returnTo, 'config')))
   }
 
