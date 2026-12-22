@@ -8,7 +8,6 @@ export const FAMILY_OUTFITS: Record<string, OutfitDef[]> = {
     { slug: 'white', label: 'cow hoodie' },
     { slug: 'wyuwaku', label: 'yuwaku summer' },
     { slug: 'wspike', label: 'spike' },
-    { slug: 'wsuccubus', label: 'succubus' },
   ],
   Sakura: [
     { slug: 'ymarine', label: 'marine kiss' },
