@@ -505,6 +505,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
       return Math.min(Math.PI, SPIN_W * (t - 0.09 * (1 - Math.exp(-t / 0.09)))) // picks up speed
     }
     let sm: { key: string; vh: number; cy: number; x: number; yaw: number } | null = null
+    const headYawOf = (el: HTMLElement | null | undefined) => ((Number(el?.dataset.hyaw) || 0) * Math.PI) / 180
     const frameShot = (shot: string | undefined, k = 1, to?: string, t = 0) => {
       const f = SHOTS[shot as keyof typeof SHOTS] ?? SHOTS.full
       const g = to === undefined ? f : (SHOTS[to as keyof typeof SHOTS] ?? SHOTS.full)
@@ -1391,7 +1392,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
         }
       }
       const w0 = performance.now()
-      life.update(dtSec, (shown ?? trav?.target)?.id === 'gglass' ? null : pointer) /* behind the glass she looks at the visitor, not at the cursor */
+      life.update(dtSec, (shown ?? trav?.target)?.id === 'gglass' ? null : pointer, headYawOf(shown ?? trav?.target)) /* behind the glass she looks at the visitor, not at the cursor */
       const w1 = performance.now()
       hair?.update(dtSec)
       msLife = w1 - w0
@@ -1423,7 +1424,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
         const now = performance.now()
         const dtSec = Math.min(0.1, (now - last) / 1000) // (a long gap, alt-tab: never integrate it in one step, or the hair and her pose jump)
         const w0 = performance.now()
-        life.update(dtSec, (shown ?? trav?.target)?.id === 'gglass' ? null : pointer) /* behind the glass she looks at the visitor, not at the cursor */
+        life.update(dtSec, (shown ?? trav?.target)?.id === 'gglass' ? null : pointer, headYawOf(shown ?? trav?.target)) /* behind the glass she looks at the visitor, not at the cursor */
         const w1 = performance.now()
         hair?.update(dtSec)
         msLife = w1 - w0

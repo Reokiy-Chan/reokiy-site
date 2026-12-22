@@ -7,7 +7,7 @@ import type { ClipData, ClipSeq, Pose } from './director'
 // All motion is applied as WORLD-space deltas on top of each bone's rest quaternion, so it does not depend on
 // the bone's local axes (unknown for this export).
 
-export type Life = { update(dt: number, pointer: { x: number; y: number } | null): void; setPose(p: Pose): void; play(s: ClipSeq | null): void }
+export type Life = { update(dt: number, pointer: { x: number; y: number } | null, headYaw?: number): void; setPose(p: Pose): void; play(s: ClipSeq | null): void }
 
 const DEG = Math.PI / 180
 const X = new THREE.Vector3(1, 0, 0)
@@ -924,6 +924,12 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
   const XFADE = 0.35
   let xf: { t: number; q: Map<string, THREE.Quaternion>; h: THREE.Vector3 | null } | null = null
 
+  let headTo = 0
+  let headW = 0
+  let headWV = 0
+  const hf = new THREE.Vector3()
+  const hq = new THREE.Quaternion()
+  const hqr = new THREE.Quaternion()
   return {
     play(s) {
       if (s !== seq) {
@@ -942,7 +948,7 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
       if (p !== target) poseT = time
       target = p
     },
-    update(dt, pointer) {
+    update(dt, pointer, headYaw = 0) {
       dt = Math.min(dt, 0.1)
       time += dt
 
@@ -1025,6 +1031,21 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
         setWorldDelta(b, base, total)
       }
       applyClip(dt)
+      // on top of the clip: headYaw is where her face points (model space), whatever the clip does with her neck
+      if (headYaw) headTo = headYaw
+      ;[headW, headWV] = damp(headW, headYaw ? 1 : 0, headWV, dt)
+      const head = headW > 1e-3 ? bones.get('Head') : undefined
+      const rest = head && clipBones.find((e) => e.n === 'Head')?.rest
+      if (head && rest) {
+        head.updateWorldMatrix(true, false)
+        hf.set(0, 0, 1).applyQuaternion(head.getWorldQuaternion(hq).multiply(hqr.copy(rest).invert()))
+        const off = headTo - Math.atan2(hf.x, hf.z)
+        const turn = Math.atan2(Math.sin(off), Math.cos(off)) * headW
+        const neck = bones.get('Neck')
+        if (neck) { swing(neck, Y, turn * 0.4); neck.updateMatrix() }
+        swing(head, Y, turn * (neck ? 0.6 : 1))
+        head.updateMatrix()
+      }
     },
   }
 }
