@@ -17,8 +17,8 @@ import { pickVariant } from '../mascot/variant'
 import MascotSlot from './MascotSlot'
 import '../styles/sections/commissions.css'
 
-/** Mockup values, shown until (or if) the backend answers. */
-const DEFAULT_STATUS: ShopStatus = { open: true, slotsTotal: 5, slotsLeft: 2, working: 3, queued: 4 }
+/** Until the backend answers the counter shows dots, never made-up figures. */
+const NO_STATUS: ShopStatus = { open: true, slotsTotal: 0, slotsLeft: 0, working: 0, queued: 0 }
 
 const TAG_LINES = ['ooh, a photo set ♡', 'wrench time', 'lights, camera…']
 const KINDS = ['photo', 'edit', 'video']
@@ -49,7 +49,7 @@ export default function Commissions() {
   const tagRun = useRef(0)
 
   const [split, setSplit] = useState(false)
-  const [status, setStatus] = useState<ShopStatus>(DEFAULT_STATUS)
+  const [status, setStatus] = useState<ShopStatus>(NO_STATUS)
   const [closed, setClosed] = useState(false)
   const [sel, setSel] = useState<number | null>(null)
   const [cap, setCap] = useState(COMM_IDLE_CAPTION)
@@ -339,7 +339,7 @@ export default function Commissions() {
           <div className="face">
             <b>OPEN</b>
             <span className="slots">{dots(filled)}</span>
-            <small>{status.slotsLeft} of {status.slotsTotal} slots left</small>
+            <small>{status.slotsTotal ? `${status.slotsLeft} of ${status.slotsTotal} slots left` : '·'}</small>
           </div>
           <div className="face bk">
             <b>CLOSED</b>
@@ -414,9 +414,9 @@ export default function Commissions() {
         </div>
         <span className="slot" />
         <div className="box">
-          <span><b id="qw">{status.working}</b><small>working on</small></span>
-          <span><b id="qq">{status.queued}</b><small>in queue</small></span>
-          <span><b>{status.slotsLeft}</b><small>slots left</small></span>
+          <span><b id="qw">{status.slotsTotal ? status.working : '·'}</b><small>working on</small></span>
+          <span><b id="qq">{status.slotsTotal ? status.queued : '·'}</b><small>in queue</small></span>
+          <span><b>{status.slotsTotal ? status.slotsLeft : '·'}</b><small>slots left</small></span>
         </div>
       </div>
       </div>

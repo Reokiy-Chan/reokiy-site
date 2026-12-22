@@ -1,10 +1,10 @@
 import path from 'path'
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
 import { USE_KV, getRedis } from './redis'
-import { COLLABORATORS, KINDS, type Collaborator } from '@/app/(site)/content/collabs'
+import { KINDS, type Collaborator } from '@/app/(site)/content/collabs'
 
 // The collabs board: who she has worked with. Stored as one ordered list (the order is the board order).
-// The public site reads the same list through readPublicCollabs(); when nothing is saved (or the store fails) the filler in content/collabs.ts is used.
+// The public site reads the same list through readPublicCollabs(); when nothing is saved (or the store fails) it is empty.
 
 export type StoredCollab = Collaborator & { id: string }
 
@@ -132,11 +132,10 @@ export async function writeCollabs(items: StoredCollab[]): Promise<void> {
 }
 
 /** The filler as editable rows, so the room has something to start from. */
-export const fillerCollabs = (): StoredCollab[] => COLLABORATORS.map((c, i) => ({ ...c, id: `filler-${i}` }))
 
 /** Public read: only what the board shows (no ids, no timestamps). Saved list, else the filler. Never throws. */
 export async function readPublicCollabs(): Promise<Collaborator[]> {
   const s = await readStoredCollabs()
-  if (!s) return COLLABORATORS
+  if (!s) return []
   return s.items.map(({ id: _id, ...c }) => c)
 }

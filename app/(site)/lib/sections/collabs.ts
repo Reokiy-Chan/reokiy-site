@@ -1,7 +1,7 @@
 // #collabs · "the string board", quiet cut. Her photo in the middle, twelve friends tied to it with red string.
 // One idea per moment: the photos fly onto the board once, then everything holds still until you touch it.
 // Hover lights one string and shows its sticky note; click pins the note; drag moves a photo; "tug" is the one gag.
-import { COLLABORATORS, type CollabKind, type Collaborator } from '../../content/collabs'
+import { type CollabKind, type Collaborator } from '../../content/collabs'
 import { thumb } from '../thumb'
 import { face } from '../motion'
 import { bag, clamp, eOut, freeKey, lerp, loop, pilot, q, qa, sleep } from '../stageKit'
@@ -33,7 +33,7 @@ const FLOOR = 780, LEDGE = 646
 const NSEG = 12, G = 0.42
 
 /** `people`: the saved list from the admin (the sample one when nothing is saved). Only the first BOARD_SIZE go on the board. */
-export function mountCollabs(sec: HTMLElement, people: Collaborator[] = COLLABORATORS): () => void {
+export function mountCollabs(sec: HTMLElement, people: Collaborator[]): () => void {
   const B = bag()
   let dead = false
   const later = (fn: () => void, ms: number) => B.later(() => !dead && fn(), ms)

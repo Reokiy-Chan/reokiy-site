@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { gate } from '@/app/lib/admin-guard'
 import { getSession } from '@/app/lib/auth'
-import { setManual, type Platform } from '@/app/lib/socials'
+import { setManual, type Metric } from '@/app/lib/socials'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
   if (!body || typeof body.platform !== 'string' || typeof body.count !== 'number') {
     return NextResponse.json({ error: 'bad body' }, { status: 400 })
   }
-  const r = await setManual(body.platform as Platform, body.count)
+  const r = await setManual(body.platform as Metric, body.count)
   if (!r.ok) return NextResponse.json({ error: r.error }, { status: 400 })
   return NextResponse.json({ ok: true })
 }

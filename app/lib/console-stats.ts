@@ -1,5 +1,5 @@
 import { dayKey, readDays } from './daily'
-import { configuredPlatforms, readHistory, socialsVersion, MANUAL, type Platform } from './socials'
+import { configuredPlatforms, readHistory, socialsVersion, EXTRA, MANUAL, type Platform } from './socials'
 import type { Range, StatsData } from '@/app/(console)/admin/lib/types'
 
 export const addDays = (key: string, n: number): string => {
@@ -71,7 +71,8 @@ async function computeStats(range: Range): Promise<StatsData> {
     platform,
     points: Object.entries(hist[i]).filter(([d]) => d.startsWith(year)).sort(([a], [b]) => a.localeCompare(b)).map(([date, count]) => ({ date, count })),
   }))
-  const manual = platforms.map((p, i) => ({ p, h: hist[i] })).filter(x => (MANUAL as readonly Platform[]).includes(x.p)).map(({ p, h }) => {
+  const extra = await Promise.all(EXTRA.map(async p => ({ p, h: await readHistory(p).catch(() => ({} as Record<string, number>)) })))
+  const manual = [...platforms.map((p, i) => ({ p, h: hist[i] })).filter(x => (MANUAL as readonly Platform[]).includes(x.p)), ...extra].map(({ p, h }) => {
     const l = latestOf(h)
     return { platform: p, count: l?.count ?? null, updated: l?.date ?? null, stale: isStale(h, now) }
   })

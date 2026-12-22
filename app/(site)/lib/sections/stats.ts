@@ -22,8 +22,8 @@ function steps(shop: Shop, base: StatStep[]) {
     name: s.name,
     big: !!s.big,
     items: s.items.map((x: StatItem, k): It => {
-      const it: It = { label: x.label, value: x.value, d: x.decimals ?? 0, sfx: x.suffix ?? '', dp: x.deltaPct, dt: x.deltaText, history: x.history, L: s.big ? [96, 286, 330] : k ? SIDE[k - 1] : si === STAT_STEPS.length - 1 ? [90, 316, 250] : HERO }
-      if (si === 0 && k === 0) it.humans = true
+      const it: It = { label: x.label, value: x.value, d: x.decimals ?? 0, sfx: x.suffix ?? '', dp: x.deltaPct, dt: x.deltaText, history: x.history, L: s.big ? [96, 286, 330] : k ? SIDE[k - 1] : s.name === 'work' ? [90, 316, 250] : HERO }
+      if (s.name === 'followers' && k === 0) it.humans = true
       if (s.big) it.hours = true
       if (/slots/i.test(x.label)) {
         // live from the shop (the commissions backend); the content value is the fallback
@@ -51,7 +51,7 @@ export function mountStats(sec: HTMLElement, shop: Shop, base: StatStep[] = STAT
   let S = 1
 
   // the absurd comparisons are computed from the real figures
-  const humans = STEPS[0].items.filter((x) => x.sfx === 'k').reduce((a, x) => a + x.value, 0)
+  const humans = (STEPS.find((s) => s.name === 'followers')?.items ?? []).reduce((a, x) => a + (x.sfx === 'k' ? x.value : x.value / 1000), 0)
   const hoursIt = STEPS.flatMap((s) => s.items).find((x) => x.hours)
   const H0 = hoursIt?.value ?? 0
   const n0 = (v: number) => Math.round(v).toLocaleString('en-US')
@@ -465,12 +465,14 @@ export function mountStats(sec: HTMLElement, shop: Shop, base: StatStep[] = STAT
       await tween({ r: 0, sy: 1, sx: 1 }, 260, eBack)
       if (!ok()) return
     } else buildBoard(i, true)
-    await (FX[i] ?? FX[0])(ok, prev)
+    await FX[FX_OF[STEPS[i].name] ?? 0](ok, prev)
     if (ok()) {
       busy = false
       poke()
     }
   }
+  // the act follows the step's name, not its position: a step with no real numbers is not there
+  const FX_OF: Record<string, number> = { followers: 0, watching: 1, 'time in VRChat': 2, work: 3 }
   const FX: ((ok: () => boolean, prev: number) => Promise<void>)[] = [
     // followers: first visit she drops from the ceiling ON a digit, then leans on the suffix
     async (ok, prev) => {

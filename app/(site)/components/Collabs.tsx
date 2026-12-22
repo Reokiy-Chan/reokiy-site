@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { COLLABORATORS, KINDS, KIND_PLURAL, type Collaborator } from '../content/collabs'
+import { KINDS, KIND_PLURAL, type Collaborator } from '../content/collabs'
 import { BOARD_SIZE, mountCollabs } from '../lib/sections/collabs'
 import { useMockupMode } from '../lib/useMockupMode'
 import { useSectionIn } from '../lib/useSectionIn'
@@ -15,16 +15,15 @@ export default function Collabs() {
   // the board needs a wide screen and motion; below 768px and for reduced motion it is a polaroid list
   const narrow = useUnpinned()
   useSectionIn(root)
-  // The list comes from the admin (public read-only route); the sample list is the fallback when nothing is saved or the request fails.
-  // Nothing is drawn or mounted until it is known, so the sample names never flash.
+  // The list comes from the admin (public read-only route). Nothing is mounted until it is known; with nobody saved the board is just her.
   const [people, setPeople] = useState<Collaborator[] | null>(null)
   useEffect(() => {
     const ac = new AbortController()
     const timer = setTimeout(() => ac.abort(), 4000)
     fetch('/api/collabs', { signal: ac.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { collabs?: Collaborator[] } | null) => setPeople(Array.isArray(d?.collabs) && d.collabs.length ? d.collabs : COLLABORATORS))
-      .catch(() => setPeople(COLLABORATORS))
+      .then((d: { collabs?: Collaborator[] } | null) => setPeople(Array.isArray(d?.collabs) && d.collabs.length ? d.collabs : []))
+      .catch(() => setPeople([]))
       .finally(() => clearTimeout(timer))
     return () => { clearTimeout(timer); ac.abort() }
   }, [])
@@ -47,7 +46,7 @@ export default function Collabs() {
             <div className="abs titlecard">
               <div className="kick">who she&apos;s tied to</div>
               <h2 aria-label="collabs">{[...'collabs'].map((c, i) => <span className="ch" key={i} aria-hidden="true" style={{ ['--i' as string]: i }}>{c}</span>)}</h2>
-              <p><b>{all.length} friends</b> · hover one ♡</p>
+              <p>{all.length ? <><b>{all.length} friends</b> · hover one ♡</> : 'no strings yet, soon ♡'}</p>
             </div>
             <div className="abs hub" role="button" tabIndex={0} aria-label="reokiy. click to tug every string">
               <div className="fr"><div className="ph"><img alt="" src="/images/logo-320.webp" /></div><b>reokiy</b></div>
@@ -56,8 +55,8 @@ export default function Collabs() {
             <svg className="strings" aria-hidden="true" />
             <div className="pins" />
             <div className="abs ledge" />
-            <button type="button" className="abs ctl idx">{more ? `+${more} more` : 'everyone'}</button>
-            <button type="button" className="abs ctl alt tug" aria-label="tug every string">tug ♡</button>
+            <button type="button" className="abs ctl idx" hidden={!all.length}>{more ? `+${more} more` : 'everyone'}</button>
+            <button type="button" className="abs ctl alt tug" aria-label="tug every string" hidden={!all.length}>tug ♡</button>
             <MascotSlot id="cm" w={96} h={196} label={<>3D<br />mascot</>} shot="full" />
             <button type="button" className="abs herhit" aria-label="poke her" />
             {mockup && <div className="abs say"><em>pose</em><span /></div>}

@@ -20,42 +20,18 @@ export interface StatStep {
   big?: boolean
 }
 
+function zero(label: string): StatItem {
+  return { label, value: 0, deltaPct: 0 }
+}
+
 export const STAT_TITLE = 'so far'
 
+/** Only labels and layout: every number comes from /api/stats or the shop. A label with no real number yet is not shown. */
 export const STAT_STEPS: StatStep[] = [
-  {
-    name: 'followers',
-    bg: '--straw',
-    items: [
-      { label: 'X', value: 21.4, decimals: 1, suffix: 'k', deltaPct: 12 },
-      { label: 'Fansly', value: 9.8, decimals: 1, suffix: 'k', deltaPct: 8 },
-      { label: 'Discord', value: 4.1, decimals: 1, suffix: 'k', deltaPct: 5 },
-    ],
-  },
-  {
-    name: 'watching',
-    bg: '--lilac',
-    items: [
-      { label: 'YouTube subs', value: 3.2, decimals: 1, suffix: 'k', deltaPct: 15 },
-      { label: 'views', value: 1.2, decimals: 1, suffix: 'M', deltaPct: 9 },
-    ],
-  },
-  {
-    name: 'time in VRChat',
-    bg: '--amber',
-    big: true,
-    items: [{ label: 'hours in VRChat', value: 5214, suffix: 'h', deltaPct: 6 }],
-  },
-  {
-    name: 'work',
-    bg: '--dusk',
-    items: [
-      { label: 'commissions', value: 86, deltaPct: 3, deltaText: '▲ 3' },
-      { label: 'collabs', value: 31, deltaPct: 2, deltaText: '▲ 2' },
-      { label: 'slots open', value: 2, suffix: '/4', deltaPct: 0 },
-    ],
-  },
+  { name: 'followers', bg: '--straw', items: ['X', 'Fansly', 'Discord'].map(zero) },
+  { name: 'watching', bg: '--lilac', items: ['YouTube subs', 'views'].map(zero) },
+  { name: 'time in VRChat', bg: '--amber', big: true, items: ['hours in VRChat'].map(zero) },
+  { name: 'work', bg: '--dusk', items: ['commissions', 'collabs', 'slots open'].map(zero) },
 ]
-
 
 export const STAT_GONE = "we don't talk about that one"

@@ -1,7 +1,7 @@
 'use client'
 // The collabs room: the people on the string board of the public site. Add, edit, delete and reorder them (the order is the board order:
 // the first 24 are pinned around her photo, the rest only show in the index and the phone list). One save writes the whole list through
-// /api/admin/collabs; the public site reads it back through /api/collabs and falls back to its sample names when nothing is saved.
+// /api/admin/collabs; the public site reads it back through /api/collabs and shows an empty board when nothing is saved.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Wall, Mods, useShell } from '../ui/Shell'
 import { Num } from '../commissions/ui/bits'
@@ -104,7 +104,6 @@ export default function CollabsRoom() {
             <section>
               <span className="kick">the board · {items.length}</span>
               {!list && <p className="none">{err || 'loading ♡'}</p>}
-              {list && !saved && !dirty && <p className="none">nothing saved yet: the site shows these sample names. edit them and save to take over.</p>}
               <div className="cbx-list">
                 {items.map((x, i) => (
                   <div key={x.id} className={'srow cbx-row' + (cur?.id === x.id ? ' on' : '') + (i >= BOARD ? ' off' : '')}>
@@ -165,7 +164,7 @@ export default function CollabsRoom() {
       <Mods>
         <div className="cmr rm rmmods">
           <div className="mod">
-            <span className="kick"><span>save</span><span>{dirty ? 'unsaved changes' : saved ? 'live' : 'sample'}</span></span>
+            <span className="kick"><span>save</span><span>{dirty ? 'unsaved changes' : saved ? 'live' : 'empty'}</span></span>
             <div className="acts">
               <button className={'savebtn' + (dirty ? ' on' : '')} disabled={!dirty || busy} onClick={save}>{dirty ? 'save board' : 'saved'}</button>
               {dirty && <button className="add" disabled={busy} onClick={() => { setList(base); setSel(null) }}>discard</button>}

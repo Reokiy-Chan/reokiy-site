@@ -24,7 +24,11 @@ export default function Stats() {
   // the real numbers (/api/stats: followers, finished commissions, collabs); anything it does not know keeps its content value
   const [live, setLive] = useState<Record<string, Live> | null>(null)
   const [ready, setReady] = useState(false)
-  const STAT_STEPS = useMemo(() => (live ? CONTENT_STEPS.map((s) => ({ ...s, items: s.items.map((it) => (live[it.label] ? { ...it, ...live[it.label] } : it)) })) : CONTENT_STEPS), [live])
+  const [shopDone, setShopDone] = useState(false)
+  const STAT_STEPS = useMemo(
+    () => CONTENT_STEPS.map((s) => ({ ...s, items: s.items.flatMap((it) => (/slots/i.test(it.label) ? (shop ? [{ ...it, value: shop.slotsLeft, suffix: '/' + shop.slotsTotal }] : []) : live?.[it.label] ? [{ ...it, ...live[it.label] }] : [])) })).filter((s) => s.items.length),
+    [live, shop],
+  )
   useSectionIn(root)
   useEffect(() => {
     let on = true
@@ -36,7 +40,7 @@ export default function Stats() {
   // "slots open" is live from the shop (same source as #commissions); the content value is only the fallback
   useEffect(() => {
     let live = true
-    backend.getShopStatus().then((s) => live && setShop({ slotsTotal: s.slotsTotal, slotsLeft: s.slotsLeft }), () => {})
+    backend.getShopStatus().then((s) => live && setShop({ slotsTotal: s.slotsTotal, slotsLeft: s.slotsLeft }), () => {}).finally(() => live && setShopDone(true))
     return () => {
       live = false
     }
@@ -44,11 +48,9 @@ export default function Stats() {
 
   useEffect(() => {
     const el = root.current
-    if (!el || unpinned || !ready) return
+    if (!el || unpinned || !ready || !shopDone || !STAT_STEPS.length) return
     return mountStats(el, shop, STAT_STEPS)
-  }, [unpinned, shop, ready, STAT_STEPS])
-
-  const shown = (it: StatItem) => (/slots/i.test(it.label) && shop ? { ...it, value: shop.slotsLeft, suffix: '/' + shop.slotsTotal } : it)
+  }, [unpinned, shop, shopDone, ready, STAT_STEPS])
 
   return (
     <section id="stats" ref={root} aria-label="stats: how big she got">
@@ -85,7 +87,7 @@ export default function Stats() {
           <div className="scrub">
             <span className="kick">scroll ↓</span>
             <div className="trk">
-              <div className="ticks"><i /><i /><i /></div>
+              <div className="ticks">{STAT_STEPS.slice(1).map((s) => <i key={s.name} />)}</div>
               <div className="fill" />
               <input type="range" min={0} max={1000} defaultValue={0} aria-label="scroll progress through the stats" />
             </div>
@@ -100,7 +102,7 @@ export default function Stats() {
           {STAT_STEPS.map((s) => (
             <li key={s.name}>
               <h3>{s.name}</h3>
-              {s.items.map(shown).map((it) => (
+              {s.items.map((it) => (
                 <div className="row" key={it.label}>
                   <b>{fmt(it)}<em>{it.suffix}</em></b>
                   <span>{it.label}{dtext(it) && <u className={it.deltaPct < 0 ? 'dn' : undefined}>{dtext(it)}{it.deltaPct < 0 ? ' · ' + STAT_GONE : ''}</u>}</span>

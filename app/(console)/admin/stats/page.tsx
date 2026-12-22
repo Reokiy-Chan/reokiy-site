@@ -206,12 +206,12 @@ export default function ConsoleStats() {
         <Mods>
           <div className="mod statsmod">
             <div className="kick"><span>needs your numbers</span><span>{staleCount ? `${staleCount} old` : 'all fresh ♡'}</span></div>
-            {[...data.manual].sort((a, b) => ORDER.indexOf(a.platform) - ORDER.indexOf(b.platform)).map(m => (
+            {[...data.manual].sort((a, b) => ((ORDER.indexOf(a.platform) + 1) || 99) - ((ORDER.indexOf(b.platform) + 1) || 99)).map(m => (
               <div className="manualrow" key={m.platform}>
                 <span className={`chip ${m.stale || m.count == null ? 'warn' : 'on'}`}>{ageLabel(m.platform, m.updated)}</span>
                 <label className="box">
                   <input
-                    aria-label={`${m.platform} followers`} inputMode="numeric" placeholder="new number…"
+                    aria-label={m.platform === 'hours' ? 'hours in VRChat' : m.platform === 'views' ? 'total views' : `${m.platform} followers`} inputMode="numeric" placeholder="new number…"
                     value={inputs[m.platform] ?? ''}
                     onChange={e => setInputs(i => ({ ...i, [m.platform]: e.target.value }))}
                     onKeyDown={e => { if (e.key === 'Enter') save(m.platform) }}
@@ -220,7 +220,7 @@ export default function ConsoleStats() {
                 <button type="button" className="pbtn" disabled={busy === m.platform} onClick={() => save(m.platform)}>save</button>
               </div>
             ))}
-            <small className="dim" style={{ display: 'block' }}>youtube, discord and bluesky update on their own</small>
+            <small className="dim" style={{ display: 'block' }}>youtube, discord and bluesky update on their own · hours and views show on the site once you feed them</small>
           </div>
           <div className="mod">
             <div className="kick"><span>where they come from</span></div>

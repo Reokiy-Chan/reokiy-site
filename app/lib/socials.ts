@@ -5,11 +5,14 @@ import { dayKey } from './daily'
 
 export type Platform = 'discord' | 'bluesky' | 'youtube' | 'x' | 'fansly'
 export const MANUAL: readonly Platform[] = ['x', 'fansly']
+/** Numbers with no API that the owner types in the console; not followers, so never part of the platform lists. */
+export const EXTRA = ['hours', 'views'] as const
+export type Metric = Platform | (typeof EXTRA)[number]
 
 const AUTO_TIMEOUT = 8000
 const DATA_DIR = process.env.VERCEL ? '/tmp' : path.join(/* turbopackIgnore: true */ process.cwd(), 'data')
 const FILE = path.join(/* turbopackIgnore: true */ DATA_DIR, 'socials.json')
-const kvKey = (p: Platform) => `reokiy:social:${p}`
+const kvKey = (p: Metric) => `reokiy:social:${p}`
 const LAST_AUTO = 'reokiy:social:lastAuto'
 
 export function configuredPlatforms(): Platform[] {
@@ -22,7 +25,7 @@ export function configuredPlatforms(): Platform[] {
 
 // ─── Storage ──────────────────────────────────────────────────────────────────
 
-type FileShape = Partial<Record<Platform, Record<string, number>>> & { _lastAuto?: number }
+type FileShape = Partial<Record<Metric, Record<string, number>>> & { _lastAuto?: number }
 
 function fsRead(): FileShape {
   try {
@@ -39,7 +42,7 @@ function fsWrite(d: FileShape): void {
 /** Bumped on every write so in-memory caches of the histories can drop themselves. */
 export let socialsVersion = 0
 
-async function writeToday(p: Platform, count: number): Promise<void> {
+async function writeToday(p: Metric, count: number): Promise<void> {
   socialsVersion++
   const day = dayKey()
   if (USE_KV) { await (await getRedis()).hset(kvKey(p), { [day]: count }); return }
@@ -48,7 +51,7 @@ async function writeToday(p: Platform, count: number): Promise<void> {
   fsWrite(d)
 }
 
-export async function readHistory(p: Platform): Promise<Record<string, number>> {
+export async function readHistory(p: Metric): Promise<Record<string, number>> {
   const out: Record<string, number> = {}
   try {
     const raw: Record<string, unknown> = USE_KV
@@ -59,8 +62,8 @@ export async function readHistory(p: Platform): Promise<Record<string, number>> 
   return out
 }
 
-export async function setManual(p: Platform, count: number): Promise<{ ok: boolean; error?: string }> {
-  if (!MANUAL.includes(p)) return { ok: false, error: 'not a manual platform' }
+export async function setManual(p: Metric, count: number): Promise<{ ok: boolean; error?: string }> {
+  if (![...MANUAL, ...EXTRA].includes(p)) return { ok: false, error: 'not a manual platform' }
   if (!Number.isInteger(count) || count < 0 || count > 100_000_000) return { ok: false, error: 'count must be an integer from 0 to 100000000' }
   try { await writeToday(p, count); return { ok: true } }
   catch { return { ok: false, error: 'could not save' } }

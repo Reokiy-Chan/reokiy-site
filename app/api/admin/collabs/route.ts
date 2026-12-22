@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { gate, reply, fail, audited } from '@/app/lib/admin-guard'
-import { LIMITS, fillerCollabs, parseCollabs, readStoredCollabs, writeCollabs } from '@/app/lib/collabs'
+import { LIMITS, parseCollabs, readStoredCollabs, writeCollabs } from '@/app/lib/collabs'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -12,10 +12,10 @@ export async function GET(req: NextRequest) {
   const s = await gate(req)
   if (s instanceof NextResponse) return s
   const stored = await readStoredCollabs()
-  return reply({ ok: true, collabs: stored?.items ?? fillerCollabs(), saved: !!stored, updatedAt: stored?.updatedAt ?? null })
+  return reply({ ok: true, collabs: stored?.items ?? [], saved: !!stored, updatedAt: stored?.updatedAt ?? null })
 }
 
-/** Replaces the whole ordered list. An empty list is refused (the site would show the sample ones anyway). */
+/** Replaces the whole ordered list. */
 export async function PUT(req: NextRequest) {
   const s = await gate(req)
   if (s instanceof NextResponse) return s
@@ -25,7 +25,6 @@ export async function PUT(req: NextRequest) {
   try { body = JSON.parse(raw) } catch { return fail('invalid json') }
   const p = parseCollabs((body as { collabs?: unknown } | null)?.collabs)
   if (!p.ok) return fail(p.error, 400)
-  if (!p.items.length) return fail('keep at least one collaborator (an empty board shows the sample ones)', 400)
   try {
     await writeCollabs(p.items)
   } catch {

@@ -27,5 +27,5 @@ export interface StatsData {
   sources: { source: string; pct: number }[]                                       // desc, integer pct summing to 100 (largest-remainder)
   sections: { section: string; pct: number }[]
   socials: { platform: Platform; points: { date: string; count: number }[] }[]     // this calendar year, Madrid
-  manual: { platform: Platform; count: number | null; updated: string | null; stale: boolean }[]
+  manual: { platform: Platform | 'hours' | 'views'; count: number | null; updated: string | null; stale: boolean }[]
 }
