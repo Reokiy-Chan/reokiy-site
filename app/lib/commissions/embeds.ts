@@ -28,7 +28,7 @@ const facts = (o: Order, extra: { name: string; value: string; inline?: boolean 
   ...extra,
 ]
 
-export function dmEmbed(o: Order, n: { title: string; body: string; dm?: string; status?: string }): DmEmbed {
+export function dmEmbed(o: Order, n: { title: string; body: string; dm?: string; status?: string; payment?: 'deposit' | 'rest' }): DmEmbed {
   const button = { label: 'open your order', url: link(o) }
   const footer = 'reokiy commissions · use /message to write to her anytime'
   switch (n.title) {
@@ -36,8 +36,22 @@ export function dmEmbed(o: Order, n: { title: string; body: string; dm?: string;
       return { banner: 'quote', author: 'reokiy commissions', title: `${tag(o)} · your quote is ready`, description: `she looked at your idea and her price is **${eur(o.quote?.cents ?? o.totalCents)}**.\nopen your order to accept it, or tell her what you would change.`, color: GOLD, fields: [{ name: 'quote', value: eur(o.quote?.cents ?? o.totalCents), inline: true }, { name: 'then', value: 'half up front, half after the preview', inline: true }], footer, button: { label: 'see the quote', url: link(o) } }
     case 'new message':
       return { banner: 'message', author: 'reokiy commissions', title: `${tag(o)} · she wrote to you`, description: `> ${(n.dm ?? n.body).replace(/\n/g, '\n> ').slice(0, 1800)}`, color: PINK, footer, button: { label: 'open the chat', url: link(o) } }
-    case 'payment received':
-      return { banner: 'paid', author: 'reokiy commissions', title: `${tag(o)} · payment received ♡`, description: n.body.includes('all paid') ? 'everything is paid. the files reach you with the delivery code when she is done.' : 'your deposit arrived, thank you! your spot is secured and she can start.', color: GREEN, fields: facts(o), footer, button }
+    case 'payment received': {
+      const which = n.payment ?? (o.payments.rest.paid ? 'rest' : 'deposit')
+      const received = o.payments[which].cents
+      const paid = (o.payments.deposit.paid ? o.payments.deposit.cents : 0) + (o.payments.rest.paid ? o.payments.rest.cents : 0)
+      return {
+        banner: 'paid', author: 'reokiy commissions', title: `${tag(o)} · payment received ♡`,
+        description: which === 'rest' ? 'everything is paid. the files reach you with the delivery code when she is done.' : 'your deposit arrived, thank you! your spot is secured and she can start.',
+        color: GREEN, fields: [
+          { name: 'order', value: tag(o), inline: true },
+          { name: which === 'deposit' ? 'deposit received' : 'final payment received', value: eur(received), inline: true },
+          { name: 'paid so far', value: eur(paid), inline: true },
+          { name: 'remaining balance', value: eur(Math.max(0, o.totalCents - paid)), inline: true },
+          { name: 'order total', value: eur(o.totalCents), inline: true },
+        ], footer, button,
+      }
+    }
     case 'your preview is ready':
       return { banner: 'preview', author: 'reokiy commissions', title: `${tag(o)} · your preview is ready`, description: `${n.body}. it has a watermark and is lowered on purpose.\nlook at it, then tell her if you want changes (two rounds are included).`, color: LILAC, fields: facts(o), footer, button: { label: 'see the preview', url: link(o) } }
     case 'it is yours':

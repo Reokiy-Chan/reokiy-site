@@ -1,7 +1,17 @@
-import { NextRequest } from 'next/server'
-import { addMessage } from '@/app/lib/commissions/orders'
+import { NextRequest, NextResponse } from 'next/server'
+import { addMessage, getOrder } from '@/app/lib/commissions/orders'
+import { getClient } from '@/app/lib/commissions/session'
 import { ownerHook } from '@/app/lib/commissions/notify'
 import { own, json, fail, type Ctx } from '../../own'
+
+/** Chat refresh only reads the authenticated client's own order. */
+export async function GET(req: NextRequest, { params }: Ctx) {
+  const c = await getClient(req)
+  if (!c) return fail('sign in first', 401)
+  const o = await getOrder((await params).id)
+  if (!o || o.clientId !== c.id) return fail('not found', 404)
+  return NextResponse.json({ orderId: o.id, thread: o.thread }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
 
 export async function POST(req: NextRequest, { params }: Ctx) {
   const r = await own(req, params)

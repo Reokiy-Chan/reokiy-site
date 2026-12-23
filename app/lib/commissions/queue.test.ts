@@ -34,3 +34,67 @@ test('a price sent by the client changes nothing', async () => {
   assert.strictEqual(o.totalCents, 2500)
   assert.ok(o.number >= 43)
 })
+
+test('a sent and accepted quote splits the final total, including the original extras', async () => {
+  const { store, listOrders, DEFAULT_CONFIG } = await load()
+  const { orderView, claimSlot, getOrder, retotal } = await import('./orders')
+  const existing = (await listOrders()).find((o) => o.clientId === 'c')!
+  const order = {
+    ...existing, id: 'quote-test', type: 'edit', clientId: 'quote-client',
+    lines: [{ label: 'base', cents: 4000 }, { label: 'extras', cents: 3500 }],
+    totalCents: 7500, quote: { cents: 8000, state: 'sent' as const },
+    payments: { deposit: { cents: 3750, paid: false }, rest: { cents: 3750, paid: false } },
+  }
+  await store.hset('orders', order.id, order)
+  const view = await orderView(DEFAULT_CONFIG, order)
+  assert.equal(view.order.totalCents, 8000)
+  assert.equal(view.order.payments.deposit.cents, 4000)
+  assert.equal(view.order.payments.rest.cents, 4000)
+  assert.equal((await getOrder(order.id))?.totalCents, 7500) // estimate still available to the owner
+  assert.equal((await claimSlot(DEFAULT_CONFIG, order.id, 7500)).ok, false)
+  assert.deepEqual(await claimSlot(DEFAULT_CONFIG, order.id, 8000), { ok: true })
+  assert.equal((await claimSlot(DEFAULT_CONFIG, order.id, 8000)).ok, false)
+  const accepted = (await getOrder(order.id))!
+  assert.equal(accepted.quote?.state, 'accepted')
+  assert.equal(accepted.totalCents, 8000)
+  assert.equal(accepted.payments.deposit.cents, 4000)
+  assert.equal(accepted.payments.rest.cents, 4000)
+  assert.deepEqual(accepted.lines, [{ label: 'quote', cents: 8000 }])
+  const revised = retotal({ ...accepted, lines: [...accepted.lines, { label: 'extra round', cents: 501 }], payments: { ...accepted.payments, deposit: { cents: 4000, paid: true } } })
+  assert.equal(revised.payments.deposit.cents, 4000)
+  assert.equal(revised.payments.rest.cents, 4501)
+})
+
+test('new commission notifications target the configured owner through the bot queue', async () => {
+  const { store, listOrders } = await load()
+  const { saveOwner } = await import('./watch')
+  const { ownerOrderDm } = await import('./notify')
+  const { takeDms } = await import('./bot')
+  process.env.BOT_WAKE_URL = ''
+  process.env.COMMISSIONS_URL = 'https://reokiy.s7lver.xyz/c'
+  const order = (await listOrders()).find((o) => o.clientId === 'c')!
+  await saveOwner('123456789012345678')
+  await ownerOrderDm(order)
+  const [dm] = await takeDms()
+  assert.equal(dm.clientId, '123456789012345678')
+  assert.equal(dm.embed?.title, `new order #${String(order.number).padStart(4, '0')}`)
+  assert.equal(dm.embed?.button?.url, 'https://reokiy.s7lver.xyz/admin/commissions')
+  assert.equal(dm.orderId, undefined) // failed owner DMs should not add a customer-facing event
+  assert.equal(await store.llen('dmq'), 0)
+})
+
+test('payment DMs report the amount received and the unpaid balance', async () => {
+  const { listOrders } = await load()
+  const { dmEmbed } = await import('./embeds')
+  const accepted = (await listOrders()).find((o) => o.id === 'quote-test')!
+  const order = { ...accepted, totalCents: 11500, payments: { deposit: { cents: 5750, paid: true }, rest: { cents: 5750, paid: false } } }
+  const deposit = dmEmbed(order, { title: 'payment received', body: 'deposit received', payment: 'deposit' })
+  assert.equal(deposit.fields?.find((f) => f.name === 'deposit received')?.value, '€57.50')
+  assert.equal(deposit.fields?.find((f) => f.name === 'paid so far')?.value, '€57.50')
+  assert.equal(deposit.fields?.find((f) => f.name === 'remaining balance')?.value, '€57.50')
+  assert.equal(deposit.fields?.find((f) => f.name === 'order total')?.value, '€115')
+  const final = dmEmbed({ ...order, payments: { ...order.payments, rest: { cents: 5750, paid: true } } }, { title: 'payment received', body: 'all paid', payment: 'rest' })
+  assert.equal(final.fields?.find((f) => f.name === 'final payment received')?.value, '€57.50')
+  assert.equal(final.fields?.find((f) => f.name === 'paid so far')?.value, '€115')
+  assert.equal(final.fields?.find((f) => f.name === 'remaining balance')?.value, '€0')
+})

@@ -397,7 +397,7 @@ export function OrderSum({ d, label = 'your order', extra = [], note, children, 
     const names = picked.map((id) => f.options?.find((o) => o.id === id)?.label).filter((x): x is string => !!x)
     return shortName && names.length ? [[shortName, names.join(f.look === 'ratio' ? ' · ' : ', ')]] : []
   })
-  const quote = t?.pricing === 'quote'
+  const quote = t?.pricing === 'quote' && fixed?.[0]?.label !== 'quote'
   return (
     <aside className="sum">
       <span className="kick">{label}</span>
@@ -409,7 +409,7 @@ export function OrderSum({ d, label = 'your order', extra = [], note, children, 
       </ul>
       <div className="tot"><span>total</span><b key={total}>€{eur(total)}</b></div>
       {children}
-      {note !== undefined ? note : <small>{t ? (quote ? 'a quote: she confirms the price after looking at your model' : `€${(total / 200).toFixed(2)} up front, the rest before delivery`) : 'pick a type to see the price'}</small>}
+      {note !== undefined ? note : <small>{t ? (quote ? 'a quote: she confirms the price after looking at your model' : `€${(Math.ceil(total / 2) / 100).toFixed(2)} up front, the rest before delivery`) : 'pick a type to see the price'}</small>}
     </aside>
   )
 }

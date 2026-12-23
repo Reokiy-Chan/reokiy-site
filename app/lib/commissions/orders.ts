@@ -37,6 +37,11 @@ export function retotal(o: Order): Order {
   return { ...o, totalCents: total, payments: { deposit: { ...o.payments.deposit, cents: dep }, rest: { ...o.payments.rest, cents: total - dep } } }
 }
 
+/** A quote is the final price for the requested work, including the selected extras. */
+function quotedTotal(o: Order, cents: number): Order {
+  return retotal({ ...o, lines: [{ label: 'quote', cents }] })
+}
+
 /* what the client has seen: a timestamp per order and client */
 const seenKey = (id: string, clientId: string) => `${id}:${clientId}`
 const lastSeen = async (id: string, clientId: string) => (await store.hget<number>('seen', seenKey(id, clientId))) ?? 0
@@ -61,16 +66,23 @@ export async function latestOrder(clientId: string): Promise<Order | null> {
 }
 
 /** an accepted quote takes a slot, or joins the waitlist when none is free */
-export async function claimSlot(cfg: ShopConfig, id: string): Promise<{ ok: true; place?: number } | { ok: false }> {
+export async function claimSlot(cfg: ShopConfig, id: string, expectedCents: number): Promise<{ ok: true; place?: number } | { ok: false; error: string }> {
   return withLock('slots', async () => {
     const o = await getOrder(id)
-    if (!o) return { ok: false as const }
+    if (!o) return { ok: false as const, error: 'not found' }
+    if (o.quote?.state !== 'sent' || o.quote.cents !== expectedCents || o.status === 'cancelled') return { ok: false as const, error: 'the quote changed, open it again' }
     if ((await listOrders((x) => takesSlot(cfg, x))).length >= cfg.capacity.max) return { ok: true as const, place: await joinWaitlist(o.clientId) }
-    await patchOrder(id, (x) => {
-      const quote = x.quote!
-      const lines = [{ label: 'quote', cents: quote.cents }, ...x.lines.slice(1)]
-      return withEvent(retotal({ ...x, lines, quote: { ...quote, state: 'accepted' } }), 'you accepted the quote')
-    })
+    try {
+      const accepted = await patchOrder(id, (x) => {
+        const quote = x.quote
+        if (quote?.state !== 'sent' || quote.cents !== expectedCents || x.status === 'cancelled') throw new Refused('the quote changed, open it again')
+        return withEvent(quotedTotal({ ...x, quote: { ...quote, state: 'accepted' } }, quote.cents), 'you accepted the quote')
+      })
+      if (!accepted) return { ok: false as const, error: 'not found' }
+    } catch (error) {
+      if (error instanceof Refused) return { ok: false as const, error: error.message }
+      throw error
+    }
     return { ok: true as const }
   })
 }
@@ -114,7 +126,7 @@ export async function orderView(cfg: ShopConfig, o: Order) {
   const at = line.findIndex((x) => x.id === o.id)
   const code = o.delivery ? await getCode(o.delivery.codeId) : null
   return {
-    order: { ...o, delivery: undefined },
+    order: { ...(o.quote?.state === 'sent' ? quotedTotal(o, o.quote.cents) : o), delivery: undefined },
     spot: at >= 0 ? at + 1 : null,
     eta: at >= 0 ? estimateDays(cfg, orders, o.type, at) : null,
     delivery: code ? { code: code.code, redeemed: !!o.delivery?.redeemedAt, reward: o.delivery?.redeemedAt ? { type: code.rewardType, content: code.rewardContent, title: code.rewardTitle ?? '' } : null } : null,

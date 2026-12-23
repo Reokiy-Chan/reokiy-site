@@ -47,7 +47,8 @@ function Form({ data, refresh, say, toast }: { data: Data; refresh: () => void; 
       <section>
         <p className="hint">The bot looks at her accounts every minute. When there is a new post it writes in the channel you choose. Save first, then press «send a test».</p>
         <div className="tcard on"><div className="tedit">
-          <label>your discord id (for reminders)<input value={form.ownerId} inputMode="numeric" placeholder="profile, copy user id" onChange={(e) => setForm({ ...form, ownerId: e.target.value })} /></label>
+          <label>your discord id (for new orders and reminders)<input value={form.ownerId} inputMode="numeric" placeholder="profile, copy user id" onChange={(e) => setForm({ ...form, ownerId: e.target.value })} /></label>
+          <small className="hint">The bot sends you a private message whenever a new commission is placed.</small>
           <small className="hint">X cannot be read, so for Bluesky and Fansly you can tick «remind me»: the bot writes you a DM with the link when something is posted, so you paste it on X.</small>
         </div></div>
         {rows.map((r, i) => {

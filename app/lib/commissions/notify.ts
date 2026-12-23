@@ -3,6 +3,7 @@ import { patchOrder, withEvent, type Order } from './orders'
 import { pushConfigured, validSub, type PushSub } from '../fansly-push'
 import { dmEmbed, welcomeEmbed, ownerEmbed, type DmEmbed } from './embeds'
 import { scheduleBotWake } from './bot-wake'
+import { getOwner } from './watch'
 
 export { validSub, type PushSub }
 const MAX_SUBS = 5 // devices per client
@@ -31,7 +32,7 @@ export async function removePush(clientId: string, endpoint: string): Promise<vo
 }
 
 /** tells the client: an event on the order page (she acts it out on the next visit), Web Push to every device, and a line for the bot's DM (phase 2) */
-export async function notifyClient(order: Order, n: { title: string; body: string; act?: string; status?: string; /** what the DM says when it should carry more than the short body (her message text) */ dm?: string }): Promise<void> {
+export async function notifyClient(order: Order, n: { title: string; body: string; act?: string; status?: string; payment?: 'deposit' | 'rest'; /** what the DM says when it should carry more than the short body (her message text) */ dm?: string }): Promise<void> {
   await patchOrder(order.id, (o) => withEvent(o, n.body, n.act, n.status))
   const url = `/c?o=${order.id}`
   await Promise.all((await listPush(order.clientId)).map(async (s) => { if ((await sendPush(s, { title: n.title, body: n.body, url })) === 'gone') await removePush(order.clientId, s.endpoint) }))
@@ -42,6 +43,19 @@ export async function notifyClient(order: Order, n: { title: string; body: strin
 /** the first DM, when the order is placed */
 export async function welcomeDm(order: Order, p: { ahead: number; estimate: number }): Promise<void> {
   await store.rpush('dmq', { clientId: order.clientId, text: `order #${order.number} received`, orderId: order.id, embed: welcomeEmbed(order, p) })
+  scheduleBotWake()
+}
+
+/** Notify the configured owner through the same persistent bot queue as customer DMs. */
+export async function ownerOrderDm(order: Order): Promise<void> {
+  const ownerId = await getOwner()
+  if (!ownerId) return
+  const { url, ...embed } = ownerEmbed('order', order)
+  await store.rpush('dmq', {
+    clientId: ownerId,
+    text: `new commission #${order.number} from ${order.client.name}`,
+    embed: { ...embed, button: { label: 'open commissions admin', url } },
+  })
   scheduleBotWake()
 }
 

@@ -23,7 +23,9 @@ export default function Bench({ o, cfg, done, changed }: {
   const { say, act } = useShell()
   const url = `${API}/orders/${o.id}`
   const detail = usePoll<Detail>(url, 8000)
+  const chat = usePoll<{ orderId: string; thread: Order['thread'] }>(`${url}?thread=1`, 2000)
   const d = detail.data?.order.id === o.id ? detail.data : null
+  const thread = chat.data?.orderId === o.id ? chat.data.thread : o.thread
   const st = stage(cfg, o)
   const who = o.client.name
   const { deposit, rest } = o.payments
@@ -50,7 +52,7 @@ export default function Bench({ o, cfg, done, changed }: {
     setA(tool === 'note' ? o.note : tool === 'move' ? o.status : pricing ? String(sum / 100) : '')
   }, [o.id, st.step, tool]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setTool(null); setForce(false); setMsg('') }, [o.id, st.step, st.turn])
-  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }) }, [o.id, o.thread.length])
+  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }) }, [o.id, thread.length, thread.at(-1)?.at])
 
   const op = async (body: Record<string, unknown> | FormData): Promise<(Res & { order?: Order }) | null> => {
     if (busy) return null
@@ -64,7 +66,7 @@ export default function Bench({ o, cfg, done, changed }: {
   const step = async (body: Record<string, unknown> | FormData, stamp: string, line: string) => { const r = await op(body); if (r) done(o, r.order ?? o, stamp, line) }
   const side = async (body: Record<string, unknown>, line: string) => { const r = await op(body); if (r) { setTool(null); say(line); changed(body.op === 'cancel') } }
 
-  const write = async (text: string) => { const r = await op({ op: 'message', text }); if (r) { setMsg(''); changed() } return !!r }
+  const write = async (text: string) => { const r = await op({ op: 'message', text }); if (r) { setMsg(''); chat.refresh(); changed() } return !!r }
   const ask = async (text: string) => { if (await write(text)) say(`asked ${who} ♡`) }
 
   // ---- the five jobs ----
@@ -122,7 +124,7 @@ export default function Bench({ o, cfg, done, changed }: {
   }
   const start = cfg?.statuses.find((s) => s.act === 'push') // «in work»
   const order = cfg?.statuses.map((s) => s.id) ?? []
-  const pins = o.previews.length ? o.thread.findLast((m) => m.from === 'client' && m.pins)?.pins ?? [] : [] // where on the photos they want something changed
+  const pins = o.previews.length ? thread.findLast((m) => m.from === 'client' && m.pins)?.pins ?? [] : [] // where on the photos they want something changed
   const showJob = (
     <>
       <h3>{pics.length ? 'show it?' : o.previews.length ? 'make the changes, then show it again' : `make it, then show ${who}`}</h3>
@@ -151,8 +153,8 @@ export default function Bench({ o, cfg, done, changed }: {
   const priceJob = (
     <>
       <h3>{o.quote?.state === 'declined' ? `${who} said no to ${eur(o.quote.cents)}` : `how much for ${who}?`}</h3>
-      <p>{o.quote?.state === 'declined' ? 'send another price, or write to them.' : `what they picked adds up to ${eur(sum)}. change it if it is more work.`}</p>
-      <form className="row" onSubmit={price}><label className="eur">€<input value={a} onChange={(e) => { setA(e.target.value); setErr('') }} inputMode="decimal" aria-label="price in euros" /></label><button className="big" disabled={busy}>send price</button></form>
+      <p>{o.quote?.state === 'declined' ? 'send another price, or write to them.' : `what they picked adds up to ${eur(sum)}. enter the final total, including all extras and discounts.`}</p>
+      <form className="row" onSubmit={price}><label className="eur">€<input value={a} onChange={(e) => { setA(e.target.value); setErr('') }} inputMode="decimal" aria-label="final total in euros" /></label><button className="big" disabled={busy}>send price</button></form>
       {oops}
     </>
   )
@@ -234,8 +236,8 @@ export default function Bench({ o, cfg, done, changed }: {
       <section className="job" key={`${o.id}${st.step}${st.turn}${tool}${force}`}>{job}</section>
       <section className="talk">
         <div className="log" ref={log}>
-          {!o.thread.length && <p className="sys">nothing said yet</p>}
-          {o.thread.map((m, i) => (
+          {!thread.length && <p className="sys">nothing said yet</p>}
+          {thread.map((m, i) => (
             <p key={i} className={m.from === 'owner' ? 'me' : ''} title={`${day(m.at)} ${clock(m.at)}`}>{m.text}
               {!!m.images?.length && <span className="ims">{m.images.map((id) => <a key={id} href={`/api/c/files/${id}`} target="_blank" rel="noreferrer" aria-label="open image" style={{ backgroundImage: `url(/api/c/files/${id})` }} />)}</span>}
             </p>

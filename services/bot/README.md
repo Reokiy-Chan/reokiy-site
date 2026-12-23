@@ -27,6 +27,8 @@ Each request is signed with HMAC-SHA256 using `BOT_SHARED_SECRET`. The signature
 3. Copy the service's origin, for example `https://reokiy-bot.onrender.com`, into Vercel as `BOT_WAKE_URL`, then redeploy the site.
 4. Open the Render `/health` URL and check that the commissions admin reports the bot online after it connects. Send a test alert from the admin panel.
 
+To receive a Discord DM for each new commission, save Reokiy's Discord user ID in the commissions admin under Social alerts. The message includes the order number, customer, type, and an admin link. The bot must be able to DM that account.
+
 When a commission DM or test alert is queued, Vercel sends a signed empty `POST /wake` after responding to the user. On startup the bot drains pending DMs and checks the social feeds. While it is running, it polls every 15 seconds by default (`BOT_POLL_INTERVAL_MS` between 3000 and 30000). Run one instance so Discord messages are not handled twice.
 
 Render's Free web service can sleep after 15 minutes without inbound traffic and may take about a minute to restart. Discord ordinary DMs need a live Gateway connection, so a DM sent while it sleeps does not trigger a restart or reliably reach the order thread. Use `/message` in the bot's DM for a message that works even while Render sleeps.
