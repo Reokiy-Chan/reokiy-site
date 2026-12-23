@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 const NOW = /"now":(\d+),?/
 
 /** Fetch on mount and every `ms` while the tab is visible; pauses when hidden, refetches on visible. */
-export function usePoll<T>(url: string, ms: number): { data: T | null; error: boolean; status: number | null; refresh(): void } {
+export function usePoll<T>(url: string, ms: number, enabled = true): { data: T | null; error: boolean; status: number | null; refresh(): void } {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState(false)
   /** the HTTP status of the last failed answer (401 signed out, 403 not allowed), or null for a network failure / success */
@@ -40,25 +40,29 @@ export function usePoll<T>(url: string, ms: number): { data: T | null; error: bo
   }, [url])
 
   useEffect(() => {
+    if (!enabled) return
     alive.current = true
-    const stop = () => { if (timer.current) { clearTimeout(timer.current); timer.current = null } }
+    let generation = 0
+    const stop = () => { generation++; if (timer.current) { clearTimeout(timer.current); timer.current = null } }
     const tick = async () => {
       stop()
+      const current = generation
       if (document.visibilityState !== 'visible') return
       await load()
-      if (alive.current && document.visibilityState === 'visible') timer.current = setTimeout(tick, ms)
+      if (alive.current && current === generation && document.visibilityState === 'visible') timer.current = setTimeout(tick, ms)
     }
     loop.current = tick
-    const vis = () => { if (document.visibilityState === 'visible') tick(); else stop() }
+    const vis = () => { if (document.visibilityState === 'visible') tick(); else { stop(); inflight.current?.abort() } }
     document.addEventListener('visibilitychange', vis)
     tick()
     return () => {
       alive.current = false
       stop()
       inflight.current?.abort()
+      loop.current = () => {}
       document.removeEventListener('visibilitychange', vis)
     }
-  }, [load, ms])
+  }, [load, ms, enabled])
 
   const refresh = useCallback(() => { loop.current() }, [])
   return { data, error, status, refresh }

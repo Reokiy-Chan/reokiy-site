@@ -34,6 +34,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   if (!('uid' in s)) return s
   const o = await getOrder((await params).id)
   if (!o) return bad('not found', 404)
+  if (req.nextUrl.searchParams.has('thread')) return send({ orderId: o.id, thread: o.thread })
   const mine = await listOrders((x) => x.clientId === o.clientId)
   const code = o.delivery ? await getCode(o.delivery.codeId) : null
   return send({ order: o, delivery: code ? { code: code.code, redeemed: !!o.delivery?.redeemedAt } : null, note: (await store.hget<string>('notes', o.id)) ?? '', client: { id: o.clientId, orders: mine.length, last: Math.max(...mine.map((x) => x.createdAt)), ban: await getBan(o.clientId) } })
@@ -108,7 +109,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
           return n
         })
         if (!o) return bad('not found', 404)
-        await notifyClient(o, { title: 'payment received', body: which === 'deposit' ? 'deposit received, thank you' : 'all paid, thank you', act: 'stamp', status })
+        await notifyClient(o, { title: 'payment received', body: which === 'deposit' ? 'deposit received, thank you' : 'all paid, thank you', act: 'stamp', status, payment: which })
         await audit(s, 'commission.pay', tag, `${which} ${eur(o.payments[which].cents)}${method ? ` via ${method}` : ''}`)
         appendEvent({ kind: 'commission', text: `${which} for order ${tag} marked {obj}`, obj: 'paid' }).catch(() => {})
         return send({ ok: true, order: o })

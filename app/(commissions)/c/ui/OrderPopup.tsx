@@ -3,6 +3,7 @@
 // changed since your last visit. Bottom: the same panel language as the configurator.
 import { openTerms } from './TermsSheet'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { usePoll } from '../../../(console)/admin/ui/usePoll'
 import MascotSlot from '../../../(site)/components/MascotSlot'
 import { setPose, say, type Pose } from './kit'
 import { confetti } from '../../../(site)/lib/motion'
@@ -43,6 +44,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
   const dlg = useRef<HTMLDialogElement>(null)
   const [v, setV] = useState<View | null>(null)
   const [tab, setTab] = useState<Tab>('pay')
+  const chat = usePoll<{ orderId: string; thread: Order['thread'] }>(`/api/c/orders/${id}/message`, 2000, !!id && open && tab === 'chat')
   const [fx, setFx] = useState<string | null>(null)
   const [label, setLabel] = useState<string | null>(null)
   const [held, setHeld] = useState<string[]>([])
@@ -87,7 +89,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
   // reading the order is the visit: what happened since the last one comes back once and plays
   const load = useCallback(async () => {
     if (!id) return
-    const r = await fetch(`/api/c/orders/${id}`).then((x) => (x.ok ? (x.json() as Promise<View>) : null)).catch(() => null)
+    const r = await fetch(`/api/c/orders/${id}`, { cache: 'no-store' }).then((x) => (x.ok ? (x.json() as Promise<View>) : null)).catch(() => null)
     if (!r || !alive.current) return
     setV(r); onRead()
     if (r.news.length && !playing.current) void play(r.news, config.statuses)
@@ -129,14 +131,15 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
   }, [open, load])
 
   const o = v?.order
-  useEffect(() => { if (tab === 'chat') msgsEnd.current?.scrollIntoView({ block: 'end' }) }, [tab, o?.thread.length])
+  const thread = chat.data?.orderId === id ? chat.data.thread : o?.thread
+  useEffect(() => { if (tab === 'chat') msgsEnd.current?.scrollIntoView({ block: 'end' }) }, [tab, thread?.length, thread?.at(-1)?.at])
 
   const post = async (path: string, body?: unknown) => {
     setBusy(true); setErr('')
     const r = await fetch(`/api/c/orders/${id}/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) }).then((x) => x.json()).catch(() => ({ ok: false, error: 'could not reach the shop, try again' }))
     setBusy(false)
     if (!r.ok) setErr(r.error ?? 'something went wrong')
-    else await load()
+    else { if (path === 'message') chat.refresh(); await load() }
     return r as { ok: boolean; waitlisted?: boolean; place?: number }
   }
   const copy = (k: string, val: string) => { void navigator.clipboard?.writeText(val).catch(() => {}); setCopied(k); setTimeout(() => setCopied((c) => (c === k ? null : c)), 1600) }
@@ -167,7 +170,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
     const first = statuses[0]?.id
     const canEdit = o.status === first && !dep.paid
     const names = stepNames(config, o.draft)
-    const msgs = o.thread
+    const msgs = thread ?? o.thread
     const shown = o.previews[Math.min(shot, o.previews.length - 1)]
     const doneAt = o.events.find((e) => e.status && statuses.find((s) => s.id === e.status)?.finished)?.at
     const word = cancelled ? 'cancelled' : cur?.label ?? o.status
@@ -180,7 +183,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
         <div className="sid">
           <span className="kick">{t?.name ?? o.type} · ordered {day(o.createdAt)}</span>
           <b>{num}</b>
-          <span className="eta">{cancelled ? 'cancelled' : finished ? `delivered ${doneAt ? day(doneAt) : ''}` : quoteWait ? 'waiting for her quote' : v.eta ? `eta · about ${v.eta} days` : ''}</span>
+          <span className="eta">{cancelled ? 'cancelled' : finished ? `delivered ${doneAt ? day(doneAt) : ''}` : quoteWait ? o.quote?.state === 'sent' ? 'your quote is ready' : 'waiting for her quote' : v.eta ? `eta · about ${v.eta} days` : ''}</span>
         </div>
         <div className={`spot ${fx === 'kick' ? 'hit' : ''}`} key={`${v.spot}-${depPaid}`}>
           <span className="kick">your spot</span>
@@ -228,18 +231,19 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
                     <>
                       <p className="calm">she looked at your model: <b>{euro(o.quote.cents)}</b> in total. accept it and your order takes a slot.</p>
                       <div className="choose">
-                        <button className="love" disabled={busy} onClick={async () => { const r = await post('quote', { accept: true }); if (r.waitlisted) setErr(`the shop is full right now, you’re #${r.place} on the waitlist and keep your quote`) }}>accept the quote</button>
-                        <button className="ghostb" disabled={busy} onClick={() => void post('quote', { accept: false })}>decline</button>
+                        <button className="love" disabled={busy} onClick={async () => { const r = await post('quote', { accept: true, cents: o.quote?.cents }); if (r.waitlisted) setErr(`the shop is full right now, you’re #${r.place} on the waitlist and keep your quote`) }}>accept the quote</button>
+                        <button className="ghostb" disabled={busy} onClick={() => void post('quote', { accept: false, cents: o.quote?.cents })}>decline</button>
                       </div>
                     </>
                   ) : <p className="calm">{o.quote?.state === 'declined' ? 'you declined the quote.' : 'she’s looking at your model. her quote shows up here, and nothing is due until you accept it.'}</p>}
                 </div>
               )}
+              {(!quoteWait || o.quote?.state === 'sent') && <>
               <div className="meter" aria-hidden="true"><i className={depPaid ? 'on' : ''} /><i className={restPaid ? 'on' : ''} /></div>
               <div className={`prow ${fx === 'stamp' ? 'hit' : ''}`}>
                 <div><b>deposit</b><small>{depPaid ? `paid${dep.paidAt ? ` ${day(dep.paidAt)}` : ''}${dep.method ? ` · ${dep.method}` : ''}` : 'half up front, it starts your order'}</small></div>
                 <span>{euro(dep.cents)}</span>
-                <em className={depPaid ? 'ok' : dep.claimed ? 'wait' : ''}>{depPaid ? 'paid' : dep.claimed ? 'checking' : 'to pay'}</em>
+                <em className={depPaid ? 'ok' : dep.claimed ? 'wait' : ''}>{depPaid ? 'paid' : dep.claimed ? 'checking' : quoteWait ? 'after acceptance' : 'to pay'}</em>
                 {depPaid && <span className="mini">paid ♡</span>}
               </div>
               <div className="prow">
@@ -248,6 +252,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
                 <em className={restPaid ? 'ok' : rest.claimed ? 'wait' : ''}>{restPaid ? 'paid' : rest.claimed ? 'checking' : 'later'}</em>
                 {restPaid && <span className="mini">paid ♡</span>}
               </div>
+              </>}
               {target && !quoteWait && !cancelled ? (
                 <div className="methods">
                   <span className="kick">pay with</span>
