@@ -36,6 +36,8 @@ export function dmEmbed(o: Order, n: { title: string; body: string; dm?: string;
       return { banner: 'quote', author: 'reokiy commissions', title: `${tag(o)} · your quote is ready`, description: `she looked at your idea and her price is **${eur(o.quote?.cents ?? o.totalCents)}**.\nopen your order to accept it, or tell her what you would change.`, color: GOLD, fields: [{ name: 'quote', value: eur(o.quote?.cents ?? o.totalCents), inline: true }, { name: 'then', value: 'half up front, half after the preview', inline: true }], footer, button: { label: 'see the quote', url: link(o) } }
     case 'new message':
       return { banner: 'message', author: 'reokiy commissions', title: `${tag(o)} · she wrote to you`, description: `> ${(n.dm ?? n.body).replace(/\n/g, '\n> ').slice(0, 1800)}`, color: PINK, footer, button: { label: 'open the chat', url: link(o) } }
+    case 'order cancelled':
+      return { title: `${tag(o)} · order cancelled`, author: 'reokiy commissions', description: n.body, color: RED, fields: [{ name: 'order', value: tag(o), inline: true }, { name: 'status', value: 'cancelled', inline: true }], button: { label: 'view cancelled order', url: link(o) } }
     case 'payment received': {
       const which = n.payment ?? (o.payments.rest.paid ? 'rest' : 'deposit')
       const received = o.payments[which].cents

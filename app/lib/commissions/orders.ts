@@ -59,9 +59,9 @@ export async function seen(id: string, clientId: string): Promise<Ev[]> {
   return news
 }
 
-/** the client's latest order that is not cancelled: what the nav pill points at */
+/** Prefer a current order, while keeping cancelled orders accessible when they are the only history. */
 export async function latestOrder(clientId: string): Promise<Order | null> {
-  const mine = (await listOrders((o) => o.clientId === clientId && o.status !== 'cancelled')).sort((a, b) => b.createdAt - a.createdAt)
+  const mine = (await listOrders((o) => o.clientId === clientId)).sort((a, b) => Number(a.status === 'cancelled') - Number(b.status === 'cancelled') || b.createdAt - a.createdAt)
   return mine[0] ?? null
 }
 

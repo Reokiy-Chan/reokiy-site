@@ -25,7 +25,7 @@ const LD = {
   provider: { '@type': 'Person', '@id': `${SITE_URL}/#reokiy`, name: 'reokiy', url: SITE_URL },
 }
 
-export default async function CommissionsHome({ searchParams }: { searchParams: Promise<{ type?: string; order?: string }> }) {
+export default async function CommissionsHome({ searchParams }: { searchParams: Promise<{ type?: string; order?: string; o?: string }> }) {
   // the rk_age cookie lives 30 minutes (AGE_TTL), so the gate comes back after that
   const gated = (await cookies()).get('rk_age')?.value !== '1'
   const [config, client, q] = await Promise.all([getConfig(), getClient(), searchParams])
@@ -37,5 +37,6 @@ export default async function CommissionsHome({ searchParams }: { searchParams: 
   const estimates = Object.fromEntries(config.types.map((t) => [t.key, estimateDays(config, orders, t.key, 0)]))
   const last = client ? await latestOrder(client.id) : null
   const mine = last && client ? { id: last.id, number: last.number, unread: (await unseen(last, client.id)).length } : null
-  return <><script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(LD)} /><Landing config={{ ...config, ...publicShowcase(config), promos: toPublicPromos(config.promos, Date.now()) }} gated={gated} client={client && { id: client.id, name: client.name, avatar: client.avatar }} draft={draft} startOpen={!!(picked || q.order !== undefined)} estimates={estimates} gate={gate} mine={mine} /></>
+  const requestedOrderId = client ? orders.find((o) => o.id === q.o && o.clientId === client.id)?.id ?? null : null
+  return <><script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(LD)} /><Landing config={{ ...config, ...publicShowcase(config), promos: toPublicPromos(config.promos, Date.now()) }} gated={gated} client={client && { id: client.id, name: client.name, avatar: client.avatar }} draft={draft} startOpen={!!(picked || q.order !== undefined)} estimates={estimates} gate={gate} mine={mine} requestedOrderId={requestedOrderId} /></>
 }

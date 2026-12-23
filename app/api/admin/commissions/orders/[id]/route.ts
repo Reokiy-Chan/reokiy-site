@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server'
 import { getConfig } from '@/app/lib/commissions/config'
 import { getOrder, listOrders, patchOrder, withEvent, retotal, Refused, type Order } from '@/app/lib/commissions/orders'
 import { getBan } from '@/app/lib/commissions/queue'
-import { notifyClient } from '@/app/lib/commissions/notify'
+import { notifyClient, cancelAndNotify } from '@/app/lib/commissions/notify'
 import { putPreview, putPrivate, removePrivate, fileMeta } from '@/app/lib/commissions/files'
 import { store } from '@/app/lib/commissions/store'
 import { getCode, getCodeByString, createCode } from '@/app/lib/codes'
@@ -247,12 +247,9 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       }
 
       case 'cancel': {
-        if (gone) return send({ ok: true, order: cur })
-        const o = await patchOrder(id, (x) => {
-          if (isDone(cfg, x)) throw new Refused('it is delivered already')
-          return withEvent({ ...x, status: 'cancelled' }, 'the order was cancelled')
-        })
+        const { order: o, changed } = await cancelAndNotify(cfg, id, 'owner')
         if (!o) return bad('not found', 404)
+        if (!changed) return send({ ok: true, order: o })
         await audit(s, 'commission.cancel', tag, text(b.reason, 120) || undefined)
         appendEvent({ kind: 'commission', text: `order ${tag} {obj}`, obj: 'cancelled' }).catch(() => {})
         return send({ ok: true, order: o })

@@ -11,8 +11,8 @@ function hasWebGL() {
     const c = document.createElement('canvas')
     const gl = (c.getContext('webgl2', { failIfMajorPerformanceCaveat: true }) || c.getContext('webgl', { failIfMajorPerformanceCaveat: true })) as WebGLRenderingContext | null
     if (!gl) return false
-    const info = gl.getExtension('WEBGL_debug_renderer_info')
-    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
+    const info = /Firefox\//i.test(navigator.userAgent) ? null : gl.getExtension('WEBGL_debug_renderer_info')
+    const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
     gl.getExtension('WEBGL_lose_context')?.loseContext()
     return !SOFTWARE_GL.test(name)
   } catch {

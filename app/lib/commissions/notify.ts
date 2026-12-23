@@ -1,9 +1,11 @@
 import { store } from './store'
-import { patchOrder, withEvent, type Order } from './orders'
+import { getOrder, patchOrder, withEvent, Refused, type Order } from './orders'
 import { pushConfigured, validSub, type PushSub } from '../fansly-push'
 import { dmEmbed, welcomeEmbed, ownerEmbed, type DmEmbed } from './embeds'
 import { scheduleBotWake } from './bot-wake'
 import { getOwner } from './watch'
+import { withLock } from './lock'
+import type { ShopConfig } from './types'
 
 export { validSub, type PushSub }
 const MAX_SUBS = 5 // devices per client
@@ -34,10 +36,33 @@ export async function removePush(clientId: string, endpoint: string): Promise<vo
 /** tells the client: an event on the order page (she acts it out on the next visit), Web Push to every device, and a line for the bot's DM (phase 2) */
 export async function notifyClient(order: Order, n: { title: string; body: string; act?: string; status?: string; payment?: 'deposit' | 'rest'; /** what the DM says when it should carry more than the short body (her message text) */ dm?: string }): Promise<void> {
   await patchOrder(order.id, (o) => withEvent(o, n.body, n.act, n.status))
-  const url = `/c?o=${order.id}`
-  await Promise.all((await listPush(order.clientId)).map(async (s) => { if ((await sendPush(s, { title: n.title, body: n.body, url })) === 'gone') await removePush(order.clientId, s.endpoint) }))
   await store.rpush('dmq', { clientId: order.clientId, text: n.dm ?? `${n.title}: ${n.body}`, orderId: order.id, embed: dmEmbed(order, n) })
   scheduleBotWake()
+  await pushClient(order, n)
+}
+
+async function pushClient(order: Order, n: { title: string; body: string }) {
+  const url = `/c?o=${encodeURIComponent(order.id)}`
+  await Promise.all((await listPush(order.clientId)).map(async (s) => { if ((await sendPush(s, { title: n.title, body: n.body, url })) === 'gone') await removePush(order.clientId, s.endpoint) }))
+}
+
+/** Record a cancellation once, with its event and durable Discord notification in the same Redis operation. */
+export async function cancelAndNotify(cfg: ShopConfig, id: string, source: 'owner' | 'client' | 'quote', expectedCents?: number) {
+  const title = 'order cancelled'
+  const body = source === 'owner' ? 'reokiy cancelled your order.' : source === 'quote' ? 'you declined the quote and your order was cancelled.' : 'your cancellation has been confirmed.'
+  const result = await withLock(`order:${id}`, async () => {
+    const o = await getOrder(id)
+    if (!o || o.status === 'cancelled') return { order: o, changed: false }
+    if (cfg.statuses.find((s) => s.id === o.status)?.finished) throw new Refused('it is delivered already')
+    if (source !== 'owner' && (o.payments.deposit.paid || o.payments.deposit.claimed)) throw new Refused('after the deposit, ask her in the chat')
+    if (source === 'quote' && (o.quote?.state !== 'sent' || o.quote.cents !== expectedCents)) throw new Refused('the quote changed, open it again')
+    const order = withEvent({ ...o, status: 'cancelled', ...(source === 'quote' && o.quote ? { quote: { ...o.quote, state: 'declined' as const } } : {}) }, body, undefined, 'cancelled')
+    const changed = await store.recordCancellation(id, order, { clientId: o.clientId, orderId: o.id, text: `${title}: ${body}`, embed: dmEmbed(order, { title, body }) })
+    return { order, changed }
+  })
+  if (result.order) scheduleBotWake()
+  if (result.changed && result.order) await pushClient(result.order, { title, body }).catch(() => {})
+  return result
 }
 
 /** the first DM, when the order is placed */
