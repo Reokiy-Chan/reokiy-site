@@ -19,7 +19,7 @@ const FALLBACK = 'https://cdn.discordapp.com/embed/avatars/0.png'
 const AUTH_MSG: Record<string, string> = {
   config: 'sign in is not set up here yet: DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET are missing (see .env.example).',
   denied: 'sign in cancelled. no worries, try again whenever.',
-  state: 'that sign in expired or came from another tab. please try again.',
+  state: 'that sign in expired or could not be verified. please try again.',
   failed: 'discord did not let us in. if this keeps happening, the redirect URL is probably not registered in the developer portal.',
 }
 const num = (n: number) => `#${String(n).padStart(4, '0')}`
