@@ -39,3 +39,9 @@ Vercel documentation: [Private Blob storage](https://vercel.com/docs/vercel-blob
 - The initial WebGL capability probe intentionally releases its temporary graphics context. The unsupported parallel-shader extension, preload timing and missing WebAssembly source-map messages are Firefox diagnostics. If the mascot itself disappears, check Firefox's hardware acceleration and WebGL status.
 
 The commission image upload failure must be diagnosed using the production function and storage logs. The Firefox console messages above concern page rendering and cookies.
+
+## Commission terms, model license and FAQ
+
+After deploying the commission policy update, open **Admin → Commissions → Shop settings → Texts**. The original short terms placeholder, empty model license and empty FAQ receive the new English content. The fields remain editable in the control panel. Existing custom content remains available and can be updated by the owner here.
+
+Check `/c/tos#license` on the live site to verify the two model license tiers. The avatar deadline begins at deposit confirmation. The customer sees the 10-day estimate, and the admin order shows the seven-day internal target alongside the customer estimate.

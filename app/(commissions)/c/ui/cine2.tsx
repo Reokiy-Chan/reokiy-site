@@ -48,7 +48,7 @@ const COPY: Product[] = [
     good: ['profile pics', 'banners', 'a memory of you two'], pics: [2, 4, 6], pose: 'waveHero', line: 'photos? my favourite ♡',
   },
   {
-    key: 'edit', name: 'custom avatar', price: 40, from: true, how: 'quote after review', time: 'about 5 days',
+    key: 'edit', name: 'custom avatar', price: 40, from: true, how: 'quote after review', time: 'about 10 days',
     pitch: 'an avatar built from scratch on a base you pick: outfits, toggles, shaders, all of it just how you pictured it.',
     includes: ['built from scratch on your base', 'outfits and toggles', 'shaders and materials', 'the unity package, ready to upload'],
     need: ['the base you picked (and its license)', 'references of your look', 'the outfits you want'],
@@ -362,7 +362,7 @@ export function StepBody({ d, k, set, pressing, review, send, codeMsg, codeState
         <div className="checks">
           <button disabled={ro} className={d.adult ? 'on' : ''} onClick={() => upd((v) => ({ ...v, adult: !v.adult }))}><i />i&apos;m 18 or older</button>
           <button disabled={ro || (gated && !read)} className={`${termsOn ? 'on' : ''} ${gated && !read ? 'locked' : ''} ${gated && read ? 'unlocked' : ''}`} onClick={() => upd((v) => ({ ...v, terms: !v.terms }))} title={gated && !read ? 'read the terms first' : undefined}>
-            <i>{gated && !read && <LockSimple weight="bold" />}</i>i read the terms: 50% up front, no reselling, credit her
+            <i>{gated && !read && <LockSimple weight="bold" />}</i>i have read and agree to the commission terms and avatar rules
           </button>
           {gated && read && <a className="tosl ok" href="/c/tos?from=order"><CheckCircle weight="fill" />terms read on this device · open them again</a>}
         </div>
@@ -566,7 +566,7 @@ export function OrderRoom({ buddy, avatar, initialDraft, startOpen, gate }: { bu
     if (!r.ok) setErr(r.error ?? 'something went wrong')
     else if (r.waitlisted) setGateNow({ ...gate, state: 'waiting', place: r.place, waiting: gate.waiting + 1 })
     else {
-      setSent({ number: r.number, spot: `#${r.ahead + 1} in line · eta about ${r.estimate} days` })
+      setSent({ number: r.number, spot: d.type === 'edit' ? `waiting for the quote · about ${r.estimate} days after deposit` : `#${r.ahead + 1} in line · eta about ${r.estimate} days` })
       // the order exists now: the nav pill and the profile menu show it right away, not when this popup closes
       window.dispatchEvent(new CustomEvent('ck:sent', { detail: { id: String(r.id ?? r.number), number: r.number } }))
     }

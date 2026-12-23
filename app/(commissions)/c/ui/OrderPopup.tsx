@@ -36,7 +36,7 @@ const ACTS: Record<string, { pose: Pose; line: string; tab: Tab; fx: string }> =
   throw: { pose: 'paperPlane', line: 'catch! ♡', tab: 'files', fx: 'code' },
 }
 type Delivery = { code: string; redeemed: boolean; reward: { type: string; content: string; title: string } | null }
-type View = { order: Order; spot: number | null; eta: number | null; delivery: Delivery | null; news: Ev[] }
+type View = { order: Order; spot: number | null; eta: number | null; customerDeadline?: number | null; delivery: Delivery | null; news: Ev[] }
 type Pin = { x: number; y: number; s: number }
 
 export default function OrderPopup({ id, open, from, onClose, onRead }: { id: string | null; open: boolean; from: DOMRect | null; onClose: () => void; onRead: () => void }) {
@@ -183,7 +183,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
         <div className="sid">
           <span className="kick">{t?.name ?? o.type} · ordered {day(o.createdAt)}</span>
           <b>{num}</b>
-          <span className="eta">{cancelled ? 'cancelled' : finished ? `delivered ${doneAt ? day(doneAt) : ''}` : quoteWait ? o.quote?.state === 'sent' ? 'your quote is ready' : 'waiting for her quote' : v.eta ? `eta · about ${v.eta} days` : ''}</span>
+          <span className="eta">{cancelled ? 'cancelled' : finished ? `delivered ${doneAt ? day(doneAt) : ''}` : quoteWait ? o.quote?.state === 'sent' ? 'your quote is ready' : 'waiting for her quote' : v.customerDeadline ? `estimated completion · ${day(v.customerDeadline)}` : v.eta ? `eta · about ${v.eta} days${o.type === 'edit' ? ' after deposit' : ''}` : ''}</span>
         </div>
         <div className={`spot ${fx === 'kick' ? 'hit' : ''}`} key={`${v.spot}-${depPaid}`}>
           <span className="kick">your spot</span>

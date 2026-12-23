@@ -6,6 +6,7 @@ import { priceLines, pricedBoothIds, totalCents, validateDraft } from './price'
 import { clearDraft } from './drafts'
 import { claimRefs } from './files'
 import { consumeCode, previewDiscount } from '../codes'
+import { AVATAR_PUBLIC_DAYS } from './deadlines'
 import type { Draft, Line, ShopConfig } from './types'
 
 export type Pay = { cents: number; paid: boolean; claimed?: boolean; paidAt?: number; method?: string }
@@ -50,6 +51,7 @@ export function lineUp(cfg: ShopConfig, orders: Order[]): Order[] {
 
 /** days until a new order of this type is done: set by hand, or the recent average times the orders ahead plus one */
 export function estimateDays(cfg: ShopConfig, orders: Order[], type: string, ahead: number): number {
+  if (type === 'edit') return AVATAR_PUBLIC_DAYS
   const e = cfg.capacity.estimate
   if (e !== 'auto') return e[type] ?? 7
   const done = new Set(cfg.statuses.filter((s) => s.finished).map((s) => s.id))

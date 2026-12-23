@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { API, call, type ShopConfig, type Status, type TypeConfig } from './lib'
 import type { Field, Opt } from '@/app/lib/commissions/types'
+import { AVATAR_INTERNAL_DAYS, AVATAR_PUBLIC_DAYS } from '@/app/lib/commissions/deadlines'
 import { useDraft } from './useDraft'
 import { Euro, Num, Save } from './bits'
 
@@ -105,11 +106,14 @@ export default function ShopPane({ part, cfg, saved, toast }: { part: 'prices' |
               {on && (
                 <div className="tedit">
                   <label>name<input value={t.name} maxLength={60} onChange={(e) => setType(t.key, { name: e.target.value })} /></label>
-                  <label>how long<input value={t.time} maxLength={60} onChange={(e) => setType(t.key, { time: e.target.value })} /></label>
+                  {t.key === 'edit' ? <>
+                    <label>internal target <span>{AVATAR_INTERNAL_DAYS} days after deposit</span></label>
+                    <label>customer estimate <span>{AVATAR_PUBLIC_DAYS} days after deposit</span></label>
+                  </> : <label>how long<input value={t.time} maxLength={60} onChange={(e) => setType(t.key, { time: e.target.value })} /></label>}
                   <label>pricing<select value={t.pricing} onChange={(e) => setType(t.key, { pricing: e.target.value as TypeConfig['pricing'] })}><option value="fixed">fixed</option><option value="quote">quote</option></select></label>
                   <label>{t.pricing === 'quote' ? 'from' : 'price'} €<Euro cents={t.baseCents} onChange={(c) => setType(t.key, { baseCents: c })} /></label>
                   <label>extra round €<Euro cents={t.roundCents} onChange={(c) => setType(t.key, { roundCents: c })} /></label>
-                  {manual && <label>days<Num value={(est as Record<string, number>)[t.key] ?? 7} min={1} max={365} int onChange={(n) => setCap({ ...cap, estimate: { ...(est as Record<string, number>), [t.key]: n } })} /></label>}
+                  {manual && t.key !== 'edit' && <label>days<Num value={(est as Record<string, number>)[t.key] ?? 7} min={1} max={365} int onChange={(n) => setCap({ ...cap, estimate: { ...(est as Record<string, number>), [t.key]: n } })} /></label>}
                   <div className="rights"><span className="kick">rights they pick</span>
                     <label><input type="checkbox" checked={t.rights.usage} onChange={(e) => setType(t.key, { rights: { ...t.rights, usage: e.target.checked } })} /> usage and gallery</label>
                     <label><input type="checkbox" checked={t.rights.license} onChange={(e) => setType(t.key, { rights: { ...t.rights, license: e.target.checked } })} /> model license</label>
