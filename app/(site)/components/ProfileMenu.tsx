@@ -9,12 +9,12 @@ import MascotSlot from './MascotSlot'
 import { setTwinPose } from '../mascot/director'
 import { gagOff } from '../mascot/flags'
 import { say } from '../mascot/bubble'
-import { useCommissionsUrl } from '../lib/commissionsUrl'
+import { mainUrl, useCommissionsUrl } from '../lib/commissionsUrl'
 import { markReturning } from '../lib/returning'
 import '../styles/sections/profile.css'
 
 type Order = { id: string; number: number; what: string; status: string; step: number; of: number; done: boolean; news: number }
-type Me = { name: string; pfp: string | null; orders: Order[] }
+type Me = { name: string; pfp: string | null; orders: Order[]; adminAccess?: boolean }
 const FALLBACK = 'https://cdn.discordapp.com/embed/avatars/0.png'
 const AUTH_MSG: Record<string, string> = {
   config: 'sign in is not set up here yet: DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET are missing (see .env.example).',
@@ -124,6 +124,7 @@ export default function ProfileMenu() {
               )}
               <div className="pfoot">
                 <a href={COMMISSIONS_URL}>commissions ↗</a>
+                {me.adminAccess && <a href={`${mainUrl()}/admin`}>admin ↗</a>}
                 <a className="out" onClick={signOut} href={`/api/auth/discord/logout?returnTo=${encodeURIComponent(here)}`}>sign out</a>
               </div>
             </div>

@@ -1,24 +1,34 @@
 // The Discord bot's side of the site. The bot (services/bot) runs on its own machine and only ever calls /api/bot/*, with a shared secret:
-//   it takes the DMs waiting in the queue, tells us the ones Discord refused, sends us what clients write back, and beats every 30 s.
-import { timingSafeEqual } from 'crypto'
+//   it takes the DMs waiting in the queue, tells us the ones Discord refused, sends us what clients write back, and sends a heartbeat on each poll.
+import { createHmac, timingSafeEqual } from 'crypto'
 import type { NextRequest } from 'next/server'
 import { store } from './store'
-import { listOrders, patchOrder, withEvent, addMessage, type Order } from './orders'
+import { USE_KV } from '../redis'
+import { listOrders, patchOrder, withEvent, type Order } from './orders'
 import { getConfig } from './config'
 import { ownerHook } from './notify'
+import { getBan } from './queue'
+import { withLock } from './lock'
 
 const BEAT_KEY = 'bot-beat'
 const ONLINE_MS = 90_000
 
 export type BotDm = { clientId: string; text: string; orderId?: string; embed?: import('./embeds').DmEmbed }
 
-/** true when the request carries the shared secret; false when it is wrong; null when the secret is not set up at all */
-export function botAuth(req: NextRequest): boolean | null {
+/** true for a fresh, valid signature; false for invalid or replayed requests; null if authentication is not configured. */
+export async function botAuth(req: NextRequest): Promise<boolean | null> {
   const secret = process.env.BOT_SHARED_SECRET
-  if (!secret || secret.length < 24) return null
-  const got = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? ''
-  const a = Buffer.from(got), b = Buffer.from(secret)
-  return a.length === b.length && timingSafeEqual(a, b)
+  if (!secret || secret.length < 32 || (process.env.VERCEL && !USE_KV)) return null
+  const timestamp = req.headers.get('x-bot-timestamp') ?? ''
+  const nonce = req.headers.get('x-bot-nonce') ?? ''
+  const signature = req.headers.get('x-bot-signature') ?? ''
+  if (!/^\d{13}$/.test(timestamp) || Math.abs(Date.now() - Number(timestamp)) > 60_000 || !/^[a-f0-9]{32}$/.test(nonce) || !/^[a-f0-9]{64}$/.test(signature)) return false
+  const body = await req.clone().text().catch(() => null)
+  if (body === null || Buffer.byteLength(body) > 64 * 1024) return false
+  const expected = createHmac('sha256', secret).update(`${req.method}\n${req.nextUrl.pathname}\n${timestamp}\n${nonce}\n${body}`).digest()
+  if (!timingSafeEqual(Buffer.from(signature, 'hex'), expected)) return false
+  // Keep the nonce reserved throughout the signature's entire acceptance window, including clock skew.
+  return !!(await store.lock(`bot-nonce:${nonce}`, 125))
 }
 
 export const beat = () => store.set(BEAT_KEY, Date.now())
@@ -43,15 +53,32 @@ export async function openOrdersOf(clientId: string): Promise<Order[]> {
   return (await listOrders((o) => o.clientId === clientId && o.status !== 'cancelled' && !isDone(cfg.statuses, o))).sort((a, b) => b.createdAt - a.createdAt)
 }
 
-/** a client wrote to the bot: one open order takes it; several need `orderId` (the bot asks with buttons); none sends them away */
-export async function inbound(clientId: string, text: string, orderId?: string, images?: string[]):
-  Promise<{ ok: true; orderId: string; number: number } | { ok: false; reason: 'none' } | { ok: false; reason: 'choose'; orders: { id: string; number: number; type: string }[] }> {
-  const open = await openOrdersOf(clientId)
-  if (!open.length) return { ok: false, reason: 'none' }
-  const target = orderId ? open.find((o) => o.id === orderId) : open.length === 1 ? open[0] : undefined
-  if (!target) return { ok: false, reason: 'choose', orders: open.map((o) => ({ id: o.id, number: o.number, type: o.type })) }
-  await addMessage(target.id, { from: 'client', text: text.slice(0, 2000), at: Date.now(), ...(images?.length ? { images: images.slice(0, 4) } : {}) })
-  await patchOrder(target.id, (o) => withEvent(o, 'new message from the client (via discord)'))
-  void ownerHook('message', target, text)
-  return { ok: true, orderId: target.id, number: target.number }
+export type InboundResult = { ok: true; orderId: string; number: number } | { ok: false; reason: 'none' } | { ok: false; reason: 'banned' } | { ok: false; reason: 'choose'; orders: { id: string; number: number; type: string }[] }
+
+/** Ordinary DMs and slash commands share the ownership, ban and duplicate-message checks. */
+export async function inbound(clientId: string, text: string, options: { orderId?: string; orderNumber?: number; images?: string[]; discordId?: string } = {}): Promise<InboundResult> {
+  const deliver = async (): Promise<InboundResult> => {
+    if (await getBan(clientId)) return { ok: false, reason: 'banned' }
+    const [cfg, mine] = await Promise.all([getConfig(), listOrders((o) => o.clientId === clientId)])
+    const previous = options.discordId && mine.find((o) => o.thread?.some((m) => m.discordId === options.discordId))
+    if (previous) return { ok: true, orderId: previous.id, number: previous.number }
+    const open = mine.filter((o) => o.status !== 'cancelled' && !isDone(cfg.statuses, o)).sort((a, b) => b.createdAt - a.createdAt)
+    if (!open.length) return { ok: false, reason: 'none' }
+    const target = options.orderId ? open.find((o) => o.id === options.orderId)
+      : options.orderNumber !== undefined ? open.find((o) => o.number === options.orderNumber)
+      : open.length === 1 ? open[0] : undefined
+    if (!target) return { ok: false, reason: 'choose', orders: open.map((o) => ({ id: o.id, number: o.number, type: o.type })) }
+    let added = false
+    const updated = await patchOrder(target.id, (o) => {
+      if (o.clientId !== clientId || o.status === 'cancelled' || isDone(cfg.statuses, o)) return o
+      added = true
+      const message = { from: 'client' as const, text: text.slice(0, 2000), at: Date.now(), ...(options.images?.length ? { images: options.images.slice(0, 4) } : {}), ...(options.discordId ? { discordId: options.discordId } : {}) }
+      return withEvent({ ...o, thread: [...o.thread, message].slice(-500) }, 'new message from the client (via discord)')
+    })
+    if (!updated || !added) return { ok: false, reason: 'none' }
+    await ownerHook('message', updated, text)
+    return { ok: true, orderId: target.id, number: target.number }
+  }
+  // Two retries or two different order buttons for the same Discord message must not both deliver it.
+  return options.discordId ? withLock(`discord-message:${options.discordId}`, deliver, 30) : deliver()
 }

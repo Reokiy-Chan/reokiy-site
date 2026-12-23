@@ -33,7 +33,7 @@ export default function Calendar({ value, onChange, readOnly, rushDays = 0, rush
   useEffect(() => {
     if (!wantFocus.current) return
     wantFocus.current = false
-    grid.current?.querySelector<HTMLButtonElement>(`[data-d="${ymd(focus)}"]`)?.focus()
+    grid.current?.querySelector<HTMLButtonElement>(`[data-d="${ymd(focus)}"]`)?.focus({ preventScroll: true })
   }, [focus, view])
 
   const rushEnd = addDays(today, rushDays) // days before this are sooner than her usual time

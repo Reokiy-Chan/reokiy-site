@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { getOwner, saveOwner, getWatch, cleanWatch, saveWatch, watchStates, queueTest, PLATFORMS, type WatchPlatform } from '@/app/lib/commissions/watch'
 import { botStatus } from '@/app/lib/commissions/bot'
+import { scheduleBotWake } from '@/app/lib/commissions/bot-wake'
 import { guard, audit, send, bad } from '../guard'
 
 export const dynamic = 'force-dynamic'
@@ -24,6 +25,7 @@ export async function PUT(req: NextRequest) {
   if (ownerId && !/^\d{15,25}$/.test(ownerId)) return bad('your discord id is the long number (profile, copy user id)')
   if (!ownerId && c.sources.some((x) => x.dmX)) return bad('write your discord id so the bot knows who to remind')
   await Promise.all([saveWatch(c.sources), saveOwner(ownerId)])
+  if (c.sources.some((source) => source.enabled)) scheduleBotWake()
   await audit(s, 'commission.config', 'watch', 'social alerts saved')
   return send({ ok: true })
 }

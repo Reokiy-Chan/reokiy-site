@@ -3,23 +3,12 @@
 // Same limits as the server (/api/c/refs): 8 images, jpg / png / webp, 4 MB each (bigger photos are shrunk here first).
 import { useEffect, useRef, useState } from 'react'
 import { UploadSimple, ClipboardText, LinkSimple, X, CaretLeft, CaretRight, Warning, ImageSquare } from '@phosphor-icons/react'
+import { shrinkImage } from '@/app/lib/commissions/shrink-image'
 
 export const MAX_REFS = 8
 const TYPES = ['image/jpeg', 'image/png', 'image/webp']
 type Pending = { key: string; name: string; url: string; error?: string }
 const isImgUrl = (s: string) => /^https?:\/\/\S+$/i.test(s.trim())
-
-// the server takes 4 MB at most (the host stops a request at 4.5 MB): a bigger photo is shrunk to a jpeg here first
-async function shrink(f: Blob): Promise<Blob> {
-  if (f.size <= 3.5 * 1024 * 1024) return f
-  try {
-    const bmp = await createImageBitmap(f)
-    const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height))
-    const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k)
-    cv.getContext('2d')?.drawImage(bmp, 0, 0, cv.width, cv.height)
-    return (await new Promise<Blob | null>((ok) => cv.toBlob(ok, 'image/jpeg', 0.85))) ?? f
-  } catch { return f }
-}
 
 export default function Refs({ refs, readOnly, signedIn, demoSrc, onChange, onLink }: {
   refs: string[]
@@ -60,8 +49,12 @@ export default function Refs({ refs, readOnly, signedIn, demoSrc, onChange, onLi
     const jobs = take.map((f, i) => ({ f, p: { key: `${Date.now()}-${i}-${Math.random()}`, name: names[i] ?? 'image', url: URL.createObjectURL(f) } as Pending }))
     setPending((p) => [...p, ...jobs.map((j) => j.p)])
     for (const { f, p } of jobs) {
-      const body = new FormData(); body.append('file', await shrink(f), p.name)
-      const r = await fetch('/api/c/refs', { method: 'POST', body }).then((x) => x.json()).catch(() => ({ error: 'could not upload, try again' }))
+      const image = await shrinkImage(f)
+      const body = new FormData(); body.append('file', image, p.name)
+      const r = image.size > 4 * 1024 * 1024 ? { error: 'image is too large to upload' } : await fetch('/api/c/refs', { method: 'POST', body }).then(async (x) => {
+        if (x.status === 413) return { error: 'image is too large to upload' }
+        return x.json()
+      }).catch(() => ({ error: 'could not upload, try again' }))
       if (r.id) {
         onChange((x) => (x.length >= MAX_REFS ? x : [...x, r.id]))
         setPending((q) => q.filter((y) => y.key !== p.key))
@@ -121,7 +114,7 @@ export default function Refs({ refs, readOnly, signedIn, demoSrc, onChange, onLi
       const items = await navigator.clipboard.read()
       for (const it of items) {
         const type = it.types.find((t) => TYPES.includes(t) || t.startsWith('image/'))
-        if (type) { const b = await it.getType(type); const png = TYPES.includes(b.type) ? b : await shrink(b); await upload([png], ['pasted image']); return }
+        if (type) { const b = await it.getType(type); const png = TYPES.includes(b.type) ? b : await shrinkImage(b); await upload([png], ['pasted image']); return }
       }
       const text = await navigator.clipboard.readText()
       if (text.trim()) { await addLink(text); return }

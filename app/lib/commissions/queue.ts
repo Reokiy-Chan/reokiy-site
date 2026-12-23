@@ -10,7 +10,7 @@ import type { Draft, Line, ShopConfig } from './types'
 
 export type Pay = { cents: number; paid: boolean; claimed?: boolean; paidAt?: number; method?: string }
 export type Pin = { x: number; y: number; s: number }
-export type Msg = { from: 'client' | 'owner'; text: string; at: number; images?: string[]; pins?: Pin[] }
+export type Msg = { from: 'client' | 'owner'; text: string; at: number; images?: string[]; pins?: Pin[]; discordId?: string }
 export type Preview = { id: string; kind: 'image' | 'video'; at: number }
 /** act: the thing she performs on the order page for this event (a status's act, or one of the Status acts by name) */
 export type Ev = { at: number; text: string; status?: string; act?: string }

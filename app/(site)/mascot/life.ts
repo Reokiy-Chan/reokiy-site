@@ -171,14 +171,14 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
     hangNav(t, put, s) {
       // hangs from the nav by both hands: arms straight up, body swaying, legs trailing the swing
       const sw = Math.sin(t * 2.4)
-      put('Hips', [Z, 9 * DEG * sw])
-      put('Spine', [Z, 4 * DEG * sw])
-      put('Head', [X, -6 * DEG], [Z, -5 * DEG * sw])
+      put('Hips', [Z, 3 * DEG * sw])
+      put('Spine', [Z, -2 * DEG * sw])
+      put('Head', [X, -6 * DEG], [Z, -2 * DEG * sw])
       for (const side of SIDES) {
         put(`${side}UpperArm`, [Z, s(side) * 168 * DEG])
-        put(`${side}LowerArm`, [Z, s(side) * 6 * DEG])
-        put(`${side}UpperLeg`, [Z, s(side) * (5 + 4 * sw) * DEG], [X, 8 * DEG])
-        put(`${side}LowerLeg`, [X, 14 * DEG])
+        put(`${side}LowerArm`, [X, ELBOW_BEND], [Z, s(side) * 6 * DEG])
+        put(`${side}UpperLeg`, [Z, s(side) * (3 + 2 * sw) * DEG], [X, (7 + s(side) * 5 * sw) * DEG])
+        put(`${side}LowerLeg`, [X, (24 + s(side) * (8 + 4 * sw)) * DEG])
       }
     },
     dropFall(t, put, s) {
@@ -778,6 +778,8 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
     .filter((e): e is { n: string; o: THREE.Object3D; rest: THREE.Quaternion } => !!e.o && !!e.rest)
     .map((e) => ({ ...e, depth: depthOf(e.o), local: e.o.quaternion.clone() }))
     .sort((a, b) => a.depth - b.depth)
+  const gripBones = clipBones.filter((e) => /^(Left|Right)(Index|Middle|Ring|Little)(Proximal|Intermediate|Distal)$/.test(e.n))
+  let wasGripping = false
   function depthOf(o: THREE.Object3D) {
     let d = 0
     for (let p = o.parent; p; p = p.parent) d++
@@ -1029,6 +1031,15 @@ export function createLife(root: THREE.Object3D, opts: { reduced: boolean }): Li
         const iq = idleD.get(name)
         if (iq) total.multiply(iq)
         setWorldDelta(b, base, total)
+      }
+      // Curl the raised fingers around the handle, then restore them as the hanging pose fades.
+      const grip = THREE.MathUtils.clamp(poseW.hangNav, 0, 1)
+      if (grip > 0 || wasGripping) {
+        for (const e of gripBones) {
+          const angle = e.n.endsWith('Distal') ? 35 : 60
+          setWorldDelta(e.o, e.local, rq.setFromAxisAngle(X, angle * DEG * grip))
+        }
+        wasGripping = grip > 0
       }
       applyClip(dt)
       // on top of the clip: headYaw is where her face points (model space), whatever the clip does with her neck
