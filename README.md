@@ -30,7 +30,9 @@ In Vercel, set `ASSETS_KEY`; the build decrypts the art before compiling.
 
 ## Commission storage on Vercel
 
-Connect an Upstash Redis database and a private Vercel Blob store to the site. In the Vercel project environment, set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (the existing `KV_REST_API_*` names also work), and put the private store's read/write token in `COMMISSIONS_BLOB_READ_WRITE_TOKEN`. Keep `BLOB_READ_WRITE_TOKEN` for public uploads. If a private store already contains commission files, use its token for `COMMISSIONS_BLOB_READ_WRITE_TOKEN` so the existing files stay accessible.
+Connect an Upstash Redis database and a private Vercel Blob store to the site. Prefer an OIDC connection with the custom environment variable prefix `COMMISSIONS_BLOB`, which provides `COMMISSIONS_BLOB_STORE_ID`. An existing private store's `COMMISSIONS_BLOB_READ_WRITE_TOKEN` also works. Keep the public uploads store separate. If a private store already contains commission files, reconnect that same store so the existing files stay accessible.
+
+See [the production deployment and upload diagnostics](docs/commission-production.md) for the required environment variables and verification steps.
 
 Redeploy after setting the variables. Client references and admin previews are compressed before upload to fit the serverless request limit. The site checks authorization before streaming private files back.
 

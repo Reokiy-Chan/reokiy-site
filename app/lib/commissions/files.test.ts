@@ -1,4 +1,4 @@
-for (const k of ['KV_REST_API_URL', 'KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'BLOB_READ_WRITE_TOKEN']) process.env[k] = ''
+for (const k of ['KV_REST_API_URL', 'KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'BLOB_READ_WRITE_TOKEN', 'COMMISSIONS_BLOB_READ_WRITE_TOKEN', 'BLOB_STORE_ID', 'COMMISSIONS_BLOB_STORE_ID', 'VERCEL_OIDC_TOKEN']) process.env[k] = ''
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -32,4 +32,18 @@ test('push endpoints: only the real push services over https', async () => {
   assert.ok(!ok('https://fcm.googleapis.com.evil.com/x'))
   assert.ok(!ok('https://127.0.0.1/x'))
   assert.ok(!ok('https://fcm.googleapis.com:8443/x'))
+})
+
+test('private Blob auth supports dedicated OIDC and legacy tokens', async () => {
+  const { commissionBlobAuth } = await import('./blob-auth')
+  assert.deepEqual(commissionBlobAuth({ COMMISSIONS_BLOB_STORE_ID: 'store_private', VERCEL_OIDC_TOKEN: 'identity', BLOB_READ_WRITE_TOKEN: 'public' }), {
+    dedicated: { storeId: 'store_private', oidcToken: 'identity' }, legacy: { token: 'public' },
+  })
+  assert.deepEqual(commissionBlobAuth({ COMMISSIONS_BLOB_READ_WRITE_TOKEN: 'private', BLOB_READ_WRITE_TOKEN: 'public' }), {
+    dedicated: { token: 'private' }, legacy: { token: 'public' },
+  })
+  assert.deepEqual(commissionBlobAuth({ COMMISSIONS_BLOB_READ_WRITE_TOKEN: '', BLOB_READ_WRITE_TOKEN: 'legacy' }), {
+    dedicated: null, legacy: { token: 'legacy' },
+  })
+  assert.deepEqual(commissionBlobAuth({ COMMISSIONS_BLOB_STORE_ID: 'store_private' }), { dedicated: null, legacy: null })
 })

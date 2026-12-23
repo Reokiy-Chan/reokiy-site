@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 
 import { createPortal } from 'react-dom'
 import { HandPalm, HandGrabbing, ArrowFatLinesUp, ArrowUp } from '@phosphor-icons/react'
 import { reducedMotion } from '../lib/motion'
-import { AGE_TTL, ageFresh } from '../lib/age'
+import { AGE_TTL, ageFresh, ageCookieScope } from '../lib/age'
 import { getLoad, onLoad } from '../mascot/progress'
 import { gagPose } from '../mascot/flags'
 import { holdPose, getClip } from '../mascot/director'
@@ -48,7 +48,7 @@ export function ageRemembered(): boolean {
 export function setAgeCookie() {
   let left = AGE_TTL
   try { const t = +(localStorage.getItem('rk-age') ?? 0); if (t) left = Math.max(1, AGE_TTL - (Date.now() - t)) } catch {} // restoring: keep the original expiry
-  try { document.cookie = 'rk_age=1; max-age=' + Math.ceil(left / 1000) + '; path=/; SameSite=Lax' + (process.env.NODE_ENV === 'production' ? '; Secure; Domain=.reokiy.com' : '') } catch {}
+  try { document.cookie = 'rk_age=1; max-age=' + Math.ceil(left / 1000) + '; path=/; SameSite=Lax' + ageCookieScope(location.hostname, location.protocol) } catch {}
 }
 
 function remember() {

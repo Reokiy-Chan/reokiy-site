@@ -98,3 +98,34 @@ test('payment DMs report the amount received and the unpaid balance', async () =
   assert.equal(final.fields?.find((f) => f.name === 'paid so far')?.value, '€115')
   assert.equal(final.fields?.find((f) => f.name === 'remaining balance')?.value, '€0')
 })
+
+test('cancellation records one event and queues one customer DM, including when retried', async () => {
+  const { store, listOrders, DEFAULT_CONFIG } = await load()
+  const { cancelAndNotify } = await import('./notify')
+  const { getOrder, latestOrder, Refused } = await import('./orders')
+  const { takeDms } = await import('./bot')
+  process.env.BOT_WAKE_URL = ''
+  const existing = (await listOrders()).find((o) => o.clientId === 'c')!
+  const order = { ...existing, id: 'cancel-1', clientId: 'cancel-client', status: 'new' }
+  await store.hset('orders', order.id, order)
+  const results = await Promise.all([cancelAndNotify(DEFAULT_CONFIG, order.id, 'owner'), cancelAndNotify(DEFAULT_CONFIG, order.id, 'owner')])
+  assert.equal(results.filter((r) => r.changed).length, 1)
+  const saved = (await getOrder(order.id))!
+  assert.equal(saved.status, 'cancelled')
+  assert.equal(saved.events.filter((e) => e.status === 'cancelled').length, 1)
+  assert.equal((await latestOrder(order.clientId))?.id, order.id)
+  const dms = await takeDms()
+  assert.equal(dms.length, 1)
+  assert.equal(dms[0].clientId, order.clientId)
+  assert.match(dms[0].embed?.title ?? '', /order cancelled/)
+  assert.match(dms[0].embed?.button?.url ?? '', /\?o=cancel-1$/)
+  const paidOrder = { ...order, id: 'cancel-2', payments: { ...order.payments, deposit: { ...order.payments.deposit, paid: true } } }
+  await store.hset('orders', paidOrder.id, paidOrder)
+  await assert.rejects(cancelAndNotify(DEFAULT_CONFIG, paidOrder.id, 'client'), Refused)
+  assert.equal(await store.llen('dmq'), 0)
+  const quoteOrder = { ...order, id: 'cancel-3', quote: { cents: 8000, state: 'sent' as const } }
+  await store.hset('orders', quoteOrder.id, quoteOrder)
+  assert.equal((await cancelAndNotify(DEFAULT_CONFIG, quoteOrder.id, 'quote', 8000)).changed, true)
+  assert.equal((await getOrder(quoteOrder.id))?.quote?.state, 'declined')
+  assert.match((await takeDms())[0].embed?.description ?? '', /declined the quote/)
+})

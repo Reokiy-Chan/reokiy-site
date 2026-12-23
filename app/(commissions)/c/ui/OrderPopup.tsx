@@ -224,7 +224,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
           {tab === 'pay' && (
             <>
               <h4>payments <small>{paid ? `${euro(paid)} of ${euro(o.totalCents)} paid` : 'nothing paid yet'}</small></h4>
-              {quoteWait && (
+              {quoteWait && !cancelled && (
                 <div className="methods">
                   <span className="kick">{o.quote ? 'her quote' : 'your quote'}</span>
                   {o.quote?.state === 'sent' ? (
@@ -243,13 +243,13 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
               <div className={`prow ${fx === 'stamp' ? 'hit' : ''}`}>
                 <div><b>deposit</b><small>{depPaid ? `paid${dep.paidAt ? ` ${day(dep.paidAt)}` : ''}${dep.method ? ` · ${dep.method}` : ''}` : 'half up front, it starts your order'}</small></div>
                 <span>{euro(dep.cents)}</span>
-                <em className={depPaid ? 'ok' : dep.claimed ? 'wait' : ''}>{depPaid ? 'paid' : dep.claimed ? 'checking' : quoteWait ? 'after acceptance' : 'to pay'}</em>
+                <em className={depPaid ? 'ok' : dep.claimed ? 'wait' : ''}>{depPaid ? 'paid' : cancelled ? 'cancelled' : dep.claimed ? 'checking' : quoteWait ? 'after acceptance' : 'to pay'}</em>
                 {depPaid && <span className="mini">paid ♡</span>}
               </div>
               <div className="prow">
                 <div><b>the rest</b><small>{restPaid ? `paid${rest.paidAt ? ` ${day(rest.paidAt)}` : ''}${rest.method ? ` · ${rest.method}` : ''}` : dep.paid ? 'when you love the preview' : 'after the deposit'}</small></div>
                 <span>{euro(rest.cents)}</span>
-                <em className={restPaid ? 'ok' : rest.claimed ? 'wait' : ''}>{restPaid ? 'paid' : rest.claimed ? 'checking' : 'later'}</em>
+                <em className={restPaid ? 'ok' : rest.claimed ? 'wait' : ''}>{restPaid ? 'paid' : cancelled ? 'cancelled' : rest.claimed ? 'checking' : 'later'}</em>
                 {restPaid && <span className="mini">paid ♡</span>}
               </div>
               </>}
@@ -265,7 +265,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
                   </div>
                   <button className="ghostb" disabled={busy || !!o.payments[target].claimed} onClick={async () => { const r = await post('paid', { which: target }); if (r.ok) { setPose('countCash'); say('i’ll check it ♡') } }}>{o.payments[target].claimed ? 'sent! she checks within a day ♡' : 'i’ve paid'}</button>
                 </div>
-              ) : !quoteWait && <p className="calm">{cancelled ? 'this order was cancelled.' : rest.paid ? 'all paid. thank you ♡' : 'all set for now. the rest comes when you love the preview.'}</p>}
+              ) : (cancelled || !quoteWait) && <p className="calm">{cancelled ? 'this order was cancelled.' : rest.paid ? 'all paid. thank you ♡' : 'all set for now. the rest comes when you love the preview.'}</p>}
               {err && <p className="calm">{err}</p>}
             </>
           )}

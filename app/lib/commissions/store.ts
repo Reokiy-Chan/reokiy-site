@@ -69,6 +69,23 @@ export const store = {
     if (USE_KV) { await (await getRedis()).rpush(PREFIX + key, JSON.stringify(value)); return }
     await serial(() => { const l = fsRead(key); fsWrite(key, [...(Array.isArray(l) ? l : []), value]) })
   },
+  /** Commit the cancellation and its customer DM together. A retried transaction sees the cancelled order. */
+  async recordCancellation(id: string, order: unknown, dm: unknown): Promise<boolean> {
+    if (USE_KV) {
+      const script = "local raw = redis.call('hget', KEYS[1], ARGV[1]); if not raw or cjson.decode(raw).status == 'cancelled' then return 0 end; redis.call('hset', KEYS[1], ARGV[1], ARGV[2]); redis.call('rpush', KEYS[2], ARGV[3]); return 1"
+      return !!(await (await getRedis()).eval(script, [PREFIX + 'orders', PREFIX + 'dmq'], [id, JSON.stringify(order), JSON.stringify(dm)]))
+    }
+    return serial(() => {
+      const orders = hash('orders')
+      const current = orders[id] as { status?: string } | undefined
+      if (!current || current.status === 'cancelled') return false
+      const queue = fsRead('dmq')
+      orders[id] = order
+      fsWrite('orders', orders)
+      fsWrite('dmq', [...(Array.isArray(queue) ? queue : []), dm])
+      return true
+    })
+  },
   /** takes up to n items off the front of a list (the bot's DM queue) */
   async lpop<T>(key: string, n: number): Promise<T[]> {
     if (USE_KV) {

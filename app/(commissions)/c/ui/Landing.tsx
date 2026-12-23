@@ -20,7 +20,7 @@ const STAGING: Pick<Avatar, 'tone' | 'pose' | 'line'>[] = [
 ]
 
 export type Mine = { id: string; number: number; unread: number }
-export default function Landing({ config: served, gated, client, draft, startOpen, estimates, gate, mine: mine0 }: { config: ShopConfig; gated: boolean; client: ClientInfo | null; draft: Draft; startOpen: boolean; estimates: Record<string, number>; gate: GateInfo; mine: Mine | null }) {
+export default function Landing({ config: served, gated, client, draft, startOpen, estimates, gate, mine: mine0, requestedOrderId }: { config: ShopConfig; gated: boolean; client: ClientInfo | null; draft: Draft; startOpen: boolean; estimates: Record<string, number>; gate: GateInfo; mine: Mine | null; requestedOrderId: string | null }) {
   const live = useLivePrices()
   const config = useMemo(() => (live ? { ...served, types: live.types, usage: live.usage, gallery: live.gallery, promos: live.promos } : served), [served, live])
   const offset = live?.offset ?? 0
@@ -48,17 +48,21 @@ export default function Landing({ config: served, gated, client, draft, startOpe
   const av: Avatar | undefined = avatars[chosen]
   // your order: a popup that pops out of the #number pill in the nav
   const [mine, setMine] = useState(mine0)
-  const [pop, setPop] = useState<{ open: boolean; from: DOMRect | null }>({ open: false, from: null })
-  const openOrder = (from: DOMRect | null) => { if (mine) setPop({ open: true, from }) }
-  const onRead = useCallback(() => setMine((m) => m && { ...m, unread: 0 }), [])
-  const auto = useRef(false)
+  const [pop, setPop] = useState<{ id: string | null; open: boolean; from: DOMRect | null }>({ id: null, open: false, from: null })
+  const openOrder = (from: DOMRect | null) => { if (mine) setPop({ id: mine.id, open: true, from }) }
+  const onRead = useCallback(() => setMine((m) => m?.id === pop.id ? { ...m, unread: 0 } : m), [pop.id])
+  const auto = useRef<string | null>(null)
   useEffect(() => {
-    const open = () => setPop({ open: true, from: null })
+    const open = () => { if (mine) setPop({ id: mine.id, open: true, from: null }) }
     const sent = (e: Event) => setMine({ ...(e as CustomEvent<{ id: string; number: number }>).detail, unread: 0 })
     window.addEventListener('ck:order', open); window.addEventListener('ck:sent', sent)
-    if (!gateOpen && !auto.current && mine0 && new URLSearchParams(location.search).has('o')) { auto.current = true; setTimeout(open, 1200) }
     return () => { window.removeEventListener('ck:order', open); window.removeEventListener('ck:sent', sent) }
-  }, [mine0, gateOpen])
+  }, [mine])
+  useEffect(() => {
+    if (gateOpen || !requestedOrderId || auto.current === requestedOrderId) return
+    const timer = setTimeout(() => { auto.current = requestedOrderId; setPop({ id: requestedOrderId, open: true, from: null }) }, 1200)
+    return () => clearTimeout(timer)
+  }, [gateOpen, requestedOrderId])
   // keep "your order" fresh without a reload: after sending, when you come back to the tab, and every 30 s while it is open
   const signedIn = !!client
   useEffect(() => {
@@ -69,20 +73,20 @@ export default function Landing({ config: served, gated, client, draft, startOpe
       fetch('/api/me', { cache: 'no-store' }).then((r) => r.json()).then((d: { me?: { orders: { id: string; number: number; news: number }[] } | null }) => {
         const o = d.me?.orders?.[0]
         if (stop || !o) return
-        setMine((m) => (m && m.id === o.id && m.number === o.number && m.unread === o.news ? m : { id: o.id, number: o.number, unread: m?.id === o.id && pop.open ? 0 : o.news }))
+        setMine((m) => (m && m.id === o.id && m.number === o.number && m.unread === o.news ? m : { id: o.id, number: o.number, unread: pop.id === o.id && pop.open ? 0 : o.news }))
       }).catch(() => {})
     }
     const t = setInterval(sync, 30_000)
     document.addEventListener('visibilitychange', sync)
     window.addEventListener('ck:sent', sync)
     return () => { stop = true; clearInterval(t); document.removeEventListener('visibilitychange', sync); window.removeEventListener('ck:sent', sync) }
-  }, [signedIn, pop.open])
+  }, [signedIn, pop.open, pop.id])
   return (
     <ProductsProvider value={products}>
       <ConfigProvider value={{ config, client, estimates, offset }}>
       <div inert={gateOpen || loaderUp}>
         <Shell name="studio" bar={(flip, light) => <TopBar hide={[...(avatars.length ? [] : ['models']), ...(reviews.length ? [] : ['reviews'])]} flip={flip} light={light} onOrder={openOrder} news={mine?.unread ?? 0} number={mine?.number} />}>
-          <OrderPopup id={mine?.id ?? null} open={pop.open} from={pop.from} onClose={() => setPop((p) => ({ ...p, open: false }))} onRead={onRead} />
+          <OrderPopup id={pop.id} open={pop.open} from={pop.from} onClose={() => setPop((p) => ({ ...p, open: false }))} onRead={onRead} />
           <Hero products={products} />
           {avatars.length > 0 && <Models avatars={avatars} chosen={chosen} onChoose={choose} />}
           <Flow avatar={av} onJoin={onJoin} />

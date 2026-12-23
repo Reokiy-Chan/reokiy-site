@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { gate } from '@/app/lib/admin-guard'
 import { getSession } from '@/app/lib/auth'
+import { commissionBlobAuth } from '@/app/lib/commissions/blob-auth'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -49,6 +50,14 @@ const CHECKS: Omit<EnvVar, 'set'>[] = [
     effect: 'Image uploads are returned as inline base64 — they work but are not persisted to Blob storage.',
     group: 'blob',
   },
+  {
+    key: 'COMMISSIONS_BLOB_STORE_ID',
+    severity: 'critical',
+    label: 'Private commission Blob credentials',
+    effect: 'Commission reference, preview and delivery uploads require a connected private Blob store with OIDC or a read/write token.',
+    group: 'blob',
+    aliases: ['COMMISSIONS_BLOB_READ_WRITE_TOKEN', 'BLOB_STORE_ID', 'BLOB_READ_WRITE_TOKEN'],
+  },
   // ── Captcha ───────────────────────────────────────────────────
   {
     key: 'NEXT_PUBLIC_CF_TURNSTILE_SITE_KEY',
@@ -82,9 +91,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ vars: [] })
   }
 
+  const commissionStorage = commissionBlobAuth()
+  const commissionStorageSet = process.env.COMMISSIONS_BLOB_STORE_ID?.trim()
+    ? !!commissionStorage.dedicated
+    : !!(commissionStorage.dedicated || commissionStorage.legacy)
   const vars: EnvVar[] = CHECKS.map(c => ({
     ...c,
-    set: !!(process.env[c.key] || c.aliases?.some(a => process.env[a])),
+    set: c.key === 'COMMISSIONS_BLOB_STORE_ID' ? commissionStorageSet : !!(process.env[c.key]?.trim() || c.aliases?.some(a => process.env[a]?.trim())),
   }))
 
   return NextResponse.json({ vars })

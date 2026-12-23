@@ -1,8 +1,10 @@
 import type { Redis as RedisType } from '@upstash/redis'
 
 // Accept both Upstash-native names and the names Vercel KV integration injects.
-const REST_URL   = process.env.UPSTASH_REDIS_REST_URL   ?? process.env.KV_REST_API_URL
-const REST_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN
+const upstashUrl = process.env.UPSTASH_REDIS_REST_URL?.trim()
+const upstashToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim()
+const REST_URL = upstashUrl && upstashToken ? upstashUrl : process.env.KV_REST_API_URL?.trim()
+const REST_TOKEN = upstashUrl && upstashToken ? upstashToken : process.env.KV_REST_API_TOKEN?.trim()
 
 export const USE_KV = !!(REST_URL && REST_TOKEN)
 
