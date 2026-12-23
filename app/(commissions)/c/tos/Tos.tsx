@@ -147,7 +147,7 @@ export default function Tos({ tos, license, fromOrder, embed = false }: { tos: s
         <header className="thead">
           <span className="kick">the small print, made big</span>
           <h1 className="sh2">the rules</h1>
-          <p>read it once and order calmly. it&apos;s short, i promise.</p>
+          <p>please read the commission rules, asset permissions and usage terms before placing your order.</p>
         </header>
 
         {total === 0 ? (

@@ -53,7 +53,7 @@ export default function ContentPane({ cfg, saved, toast }: { cfg: ShopConfig; sa
         {page && (
           <div className="md-edit">
             <textarea value={page === 'tos' ? tos : lic} rows={14} maxLength={20000} onChange={(e) => (page === 'tos' ? setTos(e.target.value) : setLic(e.target.value))} placeholder={'## a heading\n- a list item, with **bold** and a [link](https://example.com)'} aria-label={page === 'tos' ? 'terms' : 'model license'} />
-            <small className="hint">## headings, - lists, **bold** and [links](https://…). the page keeps your order. the license shows as the last part of the terms page, at /c/tos#license.</small>
+            <small className="hint">## headings, - lists, **bold** and [links](https://…). edit the complete commission terms here. the model license appears last, at /c/tos#license.</small>
             <div className="acts">
               <Save dirty={page === 'tos' ? tosDirty : licDirty} busy={busy} onClick={() => save(page === 'tos' ? { tos } : { license: lic }, page === 'tos' ? 'terms saved ♡' : 'license saved ♡')} />
               <a className="add" href="/c/tos" target="_blank" rel="noreferrer">open the page</a>

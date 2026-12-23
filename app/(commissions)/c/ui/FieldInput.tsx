@@ -56,6 +56,7 @@ export default function FieldInput({ field: f, value: v, onChange, readOnly = fa
     const cur = text(v)
     body = (
       <div className={f.look === 'tall' ? 'seg tall' : 'seg'}>
+        {f.id === 'license' && cur === 'creator' && !(f.options ?? []).some((o) => o.id === cur) && <button disabled className="on"><b>creator</b><small>existing license</small></button>}
         {none && <button disabled={ro} className={!cur ? 'on' : ''} onClick={() => onChange('')}>no, just send it</button>}
         {(f.options ?? []).map((o) => (
           <button key={o.id} disabled={ro} className={cur === o.id ? 'on' : ''} onClick={() => onChange(o.id)}>

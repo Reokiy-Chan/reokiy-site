@@ -1,4 +1,6 @@
 import type { Field, Opt, ShopConfig, Status, Step, TypeConfig } from './types'
+import { COMMISSION_CONTENT_VERSION, COMMISSION_FAQ, COMMISSION_MODEL_LICENSE, COMMISSION_TERMS } from './policy'
+import { AVATAR_PUBLIC_DAYS } from './deadlines'
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 const opt = (label: string, extra: Partial<Opt> = {}): Opt => ({ id: slug(label), label, ...extra })
@@ -8,9 +10,8 @@ const CAST: [string, string][] = [['reokiy', '#f0a0b8'], ['airi', '#f2c879'], ['
 const SLOTS = ['fri 20:00', 'sat 15:00', 'sat 21:00', 'sun 18:00'].map((s) => opt(s))
 const MODEL_OPTS: [string, number][] = [['toggles / outfit swap', 1500], ['physbones tuning', 1000], ['face tracking', 2500]]
 const LICENSES = [
-  { id: 'personal', label: 'personal', sub: 'wear it, no sharing' },
-  { id: 'creator', label: 'creator', sub: '+ streams and content' },
-  { id: 'commercial', label: 'commercial', sub: '+ paid work, never resell' },
+  { id: 'personal', label: 'personal', sub: 'private use with friends' },
+  { id: 'commercial', label: 'commercial', sub: 'public content, including monetized content' },
 ]
 
 const shoot = (unit: string, included: number, step: number, max: number, eachCents: number): Step => ({
@@ -63,12 +64,12 @@ const model: Field[] = [
   { id: 'opts', kind: 'multi', label: 'options', look: 'grid2', options: MODEL_OPTS.map(([n, c]) => opt(n, { priceCents: c })) },
   { id: 'assets', kind: 'links', label: 'assets', hint: 'booth only', accept: ['booth'], boothPriced: true },
   { id: 'files', kind: 'link', label: 'your files', hint: 'drive or mega link to the unitypackage', accept: ['drive', 'mega'] },
-  { id: 'license', kind: 'choice', label: 'license', look: 'tall', options: LICENSES.map((l) => opt(l.label, { sub: l.sub })) },
+  { id: 'license', kind: 'choice', label: 'license', required: true, look: 'tall', options: LICENSES.map((l) => opt(l.label, { sub: l.sub })) },
 ]
 
 const types: TypeConfig[] = [
   { key: 'photo', name: 'photo set', pricing: 'fixed', baseCents: 2500, time: 'about a week', steps: [shoot('photos', 5, 1, 20, 300)], extras: extras(1500, ['second outfit', 800], ['raw files', 600]), roundCents: 800, rights: { usage: true, license: false } },
-  { key: 'edit', name: 'custom avatar', pricing: 'quote', baseCents: 4000, time: 'about 5 days', steps: [{ id: 'model', title: 'the model', fields: model }], extras: avatarExtras(1500), roundCents: 800, rights: { usage: false, license: true } },
+  { key: 'edit', name: 'custom avatar', pricing: 'quote', baseCents: 4000, time: `about ${AVATAR_PUBLIC_DAYS} days`, steps: [{ id: 'model', title: 'the model', fields: model }], extras: avatarExtras(1500), roundCents: 800, rights: { usage: false, license: true } },
   { key: 'video', name: 'custom video', pricing: 'fixed', baseCents: 6000, time: '2 to 3 weeks', steps: [shoot('seconds', 15, 15, 60, 1500)], extras: extras(2500, ['a second cut', 1000], ['project files', 1200]), roundCents: 800, rights: { usage: true, license: false } },
 ]
 
@@ -85,6 +86,7 @@ export const CANCELLED: Status = { id: 'cancelled', label: 'cancelled', client: 
 const priced = (rows: [string, number][]): Opt[] => rows.map(([n, c]) => opt(n, { priceCents: c }))
 
 export const DEFAULT_CONFIG: ShopConfig = {
+  contentVersion: COMMISSION_CONTENT_VERSION,
   types,
   statuses: [...STATUSES.map(([label, act, client]) => ({ id: slug(label), label, client, act, active: label !== 'delivered', finished: label === 'delivered' })), CANCELLED],
   usage: priced([['personal', 0], ['socials', 0], ['commercial', 2000]]),
@@ -93,7 +95,7 @@ export const DEFAULT_CONFIG: ShopConfig = {
   capacity: { max: 5, perClient: 2, autoClose: true, open: true, estimate: 'auto' },
   payMethods: [],
   jpyToEur: 0.0062,
-  faq: [],
-  tos: '50% up front, no reselling, credit her.',
-  license: '',
+  faq: COMMISSION_FAQ,
+  tos: COMMISSION_TERMS,
+  license: COMMISSION_MODEL_LICENSE,
 }

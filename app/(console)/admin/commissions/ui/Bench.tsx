@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { usePoll } from '../../ui/usePoll'
 import { useShell } from '../../ui/Shell'
 import { IMAGE_UPLOAD_BUDGET, shrinkImage } from '@/app/lib/commissions/shrink-image'
+import { avatarDeadlines, AVATAR_INTERNAL_DAYS, AVATAR_PUBLIC_DAYS } from '@/app/lib/commissions/deadlines'
 import FactValue from './FactValue'
 import { tint } from './Line'
 import { API, ago, call, clock, day, eur, facts, lastNews, refUrl, stage, tag, typeName, ROUNDS_INCLUDED, type BoardOrder, type Detail, type Order, type Res, type ShopConfig } from './lib'
@@ -205,6 +206,7 @@ export default function Bench({ o, cfg, done, changed }: {
   ][st.step]
 
   const rows = facts(o, cfg)
+  const deadlines = avatarDeadlines(o)
   const refs = o.draft.refs
   const pick = (t: Tool) => { setMenu(false); setForce(false); setTool(t) }
   return (
@@ -216,6 +218,10 @@ export default function Bench({ o, cfg, done, changed }: {
             <q>{o.draft.idea || 'no words, only references'}</q>
             <dl>
               {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd><FactValue v={v} /></dd></div>)}
+              {o.type === 'edit' && o.status !== 'cancelled' && !finished && <>
+                <div><dt>internal target</dt><dd>{deadlines ? day(deadlines.internal) : `${AVATAR_INTERNAL_DAYS} days after deposit`}</dd></div>
+                <div><dt>customer estimate</dt><dd>{deadlines ? day(deadlines.customer) : `${AVATAR_PUBLIC_DAYS} days after deposit`}</dd></div>
+              </>}
               <div><dt>total</dt><dd><details><summary>{st.step === 0 ? (o.quote ? `your price: ${eur(o.quote.cents)}` : 'you decide') : eur(o.totalCents)}</summary>{o.lines.map((l, i) => <span key={i} className="ln">{l.label}<b>{eur(l.cents)}</b></span>)}</details></dd></div>
               {o.note && <div><dt>your note</dt><dd>{o.note}</dd></div>}
             </dl>

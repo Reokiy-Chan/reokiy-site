@@ -12,7 +12,7 @@ const photo = (o: Partial<Draft> = {}): Draft => ({ ...base, type: 'photo', idea
 const BOOTH = 'https://booth.pm/ja/items/4410023'
 const edit = (o: Partial<Draft> = {}): Draft => ({
   ...base, type: 'edit', idea: `swap the hoodie ${BOOTH}`,
-  values: { base: 'https://booth.pm/ja/items/5123877', opts: ['face-tracking', 'toggles-outfit-swap'] }, ...o,
+  values: { base: 'https://booth.pm/ja/items/5123877', opts: ['face-tracking', 'toggles-outfit-swap'], license: 'personal' }, ...o,
 })
 
 test('photo set totals match the mockup', () => {
@@ -35,6 +35,9 @@ test('client prices in values are ignored', () => {
 test('validateDraft', () => {
   assert.deepStrictEqual(validateDraft(cfg, photo()), { ok: true })
   assert.deepStrictEqual(validateDraft(cfg, edit({ rights: { ...base.rights, usage: 'commercial' } })), { ok: true })
+  assert.deepStrictEqual(validateDraft(cfg, edit({ values: { base: BOOTH, license: 'commercial' } })), { ok: true })
+  assert.strictEqual(validateDraft(cfg, edit({ values: { base: BOOTH, license: 'creator' } })).ok, false)
+  assert.strictEqual(validateDraft(cfg, edit({ values: { base: BOOTH } })).ok, false)
   assert.strictEqual(validateDraft(cfg, photo({ values: { format: ['5:4'] } })).ok, false)
   assert.strictEqual(validateDraft(cfg, photo({ values: { qty: 21 } })).ok, false)
   assert.strictEqual(validateDraft(cfg, photo({ values: { qty: 4 } })).ok, false)

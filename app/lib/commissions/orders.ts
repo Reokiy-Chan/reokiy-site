@@ -6,6 +6,7 @@ import { totalCents, validateDraft } from './price'
 import { claimRefs } from './files'
 import { getCode, getCodeByString } from '../codes'
 import type { Draft, ShopConfig } from './types'
+import { avatarDeadlines } from './deadlines'
 
 export type { Ev, Msg, Order }
 export const ROUNDS_INCLUDED = 2
@@ -94,7 +95,8 @@ export async function editOrder(cfg: ShopConfig, id: string, draft: Draft): Prom
   const locked = (o: Order) => o.status !== cfg.statuses[0]?.id || o.payments.deposit.paid || !!o.payments.deposit.claimed || o.quote?.state === 'accepted'
   if (locked(cur)) return { ok: false, error: 'it is locked now, ask her in the chat' }
   const next: Draft = { ...draft, type: cur.type, code: cur.draft.code }
-  const v = validateDraft(cfg, next)
+  const legacyLicense = cur.type === 'edit' && next.values.license === cur.draft.values.license && (next.values.license === 'creator' || !next.values.license)
+  const v = validateDraft(cfg, legacyLicense ? { ...next, values: { ...next.values, license: 'personal' } } : next)
   if (!v.ok) return { ok: false, error: v.error }
   const lines = await priceDraft(cfg, next)
   const own = new Set(cur.draft.refs)
@@ -129,6 +131,7 @@ export async function orderView(cfg: ShopConfig, o: Order) {
     order: { ...(o.quote?.state === 'sent' ? quotedTotal(o, o.quote.cents) : o), delivery: undefined },
     spot: at >= 0 ? at + 1 : null,
     eta: at >= 0 ? estimateDays(cfg, orders, o.type, at) : null,
+    customerDeadline: avatarDeadlines(o)?.customer ?? null,
     delivery: code ? { code: code.code, redeemed: !!o.delivery?.redeemedAt, reward: o.delivery?.redeemedAt ? { type: code.rewardType, content: code.rewardContent, title: code.rewardTitle ?? '' } : null } : null,
   }
 }

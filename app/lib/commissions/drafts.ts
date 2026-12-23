@@ -29,7 +29,11 @@ export function cleanDraft(raw: unknown): Draft | null {
 }
 
 export async function getDraft(clientId: string): Promise<Draft> {
-  return (await store.hget<{ draft: Draft }>(KEY, clientId))?.draft ?? emptyDraft()
+  const draft = (await store.hget<{ draft: Draft }>(KEY, clientId))?.draft ?? emptyDraft()
+  if (draft.type !== 'edit' || draft.values.license !== 'creator') return draft
+  const values = { ...draft.values }
+  delete values.license
+  return { ...draft, values, terms: false }
 }
 export async function saveDraft(clientId: string, draft: Draft): Promise<void> {
   await store.hset(KEY, clientId, { draft, updatedAt: Date.now() })

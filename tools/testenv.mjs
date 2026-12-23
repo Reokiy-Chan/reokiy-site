@@ -129,7 +129,7 @@ async function seed() {
   for (const [id, name, d] of [
     ['test-mochi', 'mochi.vr', draft('photo', 'a beach photo set at sunset', { photos: 5 })],
     ['test-luna', 'luna', draft('video', 'a short dance video', { seconds: 30 })],
-    ['test-kai', 'kai_vrc', draft('edit', 'custom avatar from a booth base', { base: 'https://booth.pm/en/items/1234567' })],
+    ['test-kai', 'kai_vrc', draft('edit', 'custom avatar from a booth base', { base: 'https://booth.pm/en/items/1234567', license: 'personal' })],
   ]) {
     const c = await client(id, name)
     const r = await cl(c, '/api/c/order', 'POST', d)

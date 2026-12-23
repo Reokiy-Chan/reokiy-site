@@ -70,13 +70,13 @@ export function dmEmbed(o: Order, n: { title: string; body: string; dm?: string;
 /** sent right after an order is placed */
 export function welcomeEmbed(o: Order, p: { ahead: number; estimate: number }): DmEmbed {
   const spot = p.ahead === 0 ? 'you are next in line' : `${p.ahead} ${p.ahead === 1 ? 'order' : 'orders'} ahead of you`
-  const quote = o.status !== undefined && o.totalCents === 0
+  const quote = o.type === 'edit' && o.quote?.state !== 'accepted'
   return {
     banner: 'welcome', author: 'reokiy commissions',
     title: `${tag(o)} · you are in ♡`,
     description: `thank you for your order! i will message you here every time something changes: her price, payments, previews and delivery.\nyou can write to her anytime with the /message command in this chat.`,
     color: PINK,
-    fields: [{ name: 'your spot', value: spot, inline: true }, { name: 'about', value: p.estimate ? `${p.estimate} days` : 'she will tell you', inline: true }, ...(quote ? [{ name: 'next', value: 'she sends you a price first', inline: false }] : [])],
+    fields: quote ? [{ name: 'next', value: 'she sends you a price first', inline: true }, { name: 'estimated turnaround', value: `${p.estimate} days after deposit`, inline: true }] : [{ name: 'your spot', value: spot, inline: true }, { name: 'about', value: p.estimate ? `${p.estimate} days` : 'she will tell you', inline: true }],
     footer: 'reokiy commissions',
     button: { label: 'open your order', url: link(o) },
   }

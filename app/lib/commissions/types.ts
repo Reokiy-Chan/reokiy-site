@@ -64,6 +64,7 @@ export type Collab = { name: string; for: string; kind: string; days: number; ab
 /** what a client said (when: yyyy-mm-dd or '') */
 export type Review = { who: string; what: string; when: string; text: string; hearts: number; shown: boolean }
 export type ShopConfig = {
+  contentVersion?: number
   collabs?: Collab[]
   reviews?: Review[]
   promos?: Promo[]
