@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { usePoll } from '../../ui/usePoll'
 import { useShell } from '../../ui/Shell'
+import { IMAGE_UPLOAD_BUDGET, shrinkImage } from '@/app/lib/commissions/shrink-image'
 import FactValue from './FactValue'
 import { tint } from './Line'
 import { API, ago, call, clock, day, eur, facts, lastNews, refUrl, stage, tag, typeName, ROUNDS_INCLUDED, type BoardOrder, type Detail, type Order, type Res, type ShopConfig } from './lib'
@@ -79,10 +80,24 @@ export default function Bench({ o, cfg, done, changed }: {
     if (!list.length) return
     if (list.length > 6) return setErr('up to 6 images at a time')
     if (list.some((f) => !/^image\/(jpeg|png|webp)$/.test(f.type))) return setErr('jpg, png or webp')
-    if (list.some((f) => f.size > 4 * MB)) return setErr('up to 4 MB each, shrink the big ones first')
     setErr(''); pics.forEach((x) => URL.revokeObjectURL(x.url)); setPics(list.map((f) => ({ f, url: URL.createObjectURL(f) })))
   }
-  const show = () => { const f = new FormData(); f.append('op', 'preview'); pics.forEach((x) => f.append('files', x.f)); step(f, 'sent', `${who} is looking at it ♡`) }
+  const show = async () => {
+    if (busy || !pics.length) return
+    setBusy(true); setErr('')
+    const form = new FormData(); form.append('op', 'preview')
+    const needsShrink = pics.reduce((total, x) => total + x.f.size, 0) > IMAGE_UPLOAD_BUDGET
+    let total = 0
+    try {
+      for (const { f } of pics) {
+        const image = needsShrink ? await shrinkImage(f, Math.floor(IMAGE_UPLOAD_BUDGET / pics.length)) : f
+        total += image.size
+        form.append('files', image, image === f ? f.name : 'preview.jpg')
+      }
+    } finally { setBusy(false) }
+    if (total > IMAGE_UPLOAD_BUDGET) return setErr('these images are too large together, choose smaller previews')
+    await step(form, 'sent', `${who} is looking at it ♡`)
+  }
   const deliver = (e: FormEvent) => {
     e.preventDefault()
     if (!a.trim() && !file) return setErr('paste the link, or attach a file')

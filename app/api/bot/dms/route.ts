@@ -8,7 +8,7 @@ const no = (a: boolean | null) => NextResponse.json({ error: a === null ? 'bot n
 
 /** the bot asks for the DMs waiting (it takes them off the queue); asking also counts as a beat */
 export async function POST(req: NextRequest) {
-  const a = botAuth(req)
+  const a = await botAuth(req)
   if (a !== true) return no(a)
   const b = await req.json().catch(() => null)
   await beat()

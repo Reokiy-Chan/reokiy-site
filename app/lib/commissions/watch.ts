@@ -2,6 +2,7 @@
 // and sends what comes back), so the accounts and channels are set in the admin and nothing about them lives on the bot machine.
 // Bluesky: the public API. Fansly: its public (unofficial) API, may break. X has no free API: it needs an RSS feed URL (a bridge or a Nitter-style host).
 import { store } from './store'
+import { scheduleBotWake } from './bot-wake'
 
 export type WatchPlatform = 'bluesky' | 'x' | 'fansly'
 export type WatchSource = { platform: WatchPlatform; enabled: boolean; handle: string; feed: string; channelId: string; message: string; /** bluesky and fansly only: DM the owner to put the link on X (X cannot be read) */ dmX: boolean }
@@ -146,6 +147,7 @@ export async function queueTest(platform: WatchPlatform): Promise<string | null>
   const post = { id: 'test', url: 'https://reokiy.com', text: 'this is a test, nothing was posted ♡', at: Date.now() }
   await store.rpush('watch-out', { ...alertOf(s, post), test: true } satisfies Alert)
   await reminder(s, post, true)
+  scheduleBotWake()
   return null
 }
 export const takeQueued = () => store.lpop<Alert>('watch-out', 10)

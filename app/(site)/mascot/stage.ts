@@ -185,6 +185,20 @@ function stashRest(r: import('three').Object3D) {
   r.userData.rest = m
 }
 
+/** Restore a clone to the model's captured rest pose before creating its own animation state. */
+function restoreRest(r: import('three').Object3D) {
+  const rest = r.userData.rest as Record<string, number[]> | undefined
+  if (rest) r.traverse((o) => {
+    const v = rest[o.name]
+    if (v && (o as import('three').Bone).isBone) {
+      o.position.fromArray(v, 0)
+      o.quaternion.fromArray(v, 3)
+      o.scale.fromArray(v, 7)
+    }
+  })
+  r.updateMatrixWorld(true)
+}
+
 /** The mini chibi in the #avatars sheet: its canvas box against the 64x84 capsule (.cb), and the chibi proportions. */
 const MINI = { w: 170, h: 200, left: -53, top: -80, seat: 58, crown: -16 } // seat / crown: capsule px where her hips and the top of her head go
 const CHIBI = { spine: 0.86, head: 2, leg: 0.72 } // effective scale of the torso, the head and the legs
@@ -464,6 +478,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
       const f = sh[shot as keyof typeof sh] ?? sh.full
       const d = (f.vh * k) / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2))
       camera.position.set(0, f.cy, d)
+      camera.up.set(0, 1, 0)
       camera.lookAt(0, f.cy, 0)
     }
     const SHOTS = shotsOf() // filled in place when another model is swapped in (its height differs)
@@ -914,7 +929,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
 
   // The twin: a clone of her (shared geometry, materials and textures) on a second canvas and renderer, for gag slots
   // marked data-twin. Built in idle time after she is ready, so a gag never waits on a shader compile.
-  type Twin = { r: import('three').WebGLRenderer; c: HTMLCanvasElement; root: import('three').Object3D; life: ReturnType<typeof createLife>; hair: ReturnType<typeof createHair> | null; ready: boolean; at: HTMLElement | null; key: string; last: number; models: Map<string, TwinModel>; making: Set<string> }
+  type Twin = { r: import('three').WebGLRenderer; c: HTMLCanvasElement; root: import('three').Object3D; life: ReturnType<typeof createLife>; hair: ReturnType<typeof createHair> | null; shots: ShotSet; ready: boolean; at: HTMLElement | null; key: string; last: number; models: Map<string, TwinModel>; making: Set<string> }
   let twin: Twin | null = null
   let twinMs = 0
   // one twin canvas serves every gag/collab slot, so it goes where the eyes are: the twin slot with the most visible area wins
@@ -964,8 +979,9 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
     r.debug.checkShaderErrors = process.env.NODE_ENV !== 'production'
     const troot = clone(mainRoot) // her own model: `uploaded` below is its texture set
     shareSkeletons(troot)
+    restoreRest(troot)
     troot.visible = false // in the scene graph only around its own renders (a hidden object still costs a matrix update per render)
-    const t: Twin = { r, c, root: troot, life: createLife(troot, { reduced }), hair: null, ready: false, at: null, key: '', last: 0, models: new Map(), making: new Set() }
+    const t: Twin = { r, c, root: troot, life: createLife(troot, { reduced }), hair: null, shots: shotsFor(new THREE.Box3().setFromObject(troot)), ready: false, at: null, key: '', last: 0, models: new Map(), making: new Set() }
     twin = t
     if (!reduced) {
       t.hair = createHair(troot, physJson, {})
@@ -1024,8 +1040,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
       const troot = clone(src.root)
       shareSkeletons(troot)
       // back to the rest pose captured at load (the source may be mid-animation); then its own life
-      const rest = src.root.userData.rest as Record<string, number[]> | undefined
-      if (rest) troot.traverse((o) => { const v = rest[o.name]; if (v && (o as import('three').Bone).isBone) { o.position.fromArray(v, 0); o.quaternion.fromArray(v, 3); o.scale.fromArray(v, 7) } })
+      restoreRest(troot)
       troot.visible = false
       troot.updateMatrixWorld(true)
       const shots = shotsFor(new THREE.Box3().setFromObject(troot))
@@ -1117,8 +1132,19 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
     life.update(dtTwin, pointer)
     hr?.update(dtTwin)
     t.last = now
-    if (tm) twinFrame(tm.shots, el.dataset.shot, k)
-    else frameShot(el.dataset.shot, k)
+    twinFrame(tm?.shots ?? t.shots, el.dataset.shot, k)
+    if (el.id === 'pfhang' && getTwinPose() === 'hangNav') {
+      // The midpoint of her hands stays attached to the handle at the top of the slot as she sways.
+      const left = humanBone(tr, 'LeftMiddleProximal') ?? humanBone(tr, 'LeftHand')
+      const right = humanBone(tr, 'RightMiddleProximal') ?? humanBone(tr, 'RightHand')
+      if (left && right) {
+        const hands = left.getWorldPosition(new THREE.Vector3()).add(right.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5)
+        const d = camera.position.z
+        const cy = hands.y - (d - hands.z) * Math.tan(THREE.MathUtils.degToRad(FOV / 2)) / k
+        camera.position.set(hands.x, cy, d)
+        camera.lookAt(hands.x, cy, 0)
+      }
+    }
     camera.aspect = cw / ch
     camera.updateProjectionMatrix()
     const rv = root.visible
@@ -1152,9 +1178,7 @@ async function run(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite?: b
     // no inverted-hull outlines at this size: half the draw calls of a mini frame for a line under a pixel wide
     r.traverse((o) => { if (o.name.endsWith(':outline')) o.visible = false })
     // back to the rest pose captured at load: the model is mid-animation right now
-    const rest = src.root.userData.rest as Record<string, number[]> | undefined
-    if (rest) r.traverse((o) => { const v = rest[o.name]; if (v && (o as import('three').Bone).isBone) { o.position.fromArray(v, 0); o.quaternion.fromArray(v, 3); o.scale.fromArray(v, 7) } })
-    r.updateMatrixWorld(true)
+    restoreRest(r)
     const head = humanBone(r, 'Head')
     const hips = humanBone(r, 'Hips')
     if (!head || !hips) {

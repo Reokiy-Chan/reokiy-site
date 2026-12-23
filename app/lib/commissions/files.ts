@@ -3,26 +3,41 @@ import { randomUUID } from 'crypto'
 import { readFile, writeFile, mkdir, unlink } from 'fs/promises'
 import { store } from './store'
 import { LOGO_PNG, GLYPHS } from './wm-assets'
+import { USE_KV } from '../redis'
 
 /** private files: Vercel Blob (access private) in production, data/commissions/files/ without a token */
-export type FileMeta = { id: string; clientId: string; orderId?: string; kind: 'ref' | 'preview' | 'file'; contentType: string; size: number; at: number; blob?: string; wm?: number /* previews only: the round it was watermarked for */ }
+export type FileMeta = { id: string; clientId: string; orderId?: string; kind: 'ref' | 'preview' | 'file'; contentType: string; size: number; at: number; blob?: string; commissionStore?: boolean; wm?: number /* previews only: the round it was watermarked for */ }
 export type Owner = { orderId?: string; clientId: string; kind?: FileMeta['kind'] }
 
 const DIR = path.join(/* turbopackIgnore: true */ process.cwd(), 'data', 'commissions', 'files')
 const onDisk = (id: string) => path.join(/* turbopackIgnore: true */ DIR, id)
+const privateToken = () => process.env.COMMISSIONS_BLOB_READ_WRITE_TOKEN ?? process.env.BLOB_READ_WRITE_TOKEN
+const tokensFor = (meta: FileMeta) => {
+  const token = privateToken()
+  const legacy = process.env.BLOB_READ_WRITE_TOKEN
+  return !meta.commissionStore && legacy && legacy !== token ? [token, legacy] : [token]
+}
 
 export async function putPrivate(buf: Buffer, contentType: string, owner: Owner, wm?: number): Promise<string> {
   if (owner.kind === 'preview' && !wm) throw new Error('previews are stored through putPreview, watermarked')
   const id = randomUUID()
   const meta: FileMeta = { id, clientId: owner.clientId, orderId: owner.orderId, kind: owner.kind ?? 'file', contentType, size: buf.length, at: Date.now(), ...(wm ? { wm } : {}) }
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
+  const token = privateToken()
+  if (process.env.VERCEL && (!token || !USE_KV)) throw new Error('commission storage is not configured')
+  if (token) {
     const { put } = await import('@vercel/blob')
-    meta.blob = (await put(`commissions/${id}`, buf, { access: 'private', contentType, addRandomSuffix: true })).url
+    meta.blob = (await put(`commissions/${id}`, buf, { access: 'private', contentType, addRandomSuffix: true, token })).url
+    meta.commissionStore = !!process.env.COMMISSIONS_BLOB_READ_WRITE_TOKEN
   } else {
     await mkdir(DIR, { recursive: true })
     await writeFile(onDisk(id), buf)
   }
-  await store.hset('files', id, meta)
+  try { await store.hset('files', id, meta) }
+  catch (error) {
+    if (meta.blob) { const { del } = await import('@vercel/blob'); await del(meta.blob, { token }).catch(() => {}) }
+    else await unlink(onDisk(id)).catch(() => {})
+    throw error
+  }
   return id
 }
 
@@ -37,15 +52,23 @@ export const fileMeta = (id: string) => store.hget<FileMeta>('files', id)
 export async function readPrivate(meta: FileMeta): Promise<ReadableStream<Uint8Array> | Buffer | null> {
   if (meta.blob) {
     const { get } = await import('@vercel/blob')
-    const r = await get(meta.blob, { access: 'private' })
-    return r?.statusCode === 200 ? r.stream : null
+    for (const token of tokensFor(meta)) {
+      const r = await get(meta.blob, { access: 'private', token }).catch(() => null)
+      if (r?.statusCode === 200) return r.stream
+    }
+    return null
   }
   return readFile(onDisk(meta.id)).catch(() => null)
 }
 
 export async function removePrivate(meta: FileMeta): Promise<void> {
   await store.hdel('files', meta.id)
-  if (meta.blob) { const { del } = await import('@vercel/blob'); await del(meta.blob).catch(() => {}) }
+  if (meta.blob) {
+    const { del } = await import('@vercel/blob')
+    for (const token of tokensFor(meta)) {
+      if (await del(meta.blob, { token }).then(() => true, () => false)) break
+    }
+  }
   else await unlink(onDisk(meta.id)).catch(() => {})
 }
 

@@ -7,7 +7,7 @@ export const runtime = 'nodejs'
 
 /** the bot asks (about once a minute) what to announce: new posts on her accounts, plus the tests the admin asked for */
 export async function POST(req: NextRequest) {
-  const a = botAuth(req)
+  const a = await botAuth(req)
   if (a !== true) return NextResponse.json({ error: a === null ? 'bot not configured' : 'unauthorized' }, { status: a === null ? 503 : 401 })
   await beat()
   const [queued, fresh] = await Promise.all([takeQueued(), pollWatch().catch(() => [])])

@@ -3,6 +3,7 @@ import { store } from '@/app/lib/commissions/store'
 import { listOrders } from '@/app/lib/commissions/orders'
 import { leaveWaitlist } from '@/app/lib/commissions/queue'
 import { listPush, sendPush, removePush } from '@/app/lib/commissions/notify'
+import { scheduleBotWake } from '@/app/lib/commissions/bot-wake'
 import { guard, audit, send, bad } from '../guard'
 
 export const dynamic = 'force-dynamic'
@@ -40,6 +41,7 @@ export async function POST(req: NextRequest) {
     for (const sub of await listPush(id)) if ((await sendPush(sub, { title: 'reokiy commissions', body: text, url: '/c' })) === 'gone') await removePush(id, sub.endpoint)
     await store.rpush('dmq', { clientId: id, text: `reokiy commissions: ${text}` })
   }
+  if (ids.length) scheduleBotWake()
   await audit(s, 'commission.waitlist', `${ids.length} clients`, 'notified: open')
   return send({ ok: true, notified: ids.length })
 }

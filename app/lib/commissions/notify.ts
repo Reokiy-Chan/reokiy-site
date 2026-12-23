@@ -2,6 +2,7 @@ import { store } from './store'
 import { patchOrder, withEvent, type Order } from './orders'
 import { pushConfigured, validSub, type PushSub } from '../fansly-push'
 import { dmEmbed, welcomeEmbed, ownerEmbed, type DmEmbed } from './embeds'
+import { scheduleBotWake } from './bot-wake'
 
 export { validSub, type PushSub }
 const MAX_SUBS = 5 // devices per client
@@ -35,11 +36,14 @@ export async function notifyClient(order: Order, n: { title: string; body: strin
   const url = `/c?o=${order.id}`
   await Promise.all((await listPush(order.clientId)).map(async (s) => { if ((await sendPush(s, { title: n.title, body: n.body, url })) === 'gone') await removePush(order.clientId, s.endpoint) }))
   await store.rpush('dmq', { clientId: order.clientId, text: n.dm ?? `${n.title}: ${n.body}`, orderId: order.id, embed: dmEmbed(order, n) })
+  scheduleBotWake()
 }
 
 /** the first DM, when the order is placed */
-export const welcomeDm = (order: Order, p: { ahead: number; estimate: number }) =>
-  store.rpush('dmq', { clientId: order.clientId, text: `order #${order.number} received`, orderId: order.id, embed: welcomeEmbed(order, p) })
+export async function welcomeDm(order: Order, p: { ahead: number; estimate: number }): Promise<void> {
+  await store.rpush('dmq', { clientId: order.clientId, text: `order #${order.number} received`, orderId: order.id, embed: welcomeEmbed(order, p) })
+  scheduleBotWake()
+}
 
 /** a line in the owner's channel (webhook), when COMMISSIONS_WEBHOOK_URL is set. Never throws: it is a courtesy */
 export async function ownerHook(kind: 'order' | 'message' | 'quote', order: Order, text = ''): Promise<void> {

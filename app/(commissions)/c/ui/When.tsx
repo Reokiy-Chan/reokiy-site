@@ -2,6 +2,7 @@
 // The timing step: a "pick a date" button that opens the calendar as a floating popover anchored to it.
 // The popover can grow to a big calendar and shrink back; Esc or a click outside closes it.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { CalendarBlank, CornersOut, CornersIn, X, CaretDown } from '@phosphor-icons/react'
 import Calendar, { ymd } from './Calendar'
 
@@ -21,7 +22,7 @@ export default function When({ value, onChange, readOnly, est, label, children }
 
   const close = (focusBack = true) => {
     setState((s) => (s === 'open' ? 'closing' : s))
-    setTimeout(() => { setState('closed'); setBig(false); if (focusBack) btn.current?.focus() }, 200)
+    setTimeout(() => { setState('closed'); setBig(false); if (focusBack) btn.current?.focus({ preventScroll: true }) }, 200)
   }
   // open: put the focus on a day and close on an outside click
   useEffect(() => {
@@ -33,42 +34,38 @@ export default function When({ value, onChange, readOnly, est, label, children }
     return () => document.removeEventListener('pointerdown', out)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state])
-  // the popover overlays: it is absolutely placed, kept inside the visible part of the scrolling pane (flipped
-  // up or slid over the button when there is no room below) and scrolls inside itself, so it never grows the pane
+  // Place the calendar in the configurator, outside its scrolling pane. It never changes the pane's dimensions.
   useLayoutEffect(() => {
     const p = pop.current
     if (state === 'closed' || !p) return
-    let pane: HTMLElement | null = p.parentElement
-    while (pane && !/(auto|scroll)/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement
+    const pane = btn.current?.closest<HTMLElement>('.pane')
+    const host = p.parentElement!
     const place = () => {
-      const wrap = p.parentElement!
-      // the popover overlays the pane: on a big screen the pane is as tall as its content, so it makes room instead of squeezing the calendar
-      if (pane) {
-        const pr0 = pane.getBoundingClientRect(), b0 = btn.current!.getBoundingClientRect()
-        const need = Math.ceil(b0.bottom - pr0.top + 14 + Math.min(p.scrollHeight, innerHeight * 0.8) + 20)
-        pane.style.minHeight = need > pr0.height ? `${need}px` : ''
-      }
-      const pr = (pane ?? document.documentElement).getBoundingClientRect()
-      const top0 = pane ? pr.top : 0, bot0 = pane ? pr.bottom : window.innerHeight
-      const w = wrap.getBoundingClientRect(), b = btn.current!.getBoundingClientRect()
+      const pr = host.getBoundingClientRect()
+      const top0 = Math.max(0, pr.top), bot0 = Math.min(window.innerHeight, pr.bottom)
+      const b = btn.current!.getBoundingClientRect()
       const pad = 10
-      const h = Math.min(p.scrollHeight, bot0 - top0 - pad * 2)
+      const leftEdge = Math.max(0, pr.left) + pad
+      const rightEdge = Math.min(window.innerWidth, pr.right) - pad
+      p.style.maxWidth = `${Math.max(0, Math.floor(rightEdge - leftEdge))}px`
+      p.style.maxHeight = `${Math.max(0, Math.floor(bot0 - top0 - pad * 2))}px`
+      const h = p.offsetHeight
       const below = b.bottom + 14
       const vt = below + h <= bot0 - pad ? below : b.top - 14 - h >= top0 + pad ? b.top - 14 - h : Math.max(top0 + pad, Math.min(below, bot0 - pad - h))
       const flush = Math.abs(vt - below) > 1
       const width = p.offsetWidth
-      const left = Math.min(0, (pane ? pr.right : window.innerWidth) - pad - width - w.left)
-      p.style.top = `${Math.round(vt - w.top)}px`
-      p.style.left = `${Math.round(left)}px`
-      p.style.maxHeight = `${Math.floor(bot0 - top0 - pad * 2)}px`
-      p.classList.toggle('flush', flush || left < 0)
+      const left = Math.max(leftEdge, Math.min(b.left, rightEdge - width))
+      p.style.top = `${Math.round(vt - pr.top - host.clientTop)}px`
+      p.style.left = `${Math.round(left - pr.left - host.clientLeft)}px`
+      p.classList.toggle('flush', flush || left < b.left)
     }
     place()
     const ro = new ResizeObserver(place)
     ro.observe(p)
+    ro.observe(host)
     pane?.addEventListener('scroll', place, { passive: true })
     window.addEventListener('resize', place)
-    return () => { ro.disconnect(); pane?.removeEventListener('scroll', place); window.removeEventListener('resize', place); if (pane) pane.style.minHeight = '' }
+    return () => { ro.disconnect(); pane?.removeEventListener('scroll', place); window.removeEventListener('resize', place) }
   }, [state, big])
 
   const quick: [string, number | null][] = [['no rush', null], ['in a week', 7], ['in 2 weeks', 14], ['in a month', 30]]
@@ -86,7 +83,7 @@ export default function When({ value, onChange, readOnly, est, label, children }
           </span>
           {!readOnly && <CaretDown weight="bold" className="pbc" />}
         </button>
-      {state !== 'closed' && (
+      {state !== 'closed' && btn.current?.closest('.cfg') && createPortal(
         <div ref={pop} role="dialog" aria-label="pick a date" className={`calpop ${big ? 'big' : ''} ${state}`}
           onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() } }}>
           <div className="calpophead">
@@ -95,7 +92,7 @@ export default function When({ value, onChange, readOnly, est, label, children }
             <button type="button" onClick={() => close()} aria-label="close the calendar"><X weight="bold" /></button>
           </div>
           <Calendar value={value} rushDays={est} onChange={(v) => { onChange(v); if (v) setTimeout(() => close(), 260) }} />
-        </div>
+        </div>, btn.current.closest('.cfg')!
       )}
         </div>
         {!readOnly && (

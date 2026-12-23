@@ -98,6 +98,7 @@ export const store = {
     if ((locks.get(name) ?? 0) > now) return null
     const until = now + ttlSec * 1000
     locks.set(name, until)
+    setTimeout(() => { if (locks.get(name) === until) locks.delete(name) }, ttlSec * 1000).unref()
     return async () => { if (locks.get(name) === until) locks.delete(name) }
   },
 }

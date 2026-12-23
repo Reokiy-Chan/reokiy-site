@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getClient } from '@/app/lib/commissions/session'
 import { getConfig } from '@/app/lib/commissions/config'
 import { listOrders, unseen } from '@/app/lib/commissions/orders'
+import { getSession } from '@/app/lib/auth'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -10,7 +11,8 @@ export const runtime = 'nodejs'
 export async function GET() {
   const c = await getClient()
   if (!c) return NextResponse.json({ me: null }, { headers: { 'Cache-Control': 'private, no-store' } })
-  const [cfg, mine] = await Promise.all([getConfig(), listOrders((o) => o.clientId === c.id && o.status !== 'cancelled')])
+  const [cfg, mine, admin] = await Promise.all([getConfig(), listOrders((o) => o.clientId === c.id && o.status !== 'cancelled'), getSession()])
+  const adminAccess = !!admin && !admin.setup && (admin.r === 'root' || admin.p === 'all' || admin.p.includes('admin') || admin.p.includes('owner'))
   const steps = cfg.statuses.filter((s) => s.id !== 'cancelled')
   const orders = await Promise.all(
     mine.sort((a, b) => b.createdAt - a.createdAt).slice(0, 5).map(async (o) => {
@@ -29,5 +31,5 @@ export async function GET() {
     }),
   )
   const pfp = c.avatar ? `https://cdn.discordapp.com/avatars/${c.id}/${c.avatar}.png?size=128` : null
-  return NextResponse.json({ me: { name: c.name, pfp, orders } }, { headers: { 'Cache-Control': 'private, no-store' } })
+  return NextResponse.json({ me: { name: c.name, pfp, orders, adminAccess } }, { headers: { 'Cache-Control': 'private, no-store' } })
 }

@@ -29,7 +29,7 @@ const facts = (o: Order, extra: { name: string; value: string; inline?: boolean 
 
 export function dmEmbed(o: Order, n: { title: string; body: string; dm?: string; status?: string }): DmEmbed {
   const button = { label: 'open your order', url: link(o) }
-  const footer = 'reokiy commissions · reply here to write to her'
+  const footer = 'reokiy commissions · use /message to write to her anytime'
   switch (n.title) {
     case 'your quote is ready':
       return { banner: 'quote', author: 'reokiy commissions', title: `${tag(o)} · your quote is ready`, description: `she looked at your idea and her price is **${eur(o.quote?.cents ?? o.totalCents)}**.\nopen your order to accept it, or tell her what you would change.`, color: GOLD, fields: [{ name: 'quote', value: eur(o.quote?.cents ?? o.totalCents), inline: true }, { name: 'then', value: 'half up front, half after the preview', inline: true }], footer, button: { label: 'see the quote', url: link(o) } }
@@ -57,7 +57,7 @@ export function welcomeEmbed(o: Order, p: { ahead: number; estimate: number }): 
   return {
     banner: 'welcome', author: 'reokiy commissions',
     title: `${tag(o)} · you are in ♡`,
-    description: `thank you for your order! i will message you here every time something changes: her price, payments, previews and delivery.\nyou can also write to her by replying to this chat.`,
+    description: `thank you for your order! i will message you here every time something changes: her price, payments, previews and delivery.\nyou can write to her anytime with the /message command in this chat.`,
     color: PINK,
     fields: [{ name: 'your spot', value: spot, inline: true }, { name: 'about', value: p.estimate ? `${p.estimate} days` : 'she will tell you', inline: true }, ...(quote ? [{ name: 'next', value: 'she sends you a price first', inline: false }] : [])],
     footer: 'reokiy commissions',

@@ -27,3 +27,11 @@ node tools/crypt.mjs install
 
 After that git encrypts and decrypts by itself. `node tools/crypt.mjs check` confirms that nothing readable slipped into a commit.
 In Vercel, set `ASSETS_KEY`; the build decrypts the art before compiling.
+
+## Commission storage on Vercel
+
+Connect an Upstash Redis database and a private Vercel Blob store to the site. In the Vercel project environment, set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (the existing `KV_REST_API_*` names also work), and put the private store's read/write token in `COMMISSIONS_BLOB_READ_WRITE_TOKEN`. Keep `BLOB_READ_WRITE_TOKEN` for public uploads. If a private store already contains commission files, use its token for `COMMISSIONS_BLOB_READ_WRITE_TOKEN` so the existing files stay accessible.
+
+Redeploy after setting the variables. Client references and admin previews are compressed before upload to fit the serverless request limit. The site checks authorization before streaming private files back.
+
+The Discord bot runs separately from Vercel. See [the bot setup](services/bot/README.md).

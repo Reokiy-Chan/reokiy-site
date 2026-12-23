@@ -37,8 +37,9 @@ a.pfme.in:hover{transform:rotate(-3deg)}
 #pfb .pfoot .out{text-decoration:none;font:800 14px var(--fd);background:var(--night);color:var(--ink);padding:9px 14px;border-radius:10px}
 [data-theme=light] #pfb .pfoot .out{background:var(--ink);color:#fff}
 #pfb .pull{display:grid;justify-items:center}
-#pfb .pull i{width:3px;height:46px;background:var(--ink)}
-#pfb .pfhang{left:50%;top:calc(100% + 6px);translate:-50% 0}
+#pfb .pull i{position:relative;width:3px;height:46px;background:var(--ink)}
+#pfb .pull i::after{content:"";position:absolute;bottom:0;left:50%;translate:-50% 50%;width:104px;height:6px;border-radius:4px;background:inherit}
+#pfb .pfhang{left:50%;top:100%;translate:-50% 0}
 @keyframes pf-fade{from{opacity:0}}
 @media (max-width:767px),(prefers-reduced-motion:reduce){#pfb .pfhang{display:none}}
 @media (prefers-reduced-motion:reduce){#pfb,#pfb.on{transition:none}}
