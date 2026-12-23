@@ -71,7 +71,7 @@ function CookieTerms({ onClose }: { onClose: () => void }) {
           <li><b>rk_age</b> (cookie) and <b>rk-age</b> (local storage), 30 min: remembers you said you are 18+, so I do not ask again on every page.</li>
           <li><b>rk_vid</b> (cookie, 1 year): a random anonymous id so a returning visitor is counted once. It holds nothing about you.</li>
           <li><b>rk-sid</b> (session storage): a random id for this tab, renewed after 30 min of silence.</li>
-          <li><b>rk_client</b> and <b>rk_dstate</b> (cookies): only if you sign in with Discord on the commissions site, to keep you signed in (30 days).</li>
+          <li><b>rk_client</b> and temporary <b>rk_dstate_*</b> sign-in cookies: only if you sign in with Discord, to verify the sign-in and keep you signed in (30 days).</li>
           <li><b>cf_verified</b> (cookie, 6 h): only if a human check is shown to you.</li>
           <li><b>rk-theme</b>, <b>rk-mute</b>, <b>rk-turned</b> (local storage): your own settings (theme, sound, small things she remembers).</li>
         </ul>

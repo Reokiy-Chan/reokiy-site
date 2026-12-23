@@ -1,24 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { safeReturnTo } from '@/app/lib/commissions/session'
-import { DISCORD_STATE_COOKIE, originOf, discordConfigured, redirectUri, unpackState, setClientCookie, withAuthError, type AuthErr } from '@/app/lib/commissions/discord'
+import { originOf, discordConfigured, redirectUri, unpackState, matchesDiscordState, stateCookieName, stateCookieOptions, setClientCookie, withAuthError, type AuthErr } from '@/app/lib/commissions/discord'
 
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get('code')
-  const state = req.nextUrl.searchParams.get('state')
-  let saved: { state: string; returnTo: string } | null = null
-  try { saved = JSON.parse(req.cookies.get(DISCORD_STATE_COOKIE)?.value ?? '') } catch {}
-  // The state cookie (set on this browser when the flow started) is mandatory: a signed state alone is not bound to a browser (login CSRF).
-  // The signed state is only used to know where to send the error back to.
-  const errTo = saved?.returnTo ?? unpackState(state)?.returnTo
+  const origin = originOf(req)
+  const state = unpackState(req.nextUrl.searchParams.get('state'))
+  const cookie = state ? stateCookieName(state.nonce, origin) : null
+  const bound = state && cookie && matchesDiscordState(state, req.cookies.get(cookie)?.value)
+  const redirect = (to: string) => NextResponse.redirect(to.startsWith('/') ? new URL(to, origin) : new URL(to), { headers: { 'Cache-Control': 'no-store' } })
+  const clearState = (res: NextResponse) => {
+    if (cookie) res.cookies.set(cookie, '', { ...stateCookieOptions(origin), maxAge: 0 })
+  }
   const back = (err: AuthErr) => {
-    const to = withAuthError(safeReturnTo(errTo), err)
-    const res = NextResponse.redirect(to.startsWith('/') ? new URL(to, originOf(req)) : new URL(to))
-    res.cookies.delete(DISCORD_STATE_COOKIE)
+    const res = redirect(withAuthError(safeReturnTo(state?.returnTo), err))
+    clearState(res)
     return res
   }
   if (!discordConfigured()) return back('config')
+  if (!bound || !state) return back('state')
   if (req.nextUrl.searchParams.get('error')) return back('denied') // they pressed cancel on Discord
-  if (!code || !saved || saved.state !== state) return back('state')
+  if (!code) return back('state')
 
   const tokenRes = await fetch('https://discord.com/api/oauth2/token', {
     method: 'POST',
@@ -28,11 +30,11 @@ export async function GET(req: NextRequest) {
       client_secret: process.env.DISCORD_CLIENT_SECRET!,
       grant_type: 'authorization_code',
       code,
-      redirect_uri: redirectUri(originOf(req)),
+      redirect_uri: redirectUri(origin),
     }),
   }).catch(() => null)
   if (!tokenRes?.ok) {
-    console.error('[discord] token exchange failed', tokenRes?.status, await tokenRes?.text().catch(() => ''), '(is this redirect URL registered exactly? ' + redirectUri(originOf(req)) + ')')
+    console.error('[discord] token exchange failed', tokenRes?.status, '(is this redirect URL registered exactly? ' + redirectUri(origin) + ')')
     return back('failed')
   }
   const { access_token } = (await tokenRes.json()) as { access_token: string }
@@ -52,9 +54,8 @@ export async function GET(req: NextRequest) {
     console.warn('[commissions] no DISCORD_BOT_TOKEN/DISCORD_GUILD_ID: guild join skipped')
   }
 
-  const rt = safeReturnTo(saved.returnTo)
-  const res = NextResponse.redirect(rt.startsWith('/') ? new URL(rt, originOf(req)) : new URL(rt))
-  setClientCookie(res, { id: me.id, name: me.global_name || me.username, avatar: me.avatar })
-  res.cookies.delete(DISCORD_STATE_COOKIE)
+  const res = redirect(safeReturnTo(state.returnTo))
+  setClientCookie(res, { id: me.id, name: me.global_name || me.username, avatar: me.avatar }, origin)
+  clearState(res)
   return res
 }

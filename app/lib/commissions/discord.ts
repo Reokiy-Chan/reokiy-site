@@ -14,20 +14,21 @@
  *   http://commissions.localhost:3475/api/auth/discord/callback  (commissions site, local)
  *   https://reokiy.com/api/auth/discord/callback                 (production, main site)
  *   https://commissions.reokiy.com/api/auth/discord/callback     (production, commissions)
- * If you set DISCORD_REDIRECT_URI it overrides the host-based one for every request, so register only that one.
+ *   https://reokiy.s7lver.xyz/api/auth/discord/callback            (alternate site)
+ *   https://commissions.reokiy.s7lver.xyz/api/auth/discord/callback
+ *   https://reokiy-site.vercel.app/api/auth/discord/callback       (registered Vercel host)
+ * If you set DISCORD_REDIRECT_URI it overrides the host-based one. Sign-in starts on that callback host.
  * Scopes asked: identify, guilds.join (the second only matters with the bot vars above).
  *
  * Missing client id/secret or CLIENT_SESSION_SECRET: sign in sends you back with ?autherr=config and the profile menu shows a notice.
  * For local UI work without Discord, set DISCORD_DEV_LOGIN=1 (non-production only): /login signs you in as a fake client.
  */
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { signClient, clientReady, clientSecret, clientCookieOptions, CLIENT_COOKIE } from './session'
 
-export const DISCORD_STATE_COOKIE = 'rk_dstate'
-
-export function setClientCookie(res: NextResponse, c: { id: string; name: string; avatar: string | null }) {
-  res.cookies.set(CLIENT_COOKIE, signClient(c, clientSecret()), clientCookieOptions())
+export function setClientCookie(res: NextResponse, c: { id: string; name: string; avatar: string | null }, origin: string) {
+  res.cookies.set(CLIENT_COOKIE, signClient(c, clientSecret()), clientCookieOptions(origin))
 }
 
 export const discordConfigured = () => !!process.env.DISCORD_CLIENT_ID && !!process.env.DISCORD_CLIENT_SECRET && clientReady()
@@ -41,10 +42,14 @@ export const originOf = (req: { headers: Headers; nextUrl: { origin: string; pro
 
 export const redirectUri = (origin: string) => process.env.DISCORD_REDIRECT_URI || `${origin}/api/auth/discord/callback`
 
-/** The state cookie must be readable wherever the callback lands (it can be another subdomain in production). */
-export function stateCookieOptions() {
-  const prod = process.env.NODE_ENV === 'production'
-  return { httpOnly: true, sameSite: 'lax' as const, secure: prod, path: '/', maxAge: 600, ...(prod ? { domain: '.reokiy.com' } : {}) }
+/** Each attempt has its own host-only cookie, even when two sign-ins start in parallel. */
+export function stateCookieOptions(origin: string) {
+  const secure = new URL(origin).protocol === 'https:' || process.env.NODE_ENV === 'production'
+  return { httpOnly: true, sameSite: 'lax' as const, secure, path: '/', maxAge: 600 }
+}
+
+export function stateCookieName(nonce: string, origin: string): string {
+  return `${stateCookieOptions(origin).secure ? '__Host-' : ''}rk_dstate_${nonce}`
 }
 
 export type AuthErr = 'config' | 'denied' | 'state' | 'failed'
@@ -57,21 +62,35 @@ export function withAuthError(returnTo: string, err: AuthErr): string {
   return rel ? u.pathname + u.search + u.hash : u.toString()
 }
 
-/** Self-checking state (nonce.returnTo.hmac): lets the callback trust a sign-in even when the state cookie did not make it back
- *  (another host, a cookie-blocking tab). The cookie is still checked first; this is only the fallback. */
+/** The signed state authenticates the return URL and a hash of the independent browser-only secret. */
 const b64 = (s: string) => Buffer.from(s).toString('base64url')
 const mac = (body: string) => createHmac('sha256', clientSecret()).update(body).digest('base64url')
-export function packState(state: string, returnTo: string, ts = Date.now()): string {
-  const body = `${state}.${b64(returnTo)}.${ts}`
+const bindingHash = (secret: string) => createHash('sha256').update(secret).digest('base64url')
+const equal = (first: string, second: string) => {
+  const a = Buffer.from(first), b = Buffer.from(second)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+const NONCE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+export function packState(nonce: string, returnTo: string, browserSecret: string, ts = Date.now()): string {
+  const body = `${nonce}.${b64(returnTo)}.${ts}.${bindingHash(browserSecret)}`
   return `${body}.${mac(body)}`
 }
-export function unpackState(v: string | null): { state: string; returnTo: string } | null {
+
+export function newDiscordState(returnTo: string) {
+  const nonce = randomUUID()
+  const browserSecret = randomBytes(32).toString('base64url')
+  return { nonce, browserSecret, state: packState(nonce, returnTo, browserSecret) }
+}
+
+export function unpackState(v: string | null): { nonce: string; returnTo: string; binding: string } | null {
   const parts = (v ?? '').split('.')
-  if (parts.length !== 4 || !clientReady()) return null
-  const body = parts.slice(0, 3).join('.')
-  const a = Buffer.from(mac(body))
-  const b = Buffer.from(parts[3])
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null
-  if (Date.now() - Number(parts[2]) > 10 * 60_000) return null
-  return { state: parts[0], returnTo: Buffer.from(parts[1], 'base64url').toString() }
+  if (parts.length !== 5 || !clientReady() || !NONCE.test(parts[0]) || !/^\d{13}$/.test(parts[2]) || !/^[A-Za-z0-9_-]{43}$/.test(parts[3])) return null
+  if (!equal(mac(parts.slice(0, 4).join('.')), parts[4])) return null
+  const age = Date.now() - Number(parts[2])
+  if (age < -60_000 || age > 10 * 60_000) return null
+  return { nonce: parts[0], returnTo: Buffer.from(parts[1], 'base64url').toString(), binding: parts[3] }
+}
+
+export function matchesDiscordState(state: NonNullable<ReturnType<typeof unpackState>>, browserSecret: string | undefined): boolean {
+  return !!browserSecret && /^[A-Za-z0-9_-]{43}$/.test(browserSecret) && equal(state.binding, bindingHash(browserSecret))
 }

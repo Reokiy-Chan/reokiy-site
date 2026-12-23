@@ -43,7 +43,15 @@ export function verifyClient(token: string | undefined, secret: string, maxAgeSe
   }
 }
 
-/** Only a path or a *.reokiy.com url; anything else falls back to "/". */
+/** The two site families where the main site and the commissions shop share accounts. */
+function clientDomain(hostname: string): string | undefined {
+  for (const domain of ['reokiy.com', 'reokiy.s7lver.xyz']) {
+    if (hostname === domain || hostname.endsWith(`.${domain}`)) return `.${domain}`
+  }
+  return undefined
+}
+
+/** Only a local path or a registered site origin; anything else falls back to "/". */
 export function safeReturnTo(r: string | null | undefined): string {
   if (!r || /[\u0000-\u0020\u007f-\u009f\\]/.test(r)) return '/'
   const BASE = 'https://reokiy.com'
@@ -51,9 +59,9 @@ export function safeReturnTo(r: string | null | undefined): string {
     const u = new URL(r, BASE)
     if (r.startsWith('/')) return !r.startsWith('//') && u.origin === BASE ? r : '/'
     const h = u.hostname
-    const prodOk = u.protocol === 'https:' && (h === 'reokiy.com' || h.endsWith('.reokiy.com'))
-    const devOk = process.env.NODE_ENV !== 'production' && u.protocol === 'http:' && (h === 'localhost' || h.endsWith('.localhost'))
-    if (prodOk || devOk) return r
+    const prodOk = u.protocol === 'https:' && !u.port && (!!clientDomain(h) || h === 'reokiy-site.vercel.app')
+    const devOk = process.env.NODE_ENV !== 'production' && u.protocol === 'http:' && (h === 'localhost' || h.endsWith('.localhost') || h === '127.0.0.1')
+    if ((prodOk || devOk) && !u.username && !u.password) return r
   } catch {}
   return '/'
 }
@@ -64,7 +72,17 @@ export async function getClient(req?: NextRequest): Promise<ClientSession | null
   return verifyClient(token, clientSecret())
 }
 
-export function clientCookieOptions() {
-  const prod = process.env.NODE_ENV === 'production'
-  return { httpOnly: true, sameSite: 'lax' as const, secure: prod, path: '/', maxAge: CLIENT_MAX_AGE, ...(prod ? { domain: '.reokiy.com' } : {}) }
+export function clientCookieOptions(origin: string) {
+  const url = new URL(origin)
+  const secure = url.protocol === 'https:' || process.env.NODE_ENV === 'production'
+  const domain = url.protocol === 'https:' ? clientDomain(url.hostname) : undefined
+  return { httpOnly: true, sameSite: 'lax' as const, secure, path: '/', maxAge: CLIENT_MAX_AGE, ...(domain ? { domain } : {}) }
+}
+
+/** Cross-host return redirects are safe only within a site family sharing the session cookie. */
+export function canShareClientSession(first: string, second: string): boolean {
+  const a = new URL(first), b = new URL(second)
+  if (a.origin === b.origin) return true
+  const domain = clientCookieOptions(first).domain
+  return !!domain && domain === clientCookieOptions(second).domain
 }
