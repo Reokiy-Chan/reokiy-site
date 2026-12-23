@@ -22,7 +22,8 @@ Each request is signed with HMAC-SHA256 using `BOT_SHARED_SECRET`. The signature
 ## Render deployment
 
 1. Connect the repository to Render and create a Blueprint using the root `render.yaml`. Alternatively, create a Free Web Service with root directory `services/bot`, Node.js 22, build command `npm install --omit=dev`, start command `npm start`, and health check `/health`.
-2. Set `DISCORD_BOT_TOKEN` and `BOT_SHARED_SECRET` privately in Render. The signing secret must match Vercel. Set `SITE_URL=https://commissions.reokiy.com`; Render supplies `PORT` automatically.
+2. Set `DISCORD_BOT_TOKEN` and `BOT_SHARED_SECRET` privately in Render. The signing secret must match Vercel. Set `SITE_URL` to the reachable website origin, currently `https://reokiy.s7lver.xyz`; Render supplies `PORT` automatically.
+   For this deployment, set `NEXT_PUBLIC_COMMISSIONS_URL` and `COMMISSIONS_URL` on Vercel to `https://reokiy.s7lver.xyz/c` if you want to explicitly configure the shop location. The commissions route works on the main host without a separate DNS record.
 3. Copy the service's origin, for example `https://reokiy-bot.onrender.com`, into Vercel as `BOT_WAKE_URL`, then redeploy the site.
 4. Open the Render `/health` URL and check that the commissions admin reports the bot online after it connects. Send a test alert from the admin panel.
 
@@ -30,7 +31,7 @@ When a commission DM or test alert is queued, Vercel sends a signed empty `POST 
 
 Render's Free web service can sleep after 15 minutes without inbound traffic and may take about a minute to restart. Discord ordinary DMs need a live Gateway connection, so a DM sent while it sleeps does not trigger a restart or reliably reach the order thread. Use `/message` in the bot's DM for a message that works even while Render sleeps.
 
-For social checks or another scheduled wake, a trusted scheduler can send `GET https://commissions.reokiy.com/api/cron/bot-wake` with `Authorization: Bearer <CRON_SECRET>`. Use a long interval (for example 30 minutes) if sleeping between checks is desired. The scheduler needs the same private `CRON_SECRET` that is set on Vercel. This endpoint schedules a wake request and returns 202. The queue stays on the website, so a failed wake leaves pending DMs available for a later poll.
+For social checks or another scheduled wake, a trusted scheduler can send `GET https://reokiy.s7lver.xyz/api/cron/bot-wake` with `Authorization: Bearer <CRON_SECRET>`. Use a long interval (for example 30 minutes) if sleeping between checks is desired. The scheduler needs the same private `CRON_SECRET` that is set on Vercel. This endpoint schedules a wake request and returns 202. The queue stays on the website, so a failed wake leaves pending DMs available for a later poll.
 
 For a VM instead, clone the repo, install dependencies in `services/bot`, and use the included `reokiy-bot.service` with `DISCORD_BOT_TOKEN`, `SITE_URL`, and `BOT_SHARED_SECRET` in its environment file.
 
@@ -40,7 +41,7 @@ The slash command is received by Vercel over a signed Discord interaction, so it
 
 1. In the Discord Developer Portal, copy the app's **Public Key** from General Information into Vercel as `DISCORD_PUBLIC_KEY`. Keep the existing `DISCORD_CLIENT_ID` and `DISCORD_BOT_TOKEN` configured on Vercel.
 2. Deploy the site and the updated Render bot. Verify `BOT_WAKE_URL` and the Upstash credentials are configured on Vercel.
-3. In the same Discord application, set **Interactions Endpoint URL** to `https://commissions.reokiy.com/api/discord/interactions`. Discord sends a signed verification request to the site. This switches application interactions (including commission selection buttons) to HTTP.
+3. In the same Discord application, set **Interactions Endpoint URL** to `https://reokiy.s7lver.xyz/api/discord/interactions` (use the actual website origin if it changes). Discord sends a signed verification request to the site. This switches application interactions (including commission selection buttons) to HTTP.
 4. From the repository root, register the command using Node 22 and your local `.env`:
 
    ```sh

@@ -12,7 +12,7 @@ import Landing from './ui/Landing'
 import { SHOP_DESCRIPTION, SHOP_TITLE, SHOP_URL, SITE_URL, jsonLd } from '../../lib/seo'
 
 // ?type= and ?o= open the same page, so they share this canonical
-export const metadata: Metadata = { alternates: { canonical: '/' } }
+export const metadata: Metadata = { alternates: { canonical: SHOP_URL } }
 
 // no prices or FAQ here: prices come from the owner's live config and the answers only show after a click
 const LD = {

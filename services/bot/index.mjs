@@ -1,5 +1,5 @@
 // reokiy commissions bot. Runs on its own machine (see README.md). It owns no data: every DM it sends comes from the site's queue,
-// and everything a client writes back goes to the site. Env: DISCORD_BOT_TOKEN, SITE_URL (https://commissions.reokiy.com), BOT_SHARED_SECRET.
+// and everything a client writes back goes to the site. Env: DISCORD_BOT_TOKEN, SITE_URL (the live site origin), BOT_SHARED_SECRET.
 import { Client, GatewayIntentBits, Partials, ChannelType, ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, AttachmentBuilder } from 'discord.js'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -9,6 +9,7 @@ import { createWakeServer } from './http.mjs'
 const { DISCORD_BOT_TOKEN, SITE_URL, BOT_SHARED_SECRET } = process.env
 if (!DISCORD_BOT_TOKEN || !SITE_URL || !BOT_SHARED_SECRET || BOT_SHARED_SECRET.length < 32) { console.error('set DISCORD_BOT_TOKEN, SITE_URL and a BOT_SHARED_SECRET of at least 32 characters'); process.exit(1) }
 const site = new URL(SITE_URL)
+const shop = site.hostname.startsWith('commissions.') ? site.origin : `${site.origin}/c`
 const local = ['localhost', '127.0.0.1', '[::1]'].includes(site.hostname)
 if ((site.protocol !== 'https:' && !(local && site.protocol === 'http:')) || site.username || site.password || site.pathname !== '/' || site.search || site.hash) {
   throw new Error('SITE_URL must be an HTTPS origin (HTTP is allowed for localhost only)')
@@ -103,7 +104,7 @@ client.on('messageCreate', async (m) => {
     const r = await api('inbound', { clientId: m.author.id, text, images, discordId: m.id })
     if (r.ok) return void m.react('💌').catch(() => {})
     if (r.reason === 'banned') return
-    if (r.reason === 'none') return void m.reply('hi! i only pass messages along for open commissions. start one at ' + SITE_URL).catch(() => {})
+    if (r.reason === 'none') return void m.reply('hi! i only pass messages along for open commissions. start one at ' + shop).catch(() => {})
     const row = new ActionRowBuilder().addComponents(r.orders.slice(0, 5).map((o) => new ButtonBuilder().setCustomId(`pick:${o.id}:${m.id}`).setLabel(`#${o.number} ${o.type}`).setStyle(ButtonStyle.Secondary)))
     await m.reply({ content: 'which commission is this about?', components: [row] })
   } catch (e) { console.warn('inbound:', e.message); m.reply('sorry, i could not pass that along. try again in a moment.').catch(() => {}) }

@@ -1,11 +1,12 @@
 import type { Metadata } from 'next'
 import { getConfig } from '../../../lib/commissions/config'
+import { SHOP_TERMS_URL } from '../../../lib/seo'
 import Tos from './Tos'
 
 export const metadata: Metadata = {
   title: 'terms • reokiy commissions',
   description: 'the rules and the model license for reokiy commissions.',
-  alternates: { canonical: '/c/tos' },
+  alternates: { canonical: SHOP_TERMS_URL },
 }
 export const dynamic = 'force-dynamic'
 

@@ -5,7 +5,7 @@ import { backend, type ShopStatus } from '../lib/backend'
 import { ORDER_STEPS } from '../../lib/commissions/steps'
 import { discountedPrice } from '../../lib/commissions/promos'
 import { useLivePrices } from '../../lib/commissions/useLivePrices'
-import { commissionsUrl, useCommissionsUrl } from '../lib/commissionsUrl'
+import { commissionsUrl } from '../lib/commissionsUrl'
 import { anim, reducedMotion, wait } from '../lib/motion'
 import { useArrival } from '../lib/useArrival'
 import { hush, say } from '../mascot/bubble'
@@ -232,7 +232,7 @@ export default function Commissions() {
   /** "request a slot" / "request this": the commissions site opens in a new tab right in the click (a later window.open is blocked), then she hands over the ticket */
   const openShop = (e: MouseEvent<HTMLElement>) => {
     e.preventDefault()
-    window.open(`${commissionsUrl()}/${sel == null ? '' : `?type=${KINDS[sel]}`}`, '_blank')
+    window.open(`${commissionsUrl()}${sel == null ? '' : `?type=${KINDS[sel]}`}`, '_blank')
     markTrip({ commissioned: sel == null ? 'any' : KINDS[sel] })
     setCap('Tears the ticket off the pad and hands it over. "Off you go ♡"')
     if (acts()) {
