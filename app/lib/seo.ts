@@ -1,6 +1,9 @@
-// What search engines and link previews are told: the two hosts, the shared descriptions and the JSON-LD. Only facts that are on the pages.
+import { resolveShopUrl } from './shop-url'
+
+// What search engines and link previews are told: the site and shop URLs, shared descriptions, and JSON-LD.
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://reokiy.com').replace(/\/$/, '')
-export const SHOP_URL = (process.env.NEXT_PUBLIC_COMMISSIONS_URL ?? 'https://commissions.reokiy.com').replace(/\/$/, '')
+export const SHOP_URL = resolveShopUrl(SITE_URL, process.env.NEXT_PUBLIC_COMMISSIONS_URL || process.env.COMMISSIONS_URL)
+export const SHOP_TERMS_URL = new URL('/c/tos', SHOP_URL).href
 
 export const SITE_TITLE = 'reokiy • VRChat content creator'
 export const SITE_DESCRIPTION = 'reokiy, VRChat content creator and avatar maker: the elf family, collabs, commissions, raffles, music and links. 18+ only.'

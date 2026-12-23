@@ -1,5 +1,6 @@
 // What the bot sends as DMs and what the owner's channel webhook receives: Discord embeds, built here so the bot stays dumb.
 import type { Order } from './orders'
+import { mainSiteOrigin, resolveShopUrl } from '../shop-url'
 
 export type DmEmbed = {
   title: string
@@ -16,9 +17,9 @@ export type DmEmbed = {
 
 const PINK = 0xf0a0b8, GREEN = 0x7fe3a0, GOLD = 0xf5c35b, RED = 0xc41428, LILAC = 0xb69cff
 const eur = (c: number) => `€${(c / 100).toFixed(2).replace(/\.00$/, '')}`
-export const siteUrl = () => (process.env.COMMISSIONS_URL ?? process.env.NEXT_PUBLIC_COMMISSIONS_URL ?? (process.env.NODE_ENV === 'production' ? 'https://commissions.reokiy.com' : 'http://localhost:3475')).replace(/\/$/, '')
+export const siteUrl = () => resolveShopUrl(process.env.NEXT_PUBLIC_SITE_URL || (process.env.NODE_ENV === 'production' ? 'https://reokiy.com' : 'http://localhost:3475'), process.env.COMMISSIONS_URL || process.env.NEXT_PUBLIC_COMMISSIONS_URL)
 const tag = (o: Order) => `#${String(o.number).padStart(4, '0')}`
-const link = (o: Order) => `${siteUrl()}/c?o=${o.id}`
+const link = (o: Order) => `${siteUrl()}?o=${encodeURIComponent(o.id)}`
 
 /** the order's own facts, the same on every message so each one reads as a card of that order */
 const facts = (o: Order, extra: { name: string; value: string; inline?: boolean }[] = []) => [
@@ -67,7 +68,7 @@ export function welcomeEmbed(o: Order, p: { ahead: number; estimate: number }): 
 
 /** what the owner's channel sees (webhook): new orders, client messages, quote answers */
 export function ownerEmbed(kind: 'order' | 'message' | 'quote', o: Order, text = ''): { title: string; description: string; color: number; url: string; fields: { name: string; value: string; inline: boolean }[] } {
-  const url = `${siteUrl()}/admin/commissions`
+  const url = `${mainSiteOrigin(siteUrl())}/admin/commissions`
   const f = [{ name: 'client', value: o.client.name, inline: true }, { name: 'type', value: o.type, inline: true }, { name: 'total', value: eur(o.totalCents), inline: true }]
   if (kind === 'order') return { title: `new order ${tag(o)}`, description: (o.draft.idea || 'no words, only references').slice(0, 300), color: PINK, url, fields: f }
   if (kind === 'message') return { title: `${o.client.name} wrote on ${tag(o)}`, description: text.slice(0, 500), color: LILAC, url, fields: f }

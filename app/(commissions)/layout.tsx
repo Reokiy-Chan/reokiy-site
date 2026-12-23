@@ -9,8 +9,8 @@ const gabarito = Gabarito({ subsets: ['latin'], weight: ['500', '700', '900'], v
 const onest = Onest({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-onest', display: 'swap' })
 
 export const metadata: Metadata = {
-  // canonicals point at the shop's own host, so reokiy.com/c is not a second copy
-  metadataBase: new URL(SHOP_URL),
+  // Use the origin as metadataBase so a shop served at /c does not duplicate its path.
+  metadataBase: new URL(new URL(SHOP_URL).origin),
   title: SHOP_TITLE,
   description: SHOP_DESCRIPTION,
   openGraph: { type: 'website', locale: 'en_US', siteName: 'reokiy', title: SHOP_TITLE, description: SHOP_DESCRIPTION, images: [OG_IMAGE] },

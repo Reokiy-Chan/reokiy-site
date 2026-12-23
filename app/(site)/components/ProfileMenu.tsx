@@ -111,7 +111,7 @@ export default function ProfileMenu() {
                 <ul className="orders">
                   {me.orders.map((o) => (
                     <li key={o.id} className={o === live ? 'cur' : undefined}>
-                      <a href={`${COMMISSIONS_URL}/?o=${o.id}`}>
+                      <a href={`${COMMISSIONS_URL}?o=${encodeURIComponent(o.id)}`}>
                         <span className="oid">{num(o.number)}</span><b>{o.what}</b>
                         <em>{o.status}{o.news > 0 && <span className="new">{o.news} new</span>}</em>
                         <i className="bar"><i style={{ width: `${Math.max(0, (o.step / o.of) * 100)}%` }} /></i>
