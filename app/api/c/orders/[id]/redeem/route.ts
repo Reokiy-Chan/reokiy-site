@@ -1,18 +1,13 @@
 import { NextRequest } from 'next/server'
-import { getCode, consumeCode } from '@/app/lib/codes'
-import { patchOrder } from '@/app/lib/commissions/orders'
+import { redeemDelivery } from '@/app/lib/commissions/delivery'
 import { own, json, fail, type Ctx } from '../../own'
 
-/** the delivery code is bound to the order's client (own() checks it) and works once: asking again shows the same reward */
+/** The gift is redeemed through the same reveal configuration as normal redeem codes. */
 export async function POST(req: NextRequest, { params }: Ctx) {
   const r = await own(req, params)
   if (!('o' in r)) return r
-  const d = r.o.delivery
-  const code = d && (await getCode(d.codeId))
-  if (!d || !code) return fail('nothing to redeem yet', 404)
-  if (!d.redeemedAt) {
-    if (!(await consumeCode(d.codeId))) return fail('that code was already used')
-    await patchOrder(r.o.id, (o) => ({ ...o, delivery: { ...o.delivery!, redeemedAt: Date.now() } }))
-  }
-  return json({ ok: true, reward: { type: code.rewardType, content: code.rewardContent, title: code.rewardTitle ?? '' } })
+  const body = await req.json().catch(() => null)
+  const code = typeof body?.code === 'string' ? body.code : undefined
+  const reward = await redeemDelivery(r.o.id, r.c.id, code)
+  return reward ? json({ ok: true, ...reward }) : fail('nothing to redeem yet', 404)
 }

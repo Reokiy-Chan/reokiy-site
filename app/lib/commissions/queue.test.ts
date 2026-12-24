@@ -3,6 +3,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 process.env.COMMISSIONS_DATA_DIR = mkdtempSync(path.join(tmpdir(), 'comm-queue-'))
+process.env.CODES_DATA_DIR = process.env.COMMISSIONS_DATA_DIR
 import test from 'node:test'
 import assert from 'node:assert'
 import type { Draft } from './types'
@@ -68,14 +69,19 @@ test('a sent and accepted quote splits the final total, including the original e
 test('new commission notifications target the configured owner through the bot queue', async () => {
   const { store, listOrders } = await load()
   const { saveOwner } = await import('./watch')
-  const { ownerOrderDm } = await import('./notify')
+  const { notifyOwner } = await import('./notify')
   const { takeDms } = await import('./bot')
   process.env.BOT_WAKE_URL = ''
   process.env.COMMISSIONS_URL = 'https://reokiy.s7lver.xyz/c'
   const order = (await listOrders()).find((o) => o.clientId === 'c')!
   await saveOwner('123456789012345678')
-  await ownerOrderDm(order)
-  const [dm] = await takeDms()
+  await notifyOwner('order', order)
+  await notifyOwner('message', order, 'hello from the customer')
+  await notifyOwner('payment', order, 'deposit claimed')
+  const [dm, message, payment] = await takeDms()
+  assert.equal(message.clientId, '123456789012345678')
+  assert.equal(message.embed?.description, 'hello from the customer')
+  assert.equal(payment.clientId, '123456789012345678')
   assert.equal(dm.clientId, '123456789012345678')
   assert.equal(dm.embed?.title, `new order #${String(order.number).padStart(4, '0')}`)
   assert.equal(dm.embed?.button?.url, 'https://reokiy.s7lver.xyz/admin/commissions')
@@ -128,4 +134,23 @@ test('cancellation records one event and queues one customer DM, including when 
   assert.equal((await cancelAndNotify(DEFAULT_CONFIG, quoteOrder.id, 'quote', 8000)).changed, true)
   assert.equal((await getOrder(quoteOrder.id))?.quote?.state, 'declined')
   assert.match((await takeDms())[0].embed?.description ?? '', /declined the quote/)
+})
+
+test('commission gifts use the redeem configuration and are accessible only to their buyer', async () => {
+  const { store, listOrders } = await load()
+  const { createCode, getCode } = await import('../codes')
+  const { deliveryOrderFor, redeemDelivery } = await import('./delivery')
+  const original = (await listOrders()).find((o) => o.clientId === 'c')!
+  const id = 'gift-order'
+  const entry = await createCode({ code: 'RK-TEST-GIFT', label: 'test', rewardType: 'link', rewardContent: 'https://example.com/gift', rewardTitle: 'your model', maxUses: 1, deliveryOrderId: id })
+  await store.hset('orders', id, { ...original, id, delivery: { codeId: entry.id } })
+  assert.equal((await deliveryOrderFor(entry))?.id, id)
+  assert.equal(await redeemDelivery(id, 'another-client', entry.code), null)
+  assert.equal(await redeemDelivery(id, original.clientId, 'wrong-code'), null)
+  const gift = await redeemDelivery(id, original.clientId, entry.code)
+  assert.equal(gift?.giftAnimation, true)
+  assert.equal(gift?.rewardContent, entry.rewardContent)
+  assert.equal((await getCode(entry.id))?.useCount, 1)
+  assert.equal((await redeemDelivery(id, original.clientId, entry.code))?.rewardContent, entry.rewardContent)
+  assert.equal((await getCode(entry.id))?.useCount, 1)
 })

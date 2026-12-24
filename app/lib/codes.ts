@@ -33,6 +33,8 @@ export interface RedeemCode {
   code: string
   label: string
   adminNote?: string
+  /** Private commission delivery; redemption requires the order owner. */
+  deliveryOrderId?: string
   rewardType: RewardType
   rewardContent: string
   rewardTitle?: string

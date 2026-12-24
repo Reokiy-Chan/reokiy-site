@@ -71,21 +71,23 @@ export async function welcomeDm(order: Order, p: { ahead: number; estimate: numb
   scheduleBotWake()
 }
 
-/** Notify the configured owner through the same persistent bot queue as customer DMs. */
-export async function ownerOrderDm(order: Order): Promise<void> {
+/** Send every customer update through the durable Discord DM queue, and the optional webhook. */
+export async function notifyOwner(kind: Parameters<typeof ownerEmbed>[0], order: Order, text = ''): Promise<void> {
   const ownerId = await getOwner()
-  if (!ownerId) return
-  const { url, ...embed } = ownerEmbed('order', order)
-  await store.rpush('dmq', {
-    clientId: ownerId,
-    text: `new commission #${order.number} from ${order.client.name}`,
-    embed: { ...embed, button: { label: 'open commissions admin', url } },
-  })
-  scheduleBotWake()
+  if (ownerId) {
+    const { url, ...embed } = ownerEmbed(kind, order, text)
+    await store.rpush('dmq', {
+      clientId: ownerId,
+      text: embed.title,
+      embed: { ...embed, button: { label: 'open commissions admin', url } },
+    })
+    scheduleBotWake()
+  } else console.warn('[commission owner notification] no owner Discord ID configured')
+  await ownerHook(kind, order, text)
 }
 
 /** a line in the owner's channel (webhook), when COMMISSIONS_WEBHOOK_URL is set. Never throws: it is a courtesy */
-export async function ownerHook(kind: 'order' | 'message' | 'quote', order: Order, text = ''): Promise<void> {
+async function ownerHook(kind: Parameters<typeof ownerEmbed>[0], order: Order, text = ''): Promise<void> {
   const url = process.env.COMMISSIONS_WEBHOOK_URL
   if (!url || !/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(url)) return
   try {

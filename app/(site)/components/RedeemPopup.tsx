@@ -31,6 +31,8 @@ export interface RedeemReward {
 
 /** Lets a section react to a redeem attempt (the raffles mascot checks the code with a magnifier). */
 export interface RedeemHooks {
+  /** Authenticated redemption for an order, using the same presentation. */
+  redeem?: (code: string) => Promise<Response>
   /** A code is being checked. */
   onCheck?: () => void
   /** The check ended: true when the code was accepted. */
@@ -135,7 +137,7 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
     hooks.current?.onCheck?.()
     let res: Response | null = null
     try {
-      res = await backend.redeem(v)
+      res = await (hooks.current?.redeem ?? backend.redeem)(v)
     } catch {
       res = null
     }

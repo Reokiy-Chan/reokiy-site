@@ -7,7 +7,9 @@ import { appendEvent, recordThreat, noTok } from '@/app/lib/events'
 import { recordCode } from '@/app/lib/daily'
 import { geoFromHeaders, placeLabel } from '@/app/lib/geo'
 import { pseudonymizeIp } from '@/app/lib/data'
-import { resolveGame } from '@/app/lib/games'
+import { redeemReward } from '@/app/lib/redeem-reward'
+import { getClient } from '@/app/lib/commissions/session'
+import { deliveryOrderFor, redeemDelivery } from '@/app/lib/commissions/delivery'
 import { readSettings, attackRateLimit, getTrueClientIp } from '@/app/lib/settings'
 import { getCount, hit } from '@/app/lib/ratelimit'
 
@@ -41,6 +43,14 @@ export async function POST(req: NextRequest) {
   if (!entry) {
     miss()
     return NextResponse.json({ error: 'Invalid code' }, { status: 404 })
+  }
+
+  const delivery = await deliveryOrderFor(entry)
+  if (entry.deliveryOrderId || delivery) {
+    const client = await getClient(req)
+    if (!delivery || client?.id !== delivery.clientId) return NextResponse.json({ error: 'Invalid code' }, { status: 404 })
+    const reward = await redeemDelivery(delivery.id, client.id, entry.code)
+    return reward ? NextResponse.json(reward) : NextResponse.json({ error: 'Invalid code' }, { status: 404 })
   }
 
   // a gift code of a promotion that is off, not started or over
@@ -78,34 +88,5 @@ export async function POST(req: NextRequest) {
   appendEvent({ kind: 'code', text: 'someone redeemed {obj}' + (place ? ' · ' + place : ''), obj: entry.code, ...geo }).catch(() => {})
   recordCode().catch(() => {})
 
-  return NextResponse.json({
-    rewardType:        entry.rewardType,
-    rewardContent:     entry.rewardContent,
-    rewardTitle:       entry.rewardTitle ?? null,
-    plusMonths:        entry.plusMonths ?? null,
-    // which minigame stages the reveal ('random' is drawn here; 'classic' = the gift box / scratch wrap below)
-    game:              resolveGame(entry.game),
-    // Gift box
-    giftAnimation:     entry.giftAnimation    ?? false,
-    giftStyle:         entry.giftStyle        ?? 'modern',
-    giftBoxColor:      entry.giftBoxColor     ?? '#c41428',
-    giftRibbonColor:   entry.giftRibbonColor  ?? '#fef0f4',
-    giftPattern:       entry.giftPattern      ?? 'none',
-    giftPatternColor:  entry.giftPatternColor ?? '#ffffff',
-    giftPatternImage:  entry.giftPatternImage ?? null,
-    // Scratch card
-    scratchCard:            entry.scratchCard            ?? false,
-    scratchStyle:           entry.scratchStyle           ?? 'lottery',
-    scratchCardColor:       entry.scratchCardColor       ?? '#2a1a2e',
-    scratchCardLabel:       entry.scratchCardLabel       ?? null,
-    scratchTextColor:       entry.scratchTextColor       ?? null,
-    scratchAccentColor:     entry.scratchAccentColor     ?? '#c41428',
-    scratchCardWidth:       entry.scratchCardWidth       ?? 360,
-    scratchCardHeight:      entry.scratchCardHeight      ?? 160,
-    scratchRevealThreshold: entry.scratchRevealThreshold ?? 55,
-    scratchDifficulty:      entry.scratchDifficulty      ?? 'normal',
-    // Multi-use info (for display)
-    maxUses:   entry.maxUses,
-    useCount:  (entry.useCount ?? 0) + 1,  // +1 because markUsed just ran
-  })
+  return NextResponse.json(redeemReward(entry))
 }

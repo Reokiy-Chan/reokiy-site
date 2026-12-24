@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { addMessage, getOrder } from '@/app/lib/commissions/orders'
 import { getClient } from '@/app/lib/commissions/session'
-import { ownerHook } from '@/app/lib/commissions/notify'
+import { notifyOwner } from '@/app/lib/commissions/notify'
 import { own, json, fail, type Ctx } from '../../own'
 
 /** Chat refresh only reads the authenticated client's own order. */
@@ -19,6 +19,6 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   const text = String(((await req.json().catch(() => null)) as { text?: unknown } | null)?.text ?? '').trim().slice(0, 2000)
   if (!text) return fail('write something first')
   await addMessage(r.o.id, { from: 'client', text, at: Date.now() })
-  void ownerHook('message', r.o, text)
+  await notifyOwner('message', r.o, text)
   return json({ ok: true })
 }

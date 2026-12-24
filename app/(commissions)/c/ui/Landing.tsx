@@ -8,6 +8,7 @@ import { Shell, setPose, say } from './kit'
 import { TopBar, Hero, Models, Flow, Constellation, AskMe, type Avatar } from './cine'
 import { Products, OrderRoom, Footer, ProductsProvider, ConfigProvider, buildProducts, type ClientInfo } from './cine2'
 import OrderPopup from './OrderPopup'
+import { RedeemProvider } from '../../../(site)/components/RedeemPopup'
 import TermsSheet from './TermsSheet'
 import Loader from '../../../(site)/components/Loader'
 import PromoPopup from '../../../(site)/components/PromoPopup'
@@ -50,7 +51,7 @@ export default function Landing({ config: served, gated, client, draft, startOpe
   const [mine, setMine] = useState(mine0)
   const [pop, setPop] = useState<{ id: string | null; open: boolean; from: DOMRect | null }>({ id: null, open: false, from: null })
   const openOrder = (from: DOMRect | null) => { if (mine) setPop({ id: mine.id, open: true, from }) }
-  const onRead = useCallback(() => setMine((m) => m?.id === pop.id ? { ...m, unread: 0 } : m), [pop.id])
+  const onRead = useCallback(() => setMine((m) => m?.id === pop.id && m.unread ? { ...m, unread: 0 } : m), [pop.id])
   const auto = useRef<string | null>(null)
   useEffect(() => {
     const open = () => { if (mine) setPop({ id: mine.id, open: true, from: null }) }
@@ -86,7 +87,7 @@ export default function Landing({ config: served, gated, client, draft, startOpe
       <ConfigProvider value={{ config, client, estimates, offset }}>
       <div inert={gateOpen || loaderUp}>
         <Shell name="studio" bar={(flip, light) => <TopBar hide={[...(avatars.length ? [] : ['models']), ...(reviews.length ? [] : ['reviews'])]} flip={flip} light={light} onOrder={openOrder} news={mine?.unread ?? 0} number={mine?.number} />}>
-          <OrderPopup id={pop.id} open={pop.open} from={pop.from} onClose={() => setPop((p) => ({ ...p, open: false }))} onRead={onRead} />
+          <RedeemProvider><OrderPopup id={pop.id} open={pop.open} from={pop.from} onClose={() => setPop((p) => ({ ...p, open: false }))} onRead={onRead} /></RedeemProvider>
           <Hero products={products} />
           {avatars.length > 0 && <Models avatars={avatars} chosen={chosen} onChoose={choose} />}
           <Flow avatar={av} onJoin={onJoin} />

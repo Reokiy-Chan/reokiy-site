@@ -49,7 +49,10 @@ export function cleanWatch(input: unknown): { ok: true; sources: WatchSource[] }
 }
 export const saveWatch = (sources: WatchSource[]) => store.set(CFG, sources)
 /** the Discord user the bot writes to (the reminders to post on X) */
-export const getOwner = async () => (await store.get<string>('watch-owner')) ?? ''
+export const getOwner = async () => {
+  const saved = await store.get<string>('watch-owner')
+  return [saved, process.env.COMMISSIONS_OWNER_DISCORD_ID, process.env.NEXT_PUBLIC_DISCORD_USER_ID].find((id) => id && CHANNEL.test(id)) ?? ''
+}
 export const saveOwner = (id: string) => store.set('watch-owner', id)
 const reminder = async (s: WatchSource, p: Post, test = false) => {
   const owner = await getOwner()

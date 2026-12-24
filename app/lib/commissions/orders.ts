@@ -52,11 +52,9 @@ export async function unseen(o: Order, clientId: string): Promise<Ev[]> {
   return o.events.filter((e) => e.at > at)
 }
 /** the events since the last visit; they are marked seen */
-export async function seen(id: string, clientId: string): Promise<Ev[]> {
-  const o = await getOrder(id)
-  if (!o) return []
+export async function seen(o: Order, clientId: string): Promise<Ev[]> {
   const news = await unseen(o, clientId)
-  if (news.length) await store.hset('seen', seenKey(id, clientId), news[news.length - 1].at)
+  if (news.length) await store.hset('seen', seenKey(o.id, clientId), news[news.length - 1].at)
   return news
 }
 

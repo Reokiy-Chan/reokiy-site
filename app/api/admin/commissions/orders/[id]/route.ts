@@ -19,7 +19,7 @@ const eur = (c: number) => `€${(c / 100).toFixed(2)}`
 const MB = 1024 * 1024
 const IMAGES = ['image/jpeg', 'image/png', 'image/webp']
 const FINALS = ['application/zip', 'application/pdf', 'video/mp4', ...IMAGES]
-const WORDS = ['MANGO', 'PEACH', 'MOCHI', 'LATTE', 'BERRY', 'MINT', 'COCOA', 'HONEY', 'PLUM', 'MILO']
+
 
 const int = (v: unknown, min: number, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : null)
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
@@ -206,12 +206,12 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
         }
         let code = ''
         for (let i = 0; i < 20 && !code; i++) {
-          const c = `RK-${String(cur.number).padStart(4, '0')}-${WORDS[Math.floor(Math.random() * WORDS.length)]}${i ? i : ''}`
+          const c = 'RK-' + crypto.randomUUID().replaceAll('-', '').slice(0, 20).toUpperCase()
           if (!(await getCodeByString(c))) code = c
         }
         if (!code) throw new Refused('try again')
         const type = cfg.types.find((t) => t.key === cur.type)?.name ?? cur.type
-        const entry = await createCode({ code, label: `order ${tag} for ${cur.client.name}`, rewardType: 'link', rewardContent: content, rewardTitle: `your ${type}`, maxUses: 1 })
+        const entry = await createCode({ code, label: `order ${tag} for ${cur.client.name}`, rewardType: 'link', rewardContent: content, rewardTitle: `your ${type}`, maxUses: 1, deliveryOrderId: id, giftAnimation: true, game: 'classic' })
         const o = await patchOrder(id, (x) => {
           if (x.status === 'cancelled' || isDone(cfg, x) || x.delivery) throw new Refused('this order is closed')
           return { ...x, status: fin.id, delivery: { codeId: entry.id } } // the code is bound to the client through the order: only its client can open it
