@@ -82,13 +82,21 @@ export function welcomeEmbed(o: Order, p: { ahead: number; estimate: number }): 
   }
 }
 
-/** what the owner's channel sees (webhook): new orders, client messages, quote answers */
-export function ownerEmbed(kind: 'order' | 'message' | 'quote' | 'payment' | 'preview' | 'cancel', o: Order, text = ''): { title: string; description: string; color: number; url: string; fields: { name: string; value: string; inline: boolean }[] } {
+/** Owner notifications use the same card and banner system as customer DMs. */
+export function ownerEmbed(kind: 'order' | 'message' | 'quote' | 'payment' | 'preview' | 'cancel', o: Order, text = ''): DmEmbed & { url: string } {
   const url = `${mainSiteOrigin(siteUrl())}/admin/commissions`
   const name = o.client?.name || 'customer'
-  const f = [{ name: 'client', value: name, inline: true }, { name: 'type', value: o.type, inline: true }, { name: 'total', value: eur(o.totalCents), inline: true }]
-  if (kind === 'order') return { title: `new order ${tag(o)}`, description: (o.draft?.idea || 'no words, only references').slice(0, 300), color: PINK, url, fields: f }
-  if (kind === 'message') return { title: `${name} wrote on ${tag(o)}`, description: (text || 'sent an attachment').slice(0, 500), color: LILAC, url, fields: f }
-  if (kind === 'payment' || kind === 'preview' || kind === 'cancel') return { title: `${tag(o)} · ${kind === 'payment' ? 'payment claimed' : kind === 'preview' ? 'preview feedback' : 'order cancelled'}`, description: text.slice(0, 500), color: kind === 'cancel' ? RED : PINK, url, fields: f }
-  return { title: `${tag(o)}: quote ${text}`, description: `${name} ${text} the quote of ${eur(o.quote?.cents ?? 0)}`, color: text === 'accepted' ? GREEN : RED, url, fields: f }
+  const card = {
+    url,
+    author: 'reokiy commissions',
+    footer: 'reokiy commissions · manage this order in the admin panel',
+    button: { label: 'open commissions admin', url },
+    fields: facts(o, [{ name: 'customer', value: name, inline: true }, { name: 'type', value: o.type, inline: true }]),
+  }
+  const banners = { order: 'welcome', message: 'message', quote: 'quote', payment: 'paid', preview: 'preview', cancel: 'update' } as const
+  const styled = { ...card, banner: banners[kind] }
+  if (kind === 'order') return { ...styled, title: `new order ${tag(o)}`, description: (o.draft?.idea || 'no words, only references').slice(0, 300), color: PINK }
+  if (kind === 'message') return { ...styled, title: `${name} wrote on ${tag(o)}`, description: (text || 'sent an attachment').slice(0, 500), color: LILAC }
+  if (kind === 'payment' || kind === 'preview' || kind === 'cancel') return { ...styled, title: `${tag(o)} · ${kind === 'payment' ? 'payment claimed' : kind === 'preview' ? 'preview feedback' : 'order cancelled'}`, description: (text || 'check the order for details').slice(0, 500), color: kind === 'cancel' ? RED : kind === 'preview' ? LILAC : GOLD }
+  return { ...styled, title: `${tag(o)}: quote ${text}`, description: `${name} ${text} the quote of ${eur(o.quote?.cents ?? 0)}`, color: text === 'accepted' ? GREEN : RED }
 }

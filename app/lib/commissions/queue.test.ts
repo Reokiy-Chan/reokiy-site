@@ -84,6 +84,10 @@ test('new commission notifications target the configured owner through the bot q
   assert.equal(payment.clientId, '123456789012345678')
   assert.equal(dm.clientId, '123456789012345678')
   assert.equal(dm.embed?.title, `new order #${String(order.number).padStart(4, '0')}`)
+  assert.equal(dm.embed?.banner, 'welcome')
+  assert.equal(message.embed?.banner, 'message')
+  assert.equal(payment.embed?.banner, 'paid')
+  assert.equal(dm.embed?.author, 'reokiy commissions')
   assert.equal(dm.embed?.button?.url, 'https://reokiy.s7lver.xyz/admin/commissions')
   assert.equal(dm.orderId, undefined) // failed owner DMs should not add a customer-facing event
   assert.equal(await store.llen('dmq'), 0)
@@ -169,4 +173,15 @@ test('the customer order picker includes every active owned order and excludes f
   ]
   const summaries = await activeOrderSummaries(DEFAULT_CONFIG, orders, original.clientId)
   assert.deepEqual(summaries.map((o) => o.id), ['two', 'one'])
+})
+
+test('the legacy €10 privacy option now costs €5 for new quotes', async () => {
+  const { getConfig, saveConfig, DEFAULT_CONFIG } = await load()
+  await saveConfig({ ...DEFAULT_CONFIG, contentVersion: 1, gallery: DEFAULT_CONFIG.gallery.map((o) => o.id === 'never' ? { ...o, priceCents: 1000 } : o) })
+  const config = await getConfig()
+  assert.equal(config.gallery.find((o) => o.id === 'never')?.priceCents, 500)
+  const { priceDraft } = await import('./queue')
+  const draft = photo()
+  const lines = await priceDraft(config, { ...draft, rights: { ...draft.rights, gallery: 'never' } })
+  assert.equal(lines.find((line) => line.label === 'keep it private')?.cents, 500)
 })

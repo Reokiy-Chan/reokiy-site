@@ -1,7 +1,7 @@
 import { store } from './store'
 import { withLock } from './lock'
 import { getConfig } from './config'
-import { priceDraft, joinWaitlist, lineUp, estimateDays, takesSlot, listOrders as allOrders, type Ev, type Msg, type Order } from './queue'
+import { priceDraft, joinWaitlist, waitlistPlace, lineUp, estimateDays, takesSlot, listOrders as allOrders, type Ev, type Msg, type Order } from './queue'
 import { totalCents, validateDraft } from './price'
 import { claimRefs } from './files'
 import { getCode, getCodeByString } from '../codes'
@@ -144,10 +144,16 @@ export async function orderView(cfg: ShopConfig, o: Order) {
   const orders = await allOrders()
   const line = lineUp(cfg, orders)
   const at = line.findIndex((x) => x.id === o.id)
-  const code = o.delivery ? await getCode(o.delivery.codeId) : null
+  const [code, waitlist] = await Promise.all([
+    o.delivery ? getCode(o.delivery.codeId) : null,
+    o.quote?.state === 'sent' && o.status !== 'cancelled' ? waitlistPlace(o.clientId) : null,
+  ])
   return {
     order: { ...(o.quote?.state === 'sent' ? quotedTotal(o, o.quote.cents) : o), delivery: undefined },
     spot: at >= 0 ? at + 1 : null,
+    waitlist,
+    slotAvailable: line.length < cfg.capacity.max,
+    statuses: cfg.statuses,
     eta: at >= 0 ? estimateDays(cfg, orders, o.type, at) : null,
     customerDeadline: avatarDeadlines(o)?.customer ?? null,
     delivery: code ? { code: code.code, redeemed: !!o.delivery?.redeemedAt, reward: o.delivery?.redeemedAt ? { type: code.rewardType, content: code.rewardContent, title: code.rewardTitle ?? '' } : null } : null,

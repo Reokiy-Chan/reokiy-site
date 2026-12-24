@@ -1,7 +1,7 @@
 'use client'
 // Your order, as a popup over the commissions site. Top: her stage, where she acts out what
 // changed since your last visit. Bottom: the same panel language as the configurator.
-import { useRedeem } from '../../../(site)/components/RedeemPopup'
+import { mainUrl } from '../../../(site)/lib/commissionsUrl'
 import { openTerms } from './TermsSheet'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { usePoll } from '../../../(console)/admin/ui/usePoll'
@@ -12,7 +12,7 @@ import { fold, unfold } from '../../../(site)/lib/popFx'
 import { sniff, LinkCard, Rich, URL_RE, eur, type Link } from './links'
 import PushButton from './PushButton'
 import { StepBody, OrderSum, stepNames, useCfg } from './cine2'
-import type { ActiveOrderSummary } from '../../../lib/commissions/orders'
+import type { ActiveOrderSummary, orderView } from '../../../lib/commissions/orders'
 import type { Ev, Order } from '../../../lib/commissions/queue'
 import type { Draft } from '../../../lib/commissions/types'
 import { art } from '../../../(site)/content/art'
@@ -37,15 +37,22 @@ const ACTS: Record<string, { pose: Pose; line: string; tab: Tab; fx: string }> =
   curtain: { pose: 'takeTag', line: 'ta-da!', tab: 'preview', fx: 'curtain' },
   throw: { pose: 'paperPlane', line: 'catch! ♡', tab: 'files', fx: 'code' },
 }
-type Delivery = { code: string; redeemed: boolean; reward: { type: string; content: string; title: string } | null }
-type View = { order: Order; spot: number | null; eta: number | null; customerDeadline?: number | null; delivery: Delivery | null; news: Ev[] }
+type View = Awaited<ReturnType<typeof orderView>> & { news: Ev[] }
 type Pin = { x: number; y: number; s: number }
 
 export default function OrderPopup({ id, open, from, onClose, onRead, orders, onSelect }: { id: string | null; open: boolean; from: DOMRect | null; onClose: () => void; onRead: (id: string, closed: boolean) => void; orders: ActiveOrderSummary[]; onSelect: (id: string | null) => void }) {
   const { config } = useCfg()
-  const redeem = useRedeem()
+  const [redeemUrl, setRedeemUrl] = useState('https://reokiy.s7lver.xyz/#redeem-code')
+  useEffect(() => { setRedeemUrl(mainUrl() + '/#redeem-code') }, [])
   const dlg = useRef<HTMLDialogElement>(null)
   const poll = usePoll<View>(`/api/c/orders/${id}`, 2000, !!id && open)
+  useEffect(() => {
+    if (!open || !id) return
+    const refresh = poll.refresh
+    window.addEventListener('focus', refresh)
+    window.addEventListener('online', refresh)
+    return () => { window.removeEventListener('focus', refresh); window.removeEventListener('online', refresh) }
+  }, [open, id, poll.refresh])
   const v = open && poll.data?.order.id === id ? poll.data : null
   const [tab, setTab] = useState<Tab>('pay')
   const [fx, setFx] = useState<string | null>(null)
@@ -106,7 +113,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead, orders, on
   useEffect(() => {
     if (!v || !alive.current || handled.current === v) return
     const first = handled.current?.order.id !== v.order.id
-    const finished = !!config.statuses.find((s) => s.id === v.order.status)?.finished
+    const finished = !!v.statuses.find((s) => s.id === v.order.status)?.finished
     handled.current = v
     onRead(v.order.id, finished || v.order.status === 'cancelled')
     if (first && finished && v.delivery) setTab('files')
@@ -115,12 +122,12 @@ export default function OrderPopup({ id, open, from, onClose, onRead, orders, on
       const run = generation.current
       const drain = async () => {
         while (alive.current && run === generation.current && pending.current.length) {
-          await play(pending.current.splice(0), config.statuses)
+          await play(pending.current.splice(0), v.statuses)
         }
       }
       void drain()
     }
-  }, [v, onRead, play, config.statuses])
+  }, [v, onRead, play])
 
   // open: pop out of the button that opened it; the page's own slots step aside for hers
   useEffect(() => {
@@ -163,7 +170,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead, orders, on
   const copy = (k: string, val: string) => { void navigator.clipboard?.writeText(val).catch(() => {}); setCopied(k); setTimeout(() => setCopied((c) => (c === k ? null : c)), 1600) }
 
   const close = () => onClose()
-  const statuses = config.statuses.filter((s) => s.id !== 'cancelled') // a cancelled order is off the rail
+  const statuses = (v?.statuses ?? config.statuses).filter((s) => s.id !== 'cancelled') // a cancelled order is off the rail
   const live = text.match(URL_RE)?.map(sniff).filter(Boolean) as Link[] | undefined
 
   let body = null
@@ -176,6 +183,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead, orders, on
     const workAt = statuses.findIndex((s) => s.act === 'push')
     const t = config.types.find((x) => x.key === o.type)
     const quoteWait = t?.pricing === 'quote' && o.quote?.state !== 'accepted'
+    const waitlisted = quoteWait && v.waitlist !== null
     const dep = o.payments.deposit, rest = o.payments.rest
     const depPaid = dep.paid, restPaid = rest.paid
     const previewOpen = o.previews.length > 0
@@ -196,6 +204,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead, orders, on
 
     stage = (
       <div className="ostage" data-fx={fx ?? undefined}>
+        {poll.error && <button className="orderretry" onClick={poll.refresh}>updates paused · retry</button>}
         <span className="motes" aria-hidden="true">{Array.from({ length: 16 }, (_, k) => <i key={k} style={{ left: `${(k * 37) % 100}%`, animationDelay: `${-(k * 1.7) % 9}s`, animationDuration: `${8 + (k % 5) * 2}s` }} />)}</span>
         <span className="sword" aria-hidden="true" key={word}>{word}</span>
         <div className="sid">
@@ -205,8 +214,8 @@ export default function OrderPopup({ id, open, from, onClose, onRead, orders, on
         </div>
         <div className={`spot ${fx === 'kick' ? 'hit' : ''}`} key={`${v.spot}-${depPaid}`}>
           <span className="kick">your spot</span>
-          <b>{cancelled || quoteWait ? '·' : finished ? '♡' : idx >= workAt && workAt >= 0 ? '★' : v.spot ? `#${v.spot}` : '·'}</b>
-          <small>{cancelled ? 'not in line' : quoteWait ? 'no slot yet' : finished ? 'all done' : idx >= workAt && workAt >= 0 ? 'you’re up' : v.spot ? `${v.spot - 1} ahead` : 'waiting'}</small>
+          <b>{cancelled ? '·' : waitlisted ? '#' + v.waitlist : quoteWait ? '·' : finished ? '♡' : idx >= workAt && workAt >= 0 ? '★' : v.spot ? `#${v.spot}` : '·'}</b>
+          <small>{cancelled ? 'not in line' : waitlisted ? v.slotAvailable ? 'slot available · accept your quote' : 'on the waitlist' : quoteWait ? 'no slot yet' : finished ? 'all done' : idx >= workAt && workAt >= 0 ? 'you’re up' : v.spot ? `${v.spot - 1} ahead` : 'waiting'}</small>
         </div>
         {fx === 'stamp' && <span className="bigstamp">paid ♡</span>}
         {fx === 'plane' && <span className="plane" />}
@@ -250,7 +259,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead, orders, on
                     <>
                       <p className="calm">she looked at your model: <b>{euro(o.quote.cents)}</b> in total. accept it and your order takes a slot.</p>
                       <div className="choose">
-                        <button className="love" disabled={busy} onClick={async () => { const r = await post('quote', { accept: true, cents: o.quote?.cents }); if (r.waitlisted) setErr(`the shop is full right now, you’re #${r.place} on the waitlist and keep your quote`) }}>accept the quote</button>
+                        <button className="love" disabled={busy} onClick={() => void post('quote', { accept: true, cents: o.quote?.cents })}>accept the quote</button>
                         <button className="ghostb" disabled={busy} onClick={() => void post('quote', { accept: false, cents: o.quote?.cents })}>decline</button>
                       </div>
                     </>
@@ -400,14 +409,21 @@ export default function OrderPopup({ id, open, from, onClose, onRead, orders, on
                 <>
                   <span className="kick">redeem code</span>
                   <button className={`code ${fx === 'code' ? 'land' : ''}`} onClick={() => copy('code', v.delivery!.code)}>{v.delivery.code} <em>{copied === 'code' ? 'copied ♡' : 'copy'}</em></button>
-                  <small className="calm">only works on your account · redeem it here</small>
+                  <small className="calm">sign in with the Discord account you ordered with, then paste the code on the main site</small>
                   {v.delivery.reward ? (
                     <>
                       <span className="kick">{v.delivery.reward.title || 'full size'}</span>
                       <div className="cards">{v.delivery.reward.type === 'link' && sniff(v.delivery.reward.content) ? <LinkCard l={sniff(v.delivery.reward.content)!} /> : <p className="calm"><Rich text={v.delivery.reward.content} /></p>}</div>
                     </>
-                  ) : <button className="ghostb" disabled={busy} onClick={(e) => redeem.open(e.currentTarget, v.delivery!.code, { onResult: (ok) => { if (ok) poll.refresh() }, redeem: (code) => fetch('/api/c/orders/' + id + '/redeem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) }) })}>redeem</button>}
-                  {err && <p className="calm">{err}</p>}
+                  ) : <a className="ghostb" href={redeemUrl} onClick={async (e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+                    e.preventDefault()
+                    let copied = false
+                    try { await navigator.clipboard.writeText(v.delivery!.code); copied = true } catch {}
+                    if (copied) location.assign(redeemUrl)
+                    else setErr('could not copy the code. copy it above, then use the link below.')
+                  }}>copy code &amp; redeem ↗</a>}
+                  {err && <p className="calm">{err} <a href={redeemUrl}>open redeem ↗</a></p>}
                 </>
               ) : (
                 <>
@@ -442,7 +458,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead, orders, on
         </div>
       ) : <>
       {stage ?? <div className="ostage"><button className="x" onClick={close} aria-label="close">✕</button></div>}
-      {body ?? <div className="cfg opbody" />}
+      {body ?? <div className="cfg opbody">{poll.error && <button className="orderretry" onClick={poll.refresh}>couldn’t load your order · retry</button>}</div>}
       </>}
     </dialog>
   )

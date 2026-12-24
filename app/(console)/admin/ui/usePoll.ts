@@ -22,8 +22,8 @@ export function usePoll<T>(url: string, ms: number, enabled = true): { data: T |
     const ac = new AbortController()
     inflight.current = ac
     try {
-      const res = await fetch(url, { cache: 'no-store', signal: ac.signal })
-      if (!res.ok) { if (alive.current) { setStatus(res.status); setError(true) } return }
+      const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.any([ac.signal, AbortSignal.timeout(8000)]) })
+      if (!res.ok) { if (alive.current && inflight.current === ac) { setStatus(res.status); setError(true) } return }
       const txt = await res.text()
       if (alive.current && inflight.current === ac) {
         // an unchanged answer keeps the same object: no re-render of the room (and of every module under it) every poll
@@ -35,7 +35,7 @@ export function usePoll<T>(url: string, ms: number, enabled = true): { data: T |
       }
     } catch (e) {
       if ((e as Error)?.name === 'AbortError') return
-      if (alive.current) { setError(true); setStatus(null) }
+      if (alive.current && inflight.current === ac) { setError(true); setStatus(null) }
     }
   }, [url])
 

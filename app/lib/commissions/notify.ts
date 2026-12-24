@@ -75,11 +75,11 @@ export async function welcomeDm(order: Order, p: { ahead: number; estimate: numb
 export async function notifyOwner(kind: Parameters<typeof ownerEmbed>[0], order: Order, text = ''): Promise<void> {
   const ownerId = await getOwner()
   if (ownerId) {
-    const { url, ...embed } = ownerEmbed(kind, order, text)
+    const { url: _url, ...embed } = ownerEmbed(kind, order, text)
     await store.rpush('dmq', {
       clientId: ownerId,
       text: embed.title,
-      embed: { ...embed, button: { label: 'open commissions admin', url } },
+      embed,
     })
     scheduleBotWake()
   } else console.warn('[commission owner notification] no owner Discord ID configured')
@@ -91,7 +91,8 @@ async function ownerHook(kind: Parameters<typeof ownerEmbed>[0], order: Order, t
   const url = process.env.COMMISSIONS_WEBHOOK_URL
   if (!url || !/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(url)) return
   try {
-    await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'reokiy commissions', embeds: [ownerEmbed(kind, order, text)] }), signal: AbortSignal.timeout(4000) })
+    const { author, footer, banner: _banner, button: _button, ...embed } = ownerEmbed(kind, order, text)
+    await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'reokiy commissions', embeds: [{ ...embed, author: { name: author }, footer: { text: footer } }] }), signal: AbortSignal.timeout(4000) })
   } catch {}
 }
 export type { DmEmbed }

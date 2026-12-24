@@ -5,6 +5,7 @@ import { getBan } from '@/app/lib/commissions/queue'
 import { notifyClient, cancelAndNotify } from '@/app/lib/commissions/notify'
 import { putPreview, putPrivate, removePrivate, fileMeta } from '@/app/lib/commissions/files'
 import { store } from '@/app/lib/commissions/store'
+import { GAME_IDS } from '@/app/lib/games'
 import { getCode, getCodeByString, createCode } from '@/app/lib/codes'
 import { appendEvent } from '@/app/lib/events'
 import type { ShopConfig } from '@/app/lib/commissions/types'
@@ -211,7 +212,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
         }
         if (!code) throw new Refused('try again')
         const type = cfg.types.find((t) => t.key === cur.type)?.name ?? cur.type
-        const entry = await createCode({ code, label: `order ${tag} for ${cur.client.name}`, rewardType: 'link', rewardContent: content, rewardTitle: `your ${type}`, maxUses: 1, deliveryOrderId: id, giftAnimation: true, game: 'classic' })
+        const game = GAME_IDS[((await store.incr('delivery-game')) - 1) % GAME_IDS.length]
+        const entry = await createCode({ code, label: `order ${tag} for ${cur.client.name}`, rewardType: 'link', rewardContent: content, rewardTitle: `your ${type}`, maxUses: 1, deliveryOrderId: id, giftAnimation: true, game })
         const o = await patchOrder(id, (x) => {
           if (x.status === 'cancelled' || isDone(cfg, x) || x.delivery) throw new Refused('this order is closed')
           return { ...x, status: fin.id, delivery: { codeId: entry.id } } // the code is bound to the client through the order: only its client can open it

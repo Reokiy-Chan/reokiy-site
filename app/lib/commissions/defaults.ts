@@ -90,7 +90,7 @@ export const DEFAULT_CONFIG: ShopConfig = {
   types,
   statuses: [...STATUSES.map(([label, act, client]) => ({ id: slug(label), label, client, act, active: label !== 'delivered', finished: label === 'delivered' })), CANCELLED],
   usage: priced([['personal', 0], ['socials', 0], ['commercial', 2000]]),
-  gallery: priced([['yes', 0], ['after 30 days', 0], ['never', 1000]]),
+  gallery: priced([['yes', 0], ['after 30 days', 0], ['never', 500]]),
   licenses: LICENSES,
   capacity: { max: 5, perClient: 2, autoClose: true, open: true, estimate: 'auto' },
   payMethods: [],
