@@ -17,6 +17,12 @@ Store credentials belong in the Vercel project environment. Keep them out of sou
 
 Vercel documentation: [Private Blob storage](https://vercel.com/docs/vercel-blob/private-storage), [server uploads](https://vercel.com/docs/vercel-blob/server-upload), [Blob authentication](https://vercel.com/docs/vercel-blob/using-blob-sdk#authentication).
 
+## Automatic build-time storage test
+
+Vercel runs `npm run check:commission-storage` before its Next.js build. The check acquires a unique Redis reference lock, uploads a tiny synthetic PNG through the same private file-storage code as the order upload, reads the metadata and file bytes back, and deletes the test data. Search the **build logs** for `[commission storage build check]`. A failed production check stops the deployment and identifies the failing stage. Preview deployments with no storage configured report a skip; connected previews are tested. The check does not need customer files or a customer account.
+
+If the check fails, follow the configuration steps above and redeploy. A successful build validates the build environment's storage permissions. Runtime requests still require the Vercel OIDC request identity (or the configured private read/write token).
+
 ## Verification after deployment
 
 1. Sign in to the website as an administrator with root access. Open `/api/admin/env-check` on the same live domain. Verify the Redis URL/token and `Private commission Blob credentials` entries report `set: true`. This confirms credential presence. It takes a real upload to verify the permissions.
