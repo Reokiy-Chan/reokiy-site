@@ -46,4 +46,22 @@ test('private Blob auth supports dedicated OIDC and legacy tokens', async () => 
     dedicated: null, legacy: { token: 'legacy' },
   })
   assert.deepEqual(commissionBlobAuth({ COMMISSIONS_BLOB_STORE_ID: 'store_private' }), { dedicated: null, legacy: null })
+  assert.deepEqual(commissionBlobAuth({ COMMISSIONS_BLOB_STORE_ID: 'store_private' }, 'runtime-identity'), {
+    dedicated: { storeId: 'store_private', oidcToken: 'runtime-identity' }, legacy: null,
+  })
+})
+
+test('storage probe operations preserve bytes and remove only the synthetic file', async () => {
+  const { uploadPrivate, fileMeta, readPrivate, removePrivate } = await import('./files')
+  const { sniffImage } = await import('../image-sniff')
+  const sharp = (await import('sharp')).default
+  const bytes = await sharp({ create: { width: 1, height: 1, channels: 3, background: '#ff00ff' } }).png().toBuffer()
+  assert.equal(sniffImage(bytes), 'image/png')
+  const uploaded = await uploadPrivate(bytes, 'image/png', { clientId: 'build-probe:test', kind: 'ref' })
+  const meta = (await fileMeta(uploaded.id))!
+  assert.equal(meta.clientId, uploaded.clientId)
+  assert.deepEqual(await readPrivate(meta, true), bytes)
+  await removePrivate(uploaded, true)
+  assert.equal(await fileMeta(uploaded.id), null)
+  assert.equal(await readPrivate(meta), null)
 })

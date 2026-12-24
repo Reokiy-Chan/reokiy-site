@@ -4,7 +4,7 @@ import { readFile, writeFile, mkdir, unlink } from 'fs/promises'
 import { store } from './store'
 import { LOGO_PNG, GLYPHS } from './wm-assets'
 import { USE_KV } from '../redis'
-import { commissionBlobAuth } from './blob-auth'
+import { resolveCommissionBlobAuth } from './blob-auth'
 
 /** private files: Vercel Blob (access private) in production, data/commissions/files/ without a token */
 export type FileMeta = { id: string; clientId: string; orderId?: string; kind: 'ref' | 'preview' | 'file'; contentType: string; size: number; at: number; blob?: string; commissionStore?: boolean; wm?: number /* previews only: the round it was watermarked for */ }
@@ -12,16 +12,17 @@ export type Owner = { orderId?: string; clientId: string; kind?: FileMeta['kind'
 
 const DIR = path.join(/* turbopackIgnore: true */ process.env.COMMISSIONS_DATA_DIR ?? path.join(process.cwd(), 'data', 'commissions'), 'files')
 const onDisk = (id: string) => path.join(/* turbopackIgnore: true */ DIR, id)
-const credentialsFor = (meta: FileMeta) => {
-  const { dedicated, legacy } = commissionBlobAuth()
+const credentialsFor = async (meta: FileMeta) => {
+  const { dedicated, legacy } = await resolveCommissionBlobAuth()
   return meta.commissionStore ? [dedicated ?? legacy] : [legacy, dedicated]
 }
 
-export async function putPrivate(buf: Buffer, contentType: string, owner: Owner, wm?: number): Promise<string> {
+/** Return the full metadata for callers that need to clean up their own uploaded file. */
+export async function uploadPrivate(buf: Buffer, contentType: string, owner: Owner, wm?: number): Promise<FileMeta> {
   if (owner.kind === 'preview' && !wm) throw new Error('previews are stored through putPreview, watermarked')
   const id = randomUUID()
   const meta: FileMeta = { id, clientId: owner.clientId, orderId: owner.orderId, kind: owner.kind ?? 'file', contentType, size: buf.length, at: Date.now(), ...(wm ? { wm } : {}) }
-  const { dedicated, legacy } = commissionBlobAuth()
+  const { dedicated, legacy } = await resolveCommissionBlobAuth()
   const auth = dedicated ?? legacy
   if (process.env.VERCEL && !USE_KV) throw new Error('commission storage requires persistent Upstash Redis credentials')
   if (process.env.VERCEL && process.env.COMMISSIONS_BLOB_STORE_ID?.trim() && !dedicated) throw new Error('the commission Blob store is configured but Vercel OIDC is unavailable')
@@ -40,7 +41,11 @@ export async function putPrivate(buf: Buffer, contentType: string, owner: Owner,
     else await unlink(onDisk(id)).catch(() => {})
     throw error
   }
-  return id
+  return meta
+}
+
+export async function putPrivate(buf: Buffer, contentType: string, owner: Owner, wm?: number): Promise<string> {
+  return (await uploadPrivate(buf, contentType, owner, wm)).id
 }
 
 /** a preview for the client: only the watermarked bytes are ever stored, the original never gets a file id */
@@ -51,28 +56,38 @@ export async function putPreview(original: Buffer, round: number, owner: Omit<Ow
 export const fileMeta = (id: string) => store.hget<FileMeta>('files', id)
 
 /** the bytes of a file; null when it is gone */
-export async function readPrivate(meta: FileMeta): Promise<ReadableStream<Uint8Array> | Buffer | null> {
+export async function readPrivate(meta: FileMeta, strict = false): Promise<ReadableStream<Uint8Array> | Buffer | null> {
   if (meta.blob) {
     const { get } = await import('@vercel/blob')
-    for (const auth of credentialsFor(meta)) {
+    let failure: unknown
+    for (const auth of await credentialsFor(meta)) {
       if (!auth) continue
-      const r = await get(meta.blob, { access: 'private', ...auth }).catch(() => null)
-      if (r?.statusCode === 200) return r.stream
+      try {
+        const r = await get(meta.blob, { access: 'private', useCache: !strict, ...auth })
+        if (r?.statusCode === 200) return r.stream
+      } catch (error) { failure = error }
     }
+    if (strict && failure) throw failure
     return null
   }
   return readFile(onDisk(meta.id)).catch(() => null)
 }
 
-export async function removePrivate(meta: FileMeta): Promise<void> {
-  await store.hdel('files', meta.id)
+export async function removePrivate(meta: FileMeta, strict = false): Promise<void> {
+  if (!strict) await store.hdel('files', meta.id)
   if (meta.blob) {
     const { del } = await import('@vercel/blob')
-    for (const auth of credentialsFor(meta)) {
-      if (auth && await del(meta.blob, auth).then(() => true, () => false)) break
+    let failure: unknown = new Error('no matching Blob credentials for deletion')
+    for (const auth of await credentialsFor(meta)) {
+      if (!auth) continue
+      try { await del(meta.blob, auth); failure = undefined; break }
+      catch (error) { failure = error }
     }
+    if (strict && failure) throw failure
   }
+  else if (strict) await unlink(onDisk(meta.id))
   else await unlink(onDisk(meta.id)).catch(() => {})
+  if (strict) await store.hdel('files', meta.id)
 }
 
 /** references still waiting for an order: they belong to the draft */

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { gate } from '@/app/lib/admin-guard'
 import { getSession } from '@/app/lib/auth'
-import { commissionBlobAuth } from '@/app/lib/commissions/blob-auth'
+import { resolveCommissionBlobAuth } from '@/app/lib/commissions/blob-auth'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -91,7 +91,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ vars: [] })
   }
 
-  const commissionStorage = commissionBlobAuth()
+  const commissionStorage = await resolveCommissionBlobAuth()
   const commissionStorageSet = process.env.COMMISSIONS_BLOB_STORE_ID?.trim()
     ? !!commissionStorage.dedicated
     : !!(commissionStorage.dedicated || commissionStorage.legacy)
