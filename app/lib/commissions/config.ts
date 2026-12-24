@@ -9,6 +9,7 @@ export async function getConfig(): Promise<ShopConfig> {
   const content = saved.contentVersion === COMMISSION_CONTENT_VERSION ? saved : {
     ...saved,
     contentVersion: COMMISSION_CONTENT_VERSION,
+    gallery: saved.gallery.map((option) => option.id === 'never' && option.priceCents === 1000 ? { ...option, priceCents: 500 } : option),
     tos: !saved.tos?.trim() || saved.tos.trim() === '50% up front, no reselling, credit her.' ? DEFAULT_CONFIG.tos : saved.tos,
     license: saved.license?.trim() ? saved.license : DEFAULT_CONFIG.license,
     faq: saved.faq?.length ? saved.faq : DEFAULT_CONFIG.faq,

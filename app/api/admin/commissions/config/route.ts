@@ -104,7 +104,7 @@ export async function PATCH(req: NextRequest) {
     const list: ShopConfig['payMethods'] = []
     for (const m of b.payMethods) {
       const name = str(m?.name, 40), link = str(m?.link, 300), note = str(m?.note, 200)
-      if (!name || link === null || note === null || !web(link)) return bad('a payment method needs a name and an http(s) link')
+      if (!name || link === null || note === null || !web(link)) return bad('a payment method needs a name. use an http(s) address if you add a link')
       list.push({ name, link, note })
     }
     next.payMethods = list

@@ -8,7 +8,6 @@ import { Shell, setPose, say } from './kit'
 import { TopBar, Hero, Models, Flow, Constellation, AskMe, type Avatar } from './cine'
 import { Products, OrderRoom, Footer, ProductsProvider, ConfigProvider, buildProducts, type ClientInfo } from './cine2'
 import OrderPopup from './OrderPopup'
-import { RedeemProvider } from '../../../(site)/components/RedeemPopup'
 import TermsSheet from './TermsSheet'
 import Loader from '../../../(site)/components/Loader'
 import PromoPopup from '../../../(site)/components/PromoPopup'
@@ -92,7 +91,7 @@ export default function Landing({ config: served, gated, client, draft, startOpe
       <ConfigProvider value={{ config, client, estimates, offset }}>
       <div inert={gateOpen || loaderUp}>
         <Shell name="studio" bar={(flip, light) => <TopBar hide={[...(avatars.length ? [] : ['models']), ...(reviews.length ? [] : ['reviews'])]} flip={flip} light={light} onOrder={openOrder} news={mine.reduce((n, o) => n + o.news, 0)} number={mine[0]?.number} />}>
-          <RedeemProvider><OrderPopup id={pop.id} open={pop.open} from={pop.from} onClose={() => setPop((p) => ({ ...p, open: false }))} onRead={onRead} orders={mine} onSelect={(id) => setPop((p) => ({ ...p, id }))} /></RedeemProvider>
+          <OrderPopup id={pop.id} open={pop.open} from={pop.from} onClose={() => setPop((p) => ({ ...p, open: false }))} onRead={onRead} orders={mine} onSelect={(id) => setPop((p) => ({ ...p, id }))} />
           <Hero products={products} />
           {avatars.length > 0 && <Models avatars={avatars} chosen={chosen} onChoose={choose} />}
           <Flow avatar={av} onJoin={onJoin} />

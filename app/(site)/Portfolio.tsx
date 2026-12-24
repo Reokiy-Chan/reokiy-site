@@ -95,10 +95,20 @@ function Site({ gated, images, live }: Omit<Props, 'countdown'>) {
     return () => io.disconnect()
   }, [])
 
+  useEffect(() => {
+    if (phase !== 'done' || veil || location.hash !== '#redeem-code') return
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById('redeem-code')
+      target?.scrollIntoView({ block: 'center' })
+      target?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [phase, veil])
+
   const unlock = () => {
     document.body.classList.remove('locked')
     setPhase('done')
-    setTimeout(() => { const h = document.getElementById('home'); h?.setAttribute('tabindex', '-1'); h?.focus({ preventScroll: true }) }, 0)
+    if (location.hash !== '#redeem-code') setTimeout(() => { const h = document.getElementById('home'); h?.setAttribute('tabindex', '-1'); h?.focus({ preventScroll: true }) }, 0)
   }
 
   return (

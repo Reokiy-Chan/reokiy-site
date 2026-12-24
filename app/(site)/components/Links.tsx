@@ -446,7 +446,7 @@ export default function Links({ live, discord, images = [] }: { live: HeroLive &
           ))}
         </div>
         <div className="tickets">
-          <button className="tk red" type="button" onClick={(e) => redeem.open(e.currentTarget)}>
+          <button id="redeem-code" className="tk red" type="button" onClick={(e) => redeem.open(e.currentTarget)}>
             <span>redeem<small>got a code?</small></span>
             <span className="n">✦</span>
           </button>

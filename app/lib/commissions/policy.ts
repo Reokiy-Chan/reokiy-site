@@ -1,6 +1,6 @@
 import type { ShopConfig } from './types'
 
-export const COMMISSION_CONTENT_VERSION = 1
+export const COMMISSION_CONTENT_VERSION = 2
 
 export const COMMISSION_TERMS = `## commissions I accept
 

@@ -197,8 +197,9 @@ export default function Footer({ type }: { type?: string }) {
           ))}
         </nav>
         <nav className="cft-links" aria-label="footer">
-          <a href="#order" onClick={glide}>products</a><a href="#how" onClick={glide}>how it works</a><a href="#order-page" onClick={glide}>your order</a><a href="#faq" onClick={glide}>questions</a><a href="/c/tos" onClick={(e) => { e.preventDefault(); openTerms() }}>terms</a><a href="/" onClick={(e) => { e.currentTarget.href = mainUrl() }}>reokiy.com</a>
+          <a href="#order" onClick={glide}>products</a><a href="#how" onClick={glide}>how it works</a><a href="#order-page" onClick={glide}>your order</a><a href="#faq" onClick={glide}>questions</a><a href="/c/tos" onClick={(e) => { e.preventDefault(); openTerms() }}>terms</a>
         </nav>
+        <a className="cft-up cft-home" href="https://reokiy.s7lver.xyz/" onClick={(e) => { e.currentTarget.href = mainUrl() + '/' }}>← back to the main site</a>
         <p className="cft-fine">18+ only. 50% up front. no reselling. credit me when you post.</p>
       </div>
 
