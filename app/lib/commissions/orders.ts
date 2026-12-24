@@ -154,6 +154,7 @@ export async function orderView(cfg: ShopConfig, o: Order) {
     waitlist,
     slotAvailable: line.length < cfg.capacity.max,
     statuses: cfg.statuses,
+    payMethods: cfg.payMethods,
     eta: at >= 0 ? estimateDays(cfg, orders, o.type, at) : null,
     customerDeadline: avatarDeadlines(o)?.customer ?? null,
     delivery: code ? { code: code.code, redeemed: !!o.delivery?.redeemedAt, reward: o.delivery?.redeemedAt ? { type: code.rewardType, content: code.rewardContent, title: code.rewardTitle ?? '' } : null } : null,

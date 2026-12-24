@@ -89,11 +89,6 @@
 .ck .opane .prow .mini{position:absolute;right:96px;top:50%;translate:0 -50%;rotate:-10deg;font:900 13px var(--fd);color:var(--ptitle);border:2px solid currentColor;border-radius:6px;padding:1px 6px;opacity:.85;animation:ck-stampin .5s var(--back) both}
 @keyframes ck-stampin{from{transform:scale(2.6);opacity:0}}
 .ck .opane .methods{display:grid;gap:8px}
-.ck .opane .methods a{display:grid;grid-template-columns:70px 1fr auto;align-items:baseline;gap:12px;padding:13px 16px;border-radius:14px;border:1.5px solid var(--glass-line);color:var(--ink);text-decoration:none;transition:border-color .3s,transform .4s var(--back)}
-.ck .opane .methods a:hover{border-color:var(--pink);transform:translateY(-2px) rotate(-.4deg)}
-.ck .opane .methods a b{font:800 16px var(--fd)}
-.ck .opane .methods a span{font:800 15px var(--fd);color:var(--ptitle)}
-.ck .opane .methods small{opacity:.55}
 .ck .opane .ref{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;opacity:.85;padding:4px 2px}
 .ck .opane .ref button{font:900 18px var(--fd);letter-spacing:.02em;color:var(--ink);background:none;border:1.5px dashed var(--pink);border-radius:10px;padding:4px 10px;cursor:pointer}
 .ck .opane .ref em{font:600 11px var(--fb);font-style:normal;color:var(--ptitle);margin-left:6px}
@@ -374,3 +369,15 @@
 @media (max-width:767px){.ck .orderpicker{padding:24px 16px}.ck .orderpicker li button{padding:12px;gap:8px}.ck .ostage .orderback{left:16px}.ck .ostage:has(.orderback) .sid{top:38px}}
 
 .ck .opop .orderretry{position:absolute;z-index:6;left:50%;bottom:8px;translate:-50% 0;border:1px solid currentColor;border-radius:20px;padding:5px 12px;background:var(--milk);color:var(--ink);font:600 12px var(--fb);cursor:pointer}
+
+.ck .opane .payment-methods{display:grid;gap:8px;padding:13px 15px;border:1px solid color-mix(in oklch,var(--pink) 42%,transparent);border-radius:15px;background:color-mix(in oklch,var(--pink) 6%,var(--milk));container-type:inline-size}
+.ck .opane .payment-methods h5{margin:0;color:var(--ptitle);font:800 21px/1.2 var(--fd);letter-spacing:-.03em}
+.ck .payment-methods ul{list-style:none;padding:0;margin:0}
+.ck .payment-methods li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 0}
+.ck .payment-methods li+li{border-top:1px solid var(--glass-line)}
+.ck .payment-methods .payment-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:color-mix(in oklch,var(--pink) 16%,transparent);color:var(--ptitle);font-weight:800}
+.ck .payment-methods li b,.ck .payment-methods li small{display:block;overflow-wrap:anywhere}
+.ck .payment-methods li small{margin-top:3px;opacity:.8;white-space:pre-line}
+.ck .payment-methods li a{justify-self:start;border-radius:999px;padding:7px 10px;background:color-mix(in oklch,var(--pink) 16%,transparent);color:var(--ptitle);text-decoration:none;font:750 12px var(--fb)}
+.ck .payment-methods li a:hover,.ck .payment-methods li a:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+@container (max-width:330px){.ck .payment-methods li{grid-template-columns:34px minmax(0,1fr)}.ck .payment-methods li a{grid-column:2}}

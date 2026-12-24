@@ -281,12 +281,30 @@ export default function OrderPopup({ id, open, from, onClose, onRead, orders, on
                 {restPaid && <span className="mini">paid ♡</span>}
               </div>
               </>}
-              {target && !quoteWait && !cancelled ? (
+              {!cancelled && !finished && (
+                <div role="region" className="payment-methods" aria-labelledby="payment-methods-title">
+                  <h5 id="payment-methods-title">payment methods</h5>
+                  {v.payMethods.length ? (
+                    <ul>
+                      {v.payMethods.map((method, index) => {
+                        const link = /^https?:\/\//i.test(method.link) ? method.link : null
+                        return (
+                          <li key={index}>
+                            <span className="payment-icon" aria-hidden="true">{link ? '↗' : '€'}</span>
+                            <div>
+                              <b>{method.name}</b>
+                              {method.note && <small>{method.note}</small>}
+                            </div>
+                            {link && <a href={link} target="_blank" rel="noopener noreferrer" aria-label={'open payment link for ' + method.name}>open payment link ↗</a>}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  ) : <p className="calm">no payment methods are listed yet. ask in the order chat.</p>}
+                </div>
+              )}
+              {target && !quoteWait && !cancelled && !finished ? (
                 <div className="methods">
-                  <span className="kick">pay with</span>
-                  {config.payMethods.map((m) => (
-                    <a key={m.name} href={/^https?:\/\//.test(m.link) ? m.link : undefined} target="_blank" rel="noreferrer"><b>{m.name}</b><small>{[m.link, m.note].filter(Boolean).join(' · ')}</small><span>{euro(o.payments[target].cents)} →</span></a>
-                  ))}
                   <div className="ref">
                     <span>put this in the note so she knows it&apos;s you</span>
                     <button onClick={() => copy('ref', num)}>{num} <em>{copied === 'ref' ? 'copied ♡' : 'copy'}</em></button>
