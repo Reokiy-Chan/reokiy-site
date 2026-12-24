@@ -6,7 +6,8 @@ import { store } from './store'
 import { USE_KV } from '../redis'
 import { listOrders, patchOrder, withEvent, type Order } from './orders'
 import { getConfig } from './config'
-import { ownerHook } from './notify'
+import { notifyOwner } from './notify'
+import { getOwner } from './watch'
 import { getBan } from './queue'
 import { withLock } from './lock'
 
@@ -44,6 +45,7 @@ export const takeDms = (n = 20) => store.lpop<BotDm>('dmq', Math.min(50, Math.ma
 /** Discord would not deliver this DM (closed DMs, left the server): the order says so, and the admin sees it */
 export async function dmFailed(d: BotDm, reason: string): Promise<void> {
   await store.rpush('dm-failed', { ...d, reason: reason.slice(0, 120), at: Date.now() })
+  if (!d.orderId && d.clientId === await getOwner()) await store.set('owner-dm-failure', { recipient: d.clientId, reason: reason.slice(0, 120), at: Date.now() })
   if (d.orderId) await patchOrder(d.orderId, (o) => withEvent(o, 'DM not delivered: ' + reason.slice(0, 80)))
 }
 
@@ -76,7 +78,7 @@ export async function inbound(clientId: string, text: string, options: { orderId
       return withEvent({ ...o, thread: [...o.thread, message].slice(-500) }, 'new message from the client (via discord)')
     })
     if (!updated || !added) return { ok: false, reason: 'none' }
-    await ownerHook('message', updated, text)
+    await notifyOwner('message', updated, text)
     return { ok: true, orderId: target.id, number: target.number }
   }
   // Two retries or two different order buttons for the same Discord message must not both deliver it.

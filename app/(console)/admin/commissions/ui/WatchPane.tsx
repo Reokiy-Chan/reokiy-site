@@ -15,7 +15,7 @@ const HOW = {
   x: 'X has no free way to read posts. paste the https address of an RSS feed of the account (from an RSS bridge you trust).',
 }
 
-type Data = { sources: Src[]; states: Record<string, St>; bot: string; ownerId: string }
+type Data = { sources: Src[]; states: Record<string, St>; bot: string; ownerId: string; ownerFailure?: { reason: string; at: number } | null }
 
 export default function WatchPane({ say, toast }: { say: (t: string) => void; toast: (t: string) => void }) {
   const w = usePoll<Data>(`${API}/watch`, 15000)
@@ -37,10 +37,10 @@ function Form({ data, refresh, say, toast }: { data: Data; refresh: () => void; 
     if (!r.ok) return void toast(r.error ?? 'that did not save')
     say('alerts saved ♡ the first look only learns what is already posted'); refresh()
   }
-  const test = async (p: Src['platform']) => {
+  const test = async (p: Src['platform'] | 'owner') => {
     const r = await call(`${API}/watch`, 'POST', { test: p })
     if (!r.ok) toast(r.error ?? 'that did not work')
-    else say(`a test goes to the channel within a minute${data.bot === 'online' ? '' : ' (the bot is offline, it goes when it is back)'}`)
+    else say(`a test is queued for delivery${data.bot === 'online' ? '' : ' (the bot is offline, it goes when it is back)'}`)
   }
   return (
     <div className="shop one">
@@ -48,7 +48,9 @@ function Form({ data, refresh, say, toast }: { data: Data; refresh: () => void; 
         <p className="hint">The bot looks at her accounts every minute. When there is a new post it writes in the channel you choose. Save first, then press «send a test».</p>
         <div className="tcard on"><div className="tedit">
           <label>your discord id (for new orders and reminders)<input value={form.ownerId} inputMode="numeric" placeholder="profile, copy user id" onChange={(e) => setForm({ ...form, ownerId: e.target.value })} /></label>
-          <small className="hint">The bot sends you a private message whenever a new commission is placed.</small>
+          <small className="hint">The bot sends you private commission updates. Save your Discord user ID and send a test to verify that the bot can DM you.</small>
+          <button className="open" onClick={() => test('owner')} disabled={dirty || !form.ownerId}>send a test DM</button>
+          {data.ownerFailure && <small className="hint">Last DM failure ({ago(data.ownerFailure.at)}): {data.ownerFailure.reason}</small>}
           <small className="hint">X cannot be read, so for Bluesky and Fansly you can tick «remind me»: the bot writes you a DM with the link when something is posted, so you paste it on X.</small>
         </div></div>
         {rows.map((r, i) => {

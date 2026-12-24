@@ -3,7 +3,7 @@ import { getClient } from '@/app/lib/commissions/session'
 import { cleanDraft } from '@/app/lib/commissions/drafts'
 import { submitOrder } from '@/app/lib/commissions/queue'
 import { getOrder } from '@/app/lib/commissions/orders'
-import { welcomeDm, ownerHook, ownerOrderDm } from '@/app/lib/commissions/notify'
+import { welcomeDm, notifyOwner } from '@/app/lib/commissions/notify'
 
 export async function POST(req: NextRequest) {
   const c = await getClient(req)
@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
     const r = await submitOrder(c.id, d, { name: c.name, avatar: c.avatar })
     if (r.ok && !r.waitlisted) {
       const o = await getOrder(r.id)
-      if (o) await Promise.allSettled([welcomeDm(o, { ahead: r.ahead, estimate: r.estimate }), ownerHook('order', o), ownerOrderDm(o)])
+      if (o) await Promise.allSettled([welcomeDm(o, { ahead: r.ahead, estimate: r.estimate }), notifyOwner('order', o)])
     }
     return NextResponse.json(r, { status: r.ok ? 200 : 400 })
   } catch {

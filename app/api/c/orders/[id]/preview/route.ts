@@ -1,3 +1,4 @@
+import { notifyOwner } from '@/app/lib/commissions/notify'
 import { NextRequest } from 'next/server'
 import { patchOrder, withEvent, retotal, Refused, ROUNDS_INCLUDED } from '@/app/lib/commissions/orders'
 import type { Pin } from '@/app/lib/commissions/queue'
@@ -15,7 +16,13 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   const b = ((await req.json().catch(() => null)) ?? {}) as Body
   if (!o.previews.length || cfg.statuses.find((s) => s.id === o.status)?.finished || o.status === 'cancelled') return fail('there is no preview to answer')
   if (b.action === 'love') {
-    await patchOrder(o.id, (x) => ({ ...x, loved: Date.now(), thread: [...x.thread, { from: 'client', text: 'i love it ♡', at: Date.now() }] }))
+    let changed = false
+    const updated = await patchOrder(o.id, (x) => {
+      if (x.loved || x.status === 'cancelled') return x
+      changed = true
+      return { ...x, loved: Date.now(), thread: [...x.thread, { from: 'client', text: 'i love it ♡', at: Date.now() }] }
+    })
+    if (changed && updated) await notifyOwner('preview', updated, 'the customer approved the preview')
     return json({ ok: true })
   }
   if (b.action !== 'changes') return fail('love it, or ask for changes')
@@ -27,7 +34,8 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   if (wasExtra && cost > 0 && b.accept !== true) return fail('accept the extra round first')
   // rounds and the extra charge are read again under the order lock: a double click cannot charge twice or skip a paid round
   try {
-    await patchOrder(o.id, (x) => {
+    const updated = await patchOrder(o.id, (x) => {
+      if (x.status === 'cancelled' || cfg.statuses.find((s) => s.id === x.status)?.finished) throw new Refused('the order is closed')
       const extra = x.rounds >= ROUNDS_INCLUDED
       if (extra !== wasExtra || x.rounds !== o.rounds) throw new Refused('the order changed, look again')
       const n = x.rounds + 1
@@ -35,6 +43,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
       const text = `changes for round ${n}${pins.length ? ` (${pins.length} pin${pins.length > 1 ? 's' : ''} on the photos)` : ''}: ${note || 'see my pins'}`
       return withEvent(retotal({ ...x, lines, rounds: n, loved: undefined, thread: [...x.thread, { from: 'client', text, at: Date.now(), pins }] }), `changes sent for round ${n}`)
     })
+    if (updated) await notifyOwner('preview', updated, 'the customer requested changes: ' + (note || 'see the pins in the admin'))
   } catch (e) {
     if (e instanceof Refused) return fail(e.message, 409)
     throw e

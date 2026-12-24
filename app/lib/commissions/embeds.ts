@@ -83,10 +83,12 @@ export function welcomeEmbed(o: Order, p: { ahead: number; estimate: number }): 
 }
 
 /** what the owner's channel sees (webhook): new orders, client messages, quote answers */
-export function ownerEmbed(kind: 'order' | 'message' | 'quote', o: Order, text = ''): { title: string; description: string; color: number; url: string; fields: { name: string; value: string; inline: boolean }[] } {
+export function ownerEmbed(kind: 'order' | 'message' | 'quote' | 'payment' | 'preview' | 'cancel', o: Order, text = ''): { title: string; description: string; color: number; url: string; fields: { name: string; value: string; inline: boolean }[] } {
   const url = `${mainSiteOrigin(siteUrl())}/admin/commissions`
-  const f = [{ name: 'client', value: o.client.name, inline: true }, { name: 'type', value: o.type, inline: true }, { name: 'total', value: eur(o.totalCents), inline: true }]
-  if (kind === 'order') return { title: `new order ${tag(o)}`, description: (o.draft.idea || 'no words, only references').slice(0, 300), color: PINK, url, fields: f }
-  if (kind === 'message') return { title: `${o.client.name} wrote on ${tag(o)}`, description: text.slice(0, 500), color: LILAC, url, fields: f }
-  return { title: `${tag(o)}: quote ${text}`, description: `${o.client.name} ${text} the quote of ${eur(o.quote?.cents ?? 0)}`, color: text === 'accepted' ? GREEN : RED, url, fields: f }
+  const name = o.client?.name || 'customer'
+  const f = [{ name: 'client', value: name, inline: true }, { name: 'type', value: o.type, inline: true }, { name: 'total', value: eur(o.totalCents), inline: true }]
+  if (kind === 'order') return { title: `new order ${tag(o)}`, description: (o.draft?.idea || 'no words, only references').slice(0, 300), color: PINK, url, fields: f }
+  if (kind === 'message') return { title: `${name} wrote on ${tag(o)}`, description: (text || 'sent an attachment').slice(0, 500), color: LILAC, url, fields: f }
+  if (kind === 'payment' || kind === 'preview' || kind === 'cancel') return { title: `${tag(o)} · ${kind === 'payment' ? 'payment claimed' : kind === 'preview' ? 'preview feedback' : 'order cancelled'}`, description: text.slice(0, 500), color: kind === 'cancel' ? RED : PINK, url, fields: f }
+  return { title: `${tag(o)}: quote ${text}`, description: `${name} ${text} the quote of ${eur(o.quote?.cents ?? 0)}`, color: text === 'accepted' ? GREEN : RED, url, fields: f }
 }

@@ -1,6 +1,7 @@
 'use client'
 // Your order, as a popup over the commissions site. Top: her stage, where she acts out what
 // changed since your last visit. Bottom: the same panel language as the configurator.
+import { useRedeem } from '../../../(site)/components/RedeemPopup'
 import { openTerms } from './TermsSheet'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { usePoll } from '../../../(console)/admin/ui/usePoll'
@@ -41,13 +42,13 @@ type Pin = { x: number; y: number; s: number }
 
 export default function OrderPopup({ id, open, from, onClose, onRead }: { id: string | null; open: boolean; from: DOMRect | null; onClose: () => void; onRead: () => void }) {
   const { config } = useCfg()
+  const redeem = useRedeem()
   const dlg = useRef<HTMLDialogElement>(null)
-  const [v, setV] = useState<View | null>(null)
+  const poll = usePoll<View>(`/api/c/orders/${id}`, 2000, !!id && open)
+  const v = open && poll.data?.order.id === id ? poll.data : null
   const [tab, setTab] = useState<Tab>('pay')
-  const chat = usePoll<{ orderId: string; thread: Order['thread'] }>(`/api/c/orders/${id}/message`, 2000, !!id && open && tab === 'chat')
   const [fx, setFx] = useState<string | null>(null)
   const [label, setLabel] = useState<string | null>(null)
-  const [held, setHeld] = useState<string[]>([])
   const [unread, setUnread] = useState(0)
   const [copied, setCopied] = useState<string | null>(null)
   const [text, setText] = useState('')
@@ -62,42 +63,52 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
   const [busy, setBusy] = useState(false)
   const alive = useRef(false)
   const playing = useRef(false)
+  const generation = useRef(0)
+  const handled = useRef<View | null>(null)
+  const pending = useRef<Ev[]>([])
   const msgsEnd = useRef<HTMLDivElement>(null)
 
   const play = useCallback(async (evs: Ev[], statuses: typeof config.statuses) => {
     const acts = evs.flatMap((e) => { const a = e.act ?? statuses.find((s) => s.id === e.status)?.act; return a && ACTS[a] ? [{ a, text: e.text }] : [] })
     if (!acts.length) return
+    const run = generation.current
     playing.current = true
-    setHeld(acts.map((x) => x.a))
-    setUnread(acts.filter((x) => x.a === 'mail').length)
+    setUnread((n) => n + acts.filter((x) => x.a === 'mail').length)
     for (const { a, text } of acts) {
-      if (!alive.current) break
+      if (!alive.current || generation.current !== run) return
       const act = ACTS[a]
-      setLabel(text); setTab(act.tab); setPose(act.pose)
+      setLabel(text); setPose(act.pose)
       await wait(650)
-      setHeld((h) => { const i = h.indexOf(a); return i < 0 ? h : h.filter((_, k) => k !== i) })
+      if (!alive.current || generation.current !== run) return
       setFx(act.fx); say(act.line)
       if ((a === 'stamp' || a === 'throw' || a === 'curtain') && dlg.current) { const r = dlg.current.getBoundingClientRect(); confetti(dlg.current, r.width / 2, r.height * 0.3, a === 'throw' ? 40 : 22) }
       await wait(1700)
+      if (!alive.current || generation.current !== run) return
       setFx(null)
     }
-    setLabel(null); setHeld([])
+    setLabel(null)
     playing.current = false
     if (alive.current) setPose('sitWave')
   }, [])
 
-  // reading the order is the visit: what happened since the last one comes back once and plays
-  const load = useCallback(async () => {
-    if (!id) return
-    const r = await fetch(`/api/c/orders/${id}`, { cache: 'no-store' }).then((x) => (x.ok ? (x.json() as Promise<View>) : null)).catch(() => null)
-    if (!r || !alive.current) return
-    setV(r); onRead()
-    if (r.news.length && !playing.current) void play(r.news, config.statuses)
-    else if (!r.news.length && !playing.current) { setPose('sitWave'); say('nothing new, all good ♡') }
-  }, [id, play, config.statuses, onRead])
+  // A single snapshot updates every tab, even while the mascot is animating.
+  useEffect(() => {
+    if (!v || !alive.current || handled.current === v) return
+    handled.current = v
+    onRead()
+    pending.current.push(...v.news)
+    if (!playing.current && pending.current.length) {
+      const run = generation.current
+      const drain = async () => {
+        while (alive.current && run === generation.current && pending.current.length) {
+          await play(pending.current.splice(0), config.statuses)
+        }
+      }
+      void drain()
+    }
+  }, [v, onRead, play, config.statuses])
 
   // open: pop out of the button that opened it; the page's own slots step aside for hers
-  const started = useRef(false)
   useEffect(() => {
     const d = dlg.current
     if (!d) return
@@ -107,14 +118,14 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
       others.forEach((m) => m.setAttribute('data-away', ''))
       alive.current = true
       unfold(d, from ?? null)
-      if (!started.current) { started.current = true; const t = setTimeout(() => void load(), 700); return () => clearTimeout(t) }
+      setPose('sitWave')
     }
     if (!open && d.open) {
-      alive.current = false; started.current = false
-      setV(null); setEdit(null); setChanging(false); setPins([]); setSure(false); setErr('')
+      alive.current = false; generation.current++; playing.current = false; pending.current = []; setFx(null); setLabel(null); setUnread(0)
+      setEdit(null); setChanging(false); setPins([]); setSure(false); setErr('')
       void fold(d, from ?? null).then(() => { d.close(); others.forEach((m) => m.removeAttribute('data-away')) })
     }
-  }, [open, from, load])
+  }, [open, from])
 
   // while it is open the page behind does not scroll: the wheel stays in the popup
   useEffect(() => {
@@ -123,15 +134,8 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
     return () => document.body.classList.remove('ck-noscroll')
   }, [open])
 
-  // she may have written while you are looking: check again now and then
-  useEffect(() => {
-    if (!open) return
-    const t = setInterval(() => { if (!playing.current && document.visibilityState === 'visible') void load() }, 20000)
-    return () => clearInterval(t)
-  }, [open, load])
-
   const o = v?.order
-  const thread = chat.data?.orderId === id ? chat.data.thread : o?.thread
+  const thread = o?.thread
   useEffect(() => { if (tab === 'chat') msgsEnd.current?.scrollIntoView({ block: 'end' }) }, [tab, thread?.length, thread?.at(-1)?.at])
 
   const post = async (path: string, body?: unknown) => {
@@ -139,7 +143,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
     const r = await fetch(`/api/c/orders/${id}/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) }).then((x) => x.json()).catch(() => ({ ok: false, error: 'could not reach the shop, try again' }))
     setBusy(false)
     if (!r.ok) setErr(r.error ?? 'something went wrong')
-    else { if (path === 'message') chat.refresh(); await load() }
+    else poll.refresh()
     return r as { ok: boolean; waitlisted?: boolean; place?: number }
   }
   const copy = (k: string, val: string) => { void navigator.clipboard?.writeText(val).catch(() => {}); setCopied(k); setTimeout(() => setCopied((c) => (c === k ? null : c)), 1600) }
@@ -159,8 +163,8 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
     const t = config.types.find((x) => x.key === o.type)
     const quoteWait = t?.pricing === 'quote' && o.quote?.state !== 'accepted'
     const dep = o.payments.deposit, rest = o.payments.rest
-    const depPaid = dep.paid && !held.includes('stamp'), restPaid = rest.paid && !held.includes('stamp')
-    const previewOpen = o.previews.length > 0 && !held.includes('curtain')
+    const depPaid = dep.paid, restPaid = rest.paid
+    const previewOpen = o.previews.length > 0
     const extra = o.rounds >= ROUNDS
     const roundCents = t?.roundCents ?? 0
     const paid = (depPaid ? dep.cents : 0) + (restPaid ? rest.cents : 0)
@@ -387,7 +391,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
                       <span className="kick">{v.delivery.reward.title || 'full size'}</span>
                       <div className="cards">{v.delivery.reward.type === 'link' && sniff(v.delivery.reward.content) ? <LinkCard l={sniff(v.delivery.reward.content)!} /> : <p className="calm"><Rich text={v.delivery.reward.content} /></p>}</div>
                     </>
-                  ) : <button className="ghostb" disabled={busy} onClick={() => void post('redeem')}>redeem</button>}
+                  ) : <button className="ghostb" disabled={busy} onClick={(e) => redeem.open(e.currentTarget, v.delivery!.code, { onResult: (ok) => { if (ok) poll.refresh() }, redeem: (code) => fetch('/api/c/orders/' + id + '/redeem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) }) })}>redeem</button>}
                   {err && <p className="calm">{err}</p>}
                 </>
               ) : (
