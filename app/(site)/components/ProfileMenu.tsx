@@ -13,8 +13,8 @@ import { mainUrl, useCommissionsUrl } from '../lib/commissionsUrl'
 import { markReturning } from '../lib/returning'
 import '../styles/sections/profile.css'
 
-type Order = { id: string; number: number; what: string; status: string; step: number; of: number; done: boolean; news: number }
-type Me = { name: string; pfp: string | null; orders: Order[]; adminAccess?: boolean }
+import type { ActiveOrderSummary } from '../../lib/commissions/orders'
+type Me = { name: string; pfp: string | null; orders: ActiveOrderSummary[]; adminAccess?: boolean }
 const FALLBACK = 'https://cdn.discordapp.com/embed/avatars/0.png'
 const AUTH_MSG: Record<string, string> = {
   config: 'sign in is not set up here yet: DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET are missing (see .env.example).',
@@ -43,15 +43,31 @@ export default function ProfileMenu() {
       u.searchParams.delete('autherr')
       history.replaceState(history.state, '', u.pathname + u.search + u.hash)
     }
-    const load = (first?: boolean) => fetch('/api/me', { cache: 'no-store' }).then((r) => r.json()).then((d) => setMe(d.me ?? null)).catch(() => first && setMe(null))
-    void load(true)
+  }, [])
+
+  useEffect(() => {
+    let stopped = false
+    let request = 0
+    const load = async () => {
+      const current = ++request
+      try {
+        const r = await fetch('/api/me', { cache: 'no-store' })
+        if (!r.ok) throw new Error('profile unavailable')
+        const d = await r.json()
+        if (!stopped && current === request) setMe(d.me ?? null)
+      } catch {
+        if (!stopped && current === request) setMe((previous) => previous === undefined ? null : previous)
+      }
+    }
+    void load()
     // orders change while the page is open (you just sent one, she moved it): refresh quietly, never reload
     const again = () => { if (document.visibilityState === 'visible') void load() }
-    const t = setInterval(again, 45_000)
+    const t = setInterval(again, open ? 5000 : 30_000)
     document.addEventListener('visibilitychange', again)
     window.addEventListener('ck:sent', again)
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', again); window.removeEventListener('ck:sent', again) }
-  }, [])
+    window.addEventListener('ck:orders-changed', again)
+    return () => { stopped = true; clearInterval(t); document.removeEventListener('visibilitychange', again); window.removeEventListener('ck:sent', again); window.removeEventListener('ck:orders-changed', again) }
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -89,7 +105,7 @@ export default function ProfileMenu() {
   if (!me) return <><a className="pfme in" onClick={signIn} href={`/api/auth/discord/login?returnTo=${encodeURIComponent(here)}`}>sign in</a>{toast}</>
 
   const news = me.orders.reduce((n, o) => n + o.news, 0)
-  const live = me.orders.find((o) => !o.done)
+  const live = me.orders[0]
   return (
     <>
       {toast}
@@ -120,7 +136,7 @@ export default function ProfileMenu() {
                   ))}
                 </ul>
               ) : (
-                <p className="none">nothing yet. <a href={COMMISSIONS_URL}>open the shop ↗</a></p>
+                <p className="none">no active orders. <a href={COMMISSIONS_URL}>open the shop ↗</a></p>
               )}
               <div className="pfoot">
                 <a href={COMMISSIONS_URL}>commissions ↗</a>

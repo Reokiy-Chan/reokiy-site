@@ -12,7 +12,6 @@
 .ck .thead .sh2{animation:ck-t-drop .8s var(--back) .08s backwards}
 .ck .thead p{animation-delay:.18s}
 .ck .binder li{animation:ck-t-in .6s var(--expo) backwards;animation-delay:calc(.3s + var(--i) * 50ms)}
-.ck .binder .meter,.ck .binder .mlabel{animation:ck-t-up .6s var(--expo) .45s backwards}
 .ck .md>section{animation:ck-t-up .9s var(--expo) backwards;animation-delay:calc(.32s + var(--i) * 80ms)}
 .ck .md .tend{animation:ck-t-up .9s var(--expo) .5s backwards}
 .ck .reader .stick{animation:ck-t-up 1s var(--expo) .25s backwards}
@@ -21,7 +20,7 @@
 @keyframes ck-t-drop{from{opacity:0;transform:translateY(-40px) rotate(-3deg)}}
 
 /* the binder: numbered rows, a single pink tab glides to the one you're reading */
-.ck .binder{grid-column:1;grid-row:2;position:sticky;top:104px;align-self:start;display:grid;gap:12px;max-height:calc(100svh - 140px)}
+.ck .binder{grid-column:1;grid-row:2;position:sticky;top:104px;align-self:start;display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px;max-height:calc(100svh - 140px)}
 .ck .binder .list{position:relative;overflow:auto;scrollbar-width:none;padding:2px 18px 10px 2px;margin:-2px -18px 0 -2px}
 .ck .binder .tab{position:absolute;left:0;top:0;border-radius:12px;background:var(--pink);box-shadow:0 5px 0 var(--wine);rotate:-1deg;pointer-events:none;transition:transform .55s var(--back),width .4s var(--expo),height .4s var(--expo),opacity .3s}
 .ck .binder ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
@@ -29,26 +28,14 @@
 .ck .binder li a{display:flex;align-items:center;gap:12px;padding:9px 14px;border-radius:12px;color:var(--ink);text-decoration:none;font:600 15px/1.25 var(--fb);opacity:.55;transition:opacity .3s,color .35s}
 .ck .binder li a span{min-width:0;overflow-wrap:anywhere}
 .ck .binder li a i{position:relative;overflow:hidden;font:900 13px var(--fd);font-style:normal;letter-spacing:-.02em;width:26px;height:26px;display:grid;place-items:center;border-radius:8px;border:1.5px solid currentColor;flex:none;isolation:isolate;transition:border-color .3s,background .3s}
-/* each number box fills from the bottom as that part gets read */
-.ck .binder li a i::before{content:'';position:absolute;inset:0;z-index:-1;background:color-mix(in oklch,var(--pink) 40%,transparent);transform-origin:bottom;transform:scaleY(var(--p,0));transition:transform .5s var(--expo)}
-.ck .binder li a i svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.ck .binder li.read a{opacity:.85}
-.ck .binder li.read a i{border-color:transparent}
 .ck .binder li a:hover{opacity:1}
 .ck .binder li.on a{opacity:1;color:var(--night)}
 .ck .binder li.on a i{border-color:var(--night)}
-.ck .binder li.on a i::before{background:color-mix(in oklch,var(--night) 22%,transparent)}
-.ck .binder .meter{position:relative;height:8px;border-radius:999px;overflow:hidden;background:color-mix(in oklch,var(--ink) 14%,transparent);margin:4px 14px 0}
-.ck .binder .meter b{position:absolute;inset:0;border-radius:inherit;background:var(--pink);transform-origin:left;transition:transform .7s var(--expo)}
-.ck .binder .mlabel{margin:0 14px;font:600 12px var(--fb);opacity:.6;font-variant-numeric:tabular-nums}
-.ck .tpage.done .binder .mlabel{opacity:1;color:var(--pink)}
-[data-theme="light"] .ck .tpage.done .binder .mlabel{color:var(--cherry)}
 
 /* the text: rendered markdown, so only element selectors (h2, p, ul, li, strong, a).
    the part you're on is lit, the rest wait a step back */
 .ck .md{grid-column:2;grid-row:2;max-width:64ch;min-width:0;position:relative}
-.ck .md>section{min-height:0;padding:10px 0 50px;scroll-margin-top:110px;opacity:.4;transition:opacity .6s var(--expo)}
-.ck .md>section.read{opacity:.7}
+.ck .md>section{min-height:0;padding:10px 0 50px;scroll-margin-top:110px;opacity:.8;transition:opacity .6s var(--expo)}
 .ck .md>section.on{opacity:1}
 .ck .md h2{display:flex;align-items:baseline;gap:16px;margin:0 0 18px;font:900 clamp(34px,4.4vw,56px)/1 var(--fd);letter-spacing:-.055em;color:var(--pink)}
 .ck .md h2 a{font:900 16px var(--fd);letter-spacing:-.02em;color:inherit;text-decoration:none;opacity:.5;translate:0 -6px;transition:opacity .2s}
@@ -116,8 +103,6 @@
   .ck .binder ol{display:flex;overflow-x:auto;gap:6px;padding:0 16px;scrollbar-width:none}
   .ck .binder li a{white-space:nowrap;padding:7px 12px;font-size:13px}
   .ck .binder li.on a{background:var(--pink)}
-  .ck .binder .meter{margin:0 16px}
-  .ck .binder .mlabel{display:none}
   .ck .md{grid-column:1;grid-row:auto}
   .ck .md .lic ul{grid-template-columns:1fr}
   .ck .md .lic li{rotate:0deg!important}
@@ -125,3 +110,10 @@
   .ck .md .tend .slot{height:120px}
   .ck .back{left:16px;right:16px;bottom:20px;text-align:center}
 }
+
+.ck .binder .terms-clock{margin:0 14px;display:grid;gap:8px;font:700 13px var(--fb);font-variant-numeric:tabular-nums}
+.ck .binder .terms-clock .btnp{font-size:13px;padding:10px 12px}
+@media (max-width:767px){.ck .binder .terms-clock{display:flex;align-items:center;justify-content:space-between;margin:0 16px}}
+
+.ck.tembed .tpage{padding-top:48px}
+.ck.tembed .binder{top:12px}

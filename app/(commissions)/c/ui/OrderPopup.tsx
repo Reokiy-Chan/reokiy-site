@@ -12,6 +12,7 @@ import { fold, unfold } from '../../../(site)/lib/popFx'
 import { sniff, LinkCard, Rich, URL_RE, eur, type Link } from './links'
 import PushButton from './PushButton'
 import { StepBody, OrderSum, stepNames, useCfg } from './cine2'
+import type { ActiveOrderSummary } from '../../../lib/commissions/orders'
 import type { Ev, Order } from '../../../lib/commissions/queue'
 import type { Draft } from '../../../lib/commissions/types'
 import { art } from '../../../(site)/content/art'
@@ -40,7 +41,7 @@ type Delivery = { code: string; redeemed: boolean; reward: { type: string; conte
 type View = { order: Order; spot: number | null; eta: number | null; customerDeadline?: number | null; delivery: Delivery | null; news: Ev[] }
 type Pin = { x: number; y: number; s: number }
 
-export default function OrderPopup({ id, open, from, onClose, onRead }: { id: string | null; open: boolean; from: DOMRect | null; onClose: () => void; onRead: () => void }) {
+export default function OrderPopup({ id, open, from, onClose, onRead, orders, onSelect }: { id: string | null; open: boolean; from: DOMRect | null; onClose: () => void; onRead: (id: string, closed: boolean) => void; orders: ActiveOrderSummary[]; onSelect: (id: string | null) => void }) {
   const { config } = useCfg()
   const redeem = useRedeem()
   const dlg = useRef<HTMLDialogElement>(null)
@@ -91,11 +92,24 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
     if (alive.current) setPose('sitWave')
   }, [])
 
+  // Reset the selected order's local interaction and animation state when switching.
+  useEffect(() => {
+    generation.current++
+    playing.current = false
+    pending.current = []
+    setTab('pay'); setFx(null); setLabel(null); setUnread(0); setText(''); setShot(0)
+    setPins([]); setChanging(false); setNote(''); setAccept(false); setEdit(null)
+    setSure(false); setErr(''); setCopied(null); setBusy(false)
+  }, [id])
+
   // A single snapshot updates every tab, even while the mascot is animating.
   useEffect(() => {
     if (!v || !alive.current || handled.current === v) return
+    const first = handled.current?.order.id !== v.order.id
+    const finished = !!config.statuses.find((s) => s.id === v.order.status)?.finished
     handled.current = v
-    onRead()
+    onRead(v.order.id, finished || v.order.status === 'cancelled')
+    if (first && finished && v.delivery) setTab('files')
     pending.current.push(...v.news)
     if (!playing.current && pending.current.length) {
       const run = generation.current
@@ -205,6 +219,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
         </ol>
         {label && <span className="news" key={label}><small>since your last visit</small>{label}</span>}
         <button className="x" onClick={close} aria-label="close">✕</button>
+        <button className="orderback" disabled={busy} onClick={() => onSelect(null)}>← all orders</button>
       </div>
     )
 
@@ -418,9 +433,17 @@ export default function OrderPopup({ id, open, from, onClose, onRead }: { id: st
   }
 
   return (
-    <dialog ref={dlg} className="opop" onCancel={(e) => { e.preventDefault(); close() }} onClick={(e) => { if (e.target === dlg.current) close() }} aria-label="your order">
+    <dialog ref={dlg} className={id ? "opop" : "opop pickorders"} onCancel={(e) => { e.preventDefault(); close() }} onClick={(e) => { if (e.target === dlg.current) close() }} aria-label={id ? "your order" : "your orders"}>
+      {!id ? (
+        <div className="orderpicker">
+          <button className="x" onClick={close} aria-label="close">✕</button>
+          <header><span className="kick">your commissions</span><h2>your orders</h2></header>
+          {orders.length ? <ul>{orders.map((order) => <li key={order.id}><button onClick={() => onSelect(order.id)}><b>#{String(order.number).padStart(4, '0')}</b><span>{order.what}<small>{order.status}</small></span>{order.news > 0 && <em>{order.news} new</em>}<span aria-hidden="true">→</span></button></li>)}</ul> : <p>no active orders right now ♡</p>}
+        </div>
+      ) : <>
       {stage ?? <div className="ostage"><button className="x" onClick={close} aria-label="close">✕</button></div>}
       {body ?? <div className="cfg opbody" />}
+      </>}
     </dialog>
   )
 }

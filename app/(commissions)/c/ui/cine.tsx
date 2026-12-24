@@ -52,7 +52,7 @@ export function TopBar({ hide = [], flip, light, onOrder, news = 0, number }: { 
       {NAV.filter(([id]) => !hide.includes(id)).map(([id, label]) => (
         <a key={id} data-id={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); const t = document.getElementById(id); if (t) glideTo(t) }}>{label}</a>
       ))}
-      {onOrder && number !== undefined && <button className="myorder" onClick={(e) => onOrder(e.currentTarget.getBoundingClientRect())}>#{String(number).padStart(4, '0')}{news > 0 && <em>{news}</em>}</button>}
+      {onOrder && number !== undefined && <button className="myorder" aria-label="your orders" onClick={(e) => onOrder(e.currentTarget.getBoundingClientRect())}>your orders{news > 0 && <em>{news}</em>}</button>}
       <button className="themebtn" onClick={flip} aria-label="switch theme">
         {light
           ? <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>

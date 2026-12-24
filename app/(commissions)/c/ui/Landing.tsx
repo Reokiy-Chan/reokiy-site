@@ -20,8 +20,8 @@ const STAGING: Pick<Avatar, 'tone' | 'pose' | 'line'>[] = [
   { tone: 'var(--lilac)', pose: 'cheekyCover', line: 'we look sooo good' },
 ]
 
-export type Mine = { id: string; number: number; unread: number }
-export default function Landing({ config: served, gated, client, draft, startOpen, estimates, gate, mine: mine0, requestedOrderId }: { config: ShopConfig; gated: boolean; client: ClientInfo | null; draft: Draft; startOpen: boolean; estimates: Record<string, number>; gate: GateInfo; mine: Mine | null; requestedOrderId: string | null }) {
+import type { ActiveOrderSummary } from '../../../lib/commissions/orders'
+export default function Landing({ config: served, gated, client, draft, startOpen, estimates, gate, mine: mine0, requestedOrderId }: { config: ShopConfig; gated: boolean; client: ClientInfo | null; draft: Draft; startOpen: boolean; estimates: Record<string, number>; gate: GateInfo; mine: ActiveOrderSummary[]; requestedOrderId: string | null }) {
   const live = useLivePrices()
   const config = useMemo(() => (live ? { ...served, types: live.types, usage: live.usage, gallery: live.gallery, promos: live.promos } : served), [served, live])
   const offset = live?.offset ?? 0
@@ -47,47 +47,52 @@ export default function Landing({ config: served, gated, client, draft, startOpe
   const onJoin = useCallback(() => setJoined(true), [])
   const products = useMemo(() => buildProducts(config.types, config.promos, Date.now() + offset), [config.types, config.promos, offset])
   const av: Avatar | undefined = avatars[chosen]
-  // your order: a popup that pops out of the #number pill in the nav
+  // Select from the customer's active commissions.
   const [mine, setMine] = useState(mine0)
   const [pop, setPop] = useState<{ id: string | null; open: boolean; from: DOMRect | null }>({ id: null, open: false, from: null })
-  const openOrder = (from: DOMRect | null) => { if (mine) setPop({ id: mine.id, open: true, from }) }
-  const onRead = useCallback(() => setMine((m) => m?.id === pop.id && m.unread ? { ...m, unread: 0 } : m), [pop.id])
+  const openOrder = (from: DOMRect | null) => setPop({ id: null, open: true, from })
+  const onRead = useCallback((id: string, closed: boolean) => {
+    setMine((orders) => closed ? orders.filter((o) => o.id !== id) : orders.map((o) => o.id === id && o.news ? { ...o, news: 0 } : o))
+    if (closed) window.dispatchEvent(new Event('ck:orders-changed'))
+  }, [])
   const auto = useRef<string | null>(null)
   useEffect(() => {
-    const open = () => { if (mine) setPop({ id: mine.id, open: true, from: null }) }
-    const sent = (e: Event) => setMine({ ...(e as CustomEvent<{ id: string; number: number }>).detail, unread: 0 })
-    window.addEventListener('ck:order', open); window.addEventListener('ck:sent', sent)
-    return () => { window.removeEventListener('ck:order', open); window.removeEventListener('ck:sent', sent) }
-  }, [mine])
+    const open = () => setPop({ id: null, open: true, from: null })
+    window.addEventListener('ck:order', open)
+    return () => window.removeEventListener('ck:order', open)
+  }, [])
   useEffect(() => {
     if (gateOpen || !requestedOrderId || auto.current === requestedOrderId) return
     const timer = setTimeout(() => { auto.current = requestedOrderId; setPop({ id: requestedOrderId, open: true, from: null }) }, 1200)
     return () => clearTimeout(timer)
   }, [gateOpen, requestedOrderId])
-  // keep "your order" fresh without a reload: after sending, when you come back to the tab, and every 30 s while it is open
+  // Keep the order picker current, especially while it is open.
   const signedIn = !!client
   useEffect(() => {
     if (!signedIn) return
     let stop = false
+    let request = 0
     const sync = () => {
       if (document.visibilityState !== 'visible') return
-      fetch('/api/me', { cache: 'no-store' }).then((r) => r.json()).then((d: { me?: { orders: { id: string; number: number; news: number }[] } | null }) => {
-        const o = d.me?.orders?.[0]
-        if (stop || !o) return
-        setMine((m) => (m && m.id === o.id && m.number === o.number && m.unread === o.news ? m : { id: o.id, number: o.number, unread: pop.id === o.id && pop.open ? 0 : o.news }))
+      const current = ++request
+      fetch('/api/me', { cache: 'no-store' }).then((r) => r.json()).then((d: { me?: { orders: ActiveOrderSummary[] } | null }) => {
+        if (stop || current !== request || !d.me) return
+        setMine(d.me.orders.map((o) => pop.id === o.id && pop.open ? { ...o, news: 0 } : o))
       }).catch(() => {})
     }
-    const t = setInterval(sync, 30_000)
+    sync()
+    const t = setInterval(sync, pop.open ? 5000 : 15_000)
     document.addEventListener('visibilitychange', sync)
     window.addEventListener('ck:sent', sync)
-    return () => { stop = true; clearInterval(t); document.removeEventListener('visibilitychange', sync); window.removeEventListener('ck:sent', sync) }
+    window.addEventListener('ck:orders-changed', sync)
+    return () => { stop = true; clearInterval(t); document.removeEventListener('visibilitychange', sync); window.removeEventListener('ck:sent', sync); window.removeEventListener('ck:orders-changed', sync) }
   }, [signedIn, pop.open, pop.id])
   return (
     <ProductsProvider value={products}>
       <ConfigProvider value={{ config, client, estimates, offset }}>
       <div inert={gateOpen || loaderUp}>
-        <Shell name="studio" bar={(flip, light) => <TopBar hide={[...(avatars.length ? [] : ['models']), ...(reviews.length ? [] : ['reviews'])]} flip={flip} light={light} onOrder={openOrder} news={mine?.unread ?? 0} number={mine?.number} />}>
-          <RedeemProvider><OrderPopup id={pop.id} open={pop.open} from={pop.from} onClose={() => setPop((p) => ({ ...p, open: false }))} onRead={onRead} /></RedeemProvider>
+        <Shell name="studio" bar={(flip, light) => <TopBar hide={[...(avatars.length ? [] : ['models']), ...(reviews.length ? [] : ['reviews'])]} flip={flip} light={light} onOrder={openOrder} news={mine.reduce((n, o) => n + o.news, 0)} number={mine[0]?.number} />}>
+          <RedeemProvider><OrderPopup id={pop.id} open={pop.open} from={pop.from} onClose={() => setPop((p) => ({ ...p, open: false }))} onRead={onRead} orders={mine} onSelect={(id) => setPop((p) => ({ ...p, id }))} /></RedeemProvider>
           <Hero products={products} />
           {avatars.length > 0 && <Models avatars={avatars} chosen={chosen} onChoose={choose} />}
           <Flow avatar={av} onJoin={onJoin} />
