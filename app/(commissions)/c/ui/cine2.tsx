@@ -225,7 +225,7 @@ export function StepBody({ d, k, set, pressing, review, send, codeMsg, codeState
   const upd = (f: (d: Draft) => Draft) => set?.(f)
   const setVal = (id: string, v: unknown) => upd((x) => ({ ...x, values: { ...x.values, [id]: v } }))
   const boothy = !!t?.steps.some((s) => s.fields.some((f) => f.boothPriced))
-  // the terms gate: sending needs the terms read to the end on this device (the tos page marks it).
+  // the terms gate: sending needs the terms timer completed on this device (the tos page marks it).
   // checked again whenever you come back to this tab, so the box unlocks without reloading the draft
   const [read, setRead] = useState(false)
   useEffect(() => {
@@ -354,7 +354,7 @@ export function StepBody({ d, k, set, pressing, review, send, codeMsg, codeState
             <BookOpenText weight="duotone" className="tgi" />
             <div>
               <b>one thing first: read the terms</b>
-              <p>they open right here: scroll them to the end once and close the window. your draft stays put and the box below unlocks.</p>
+              <p>they open right here. after 10 seconds, return to your draft and accept the terms.</p>
             </div>
             <button className="btnp" type="button" onClick={() => openTerms()}>read the terms →</button>
           </div>

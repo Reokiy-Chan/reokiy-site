@@ -154,3 +154,19 @@ test('commission gifts use the redeem configuration and are accessible only to t
   assert.equal((await redeemDelivery(id, original.clientId, entry.code))?.rewardContent, entry.rewardContent)
   assert.equal((await getCode(entry.id))?.useCount, 1)
 })
+
+test('the customer order picker includes every active owned order and excludes finished and cancelled orders', async () => {
+  const { listOrders, DEFAULT_CONFIG } = await load()
+  const { activeOrderSummaries } = await import('./orders')
+  const original = (await listOrders()).find((o) => o.clientId === 'c')!
+  const finished = DEFAULT_CONFIG.statuses.find((s) => s.finished)!
+  const orders = [
+    { ...original, id: 'one', status: 'new', createdAt: 1 },
+    { ...original, id: 'two', status: 'new', createdAt: 2 },
+    { ...original, id: 'finished', status: finished.id },
+    { ...original, id: 'cancelled', status: 'cancelled' },
+    { ...original, id: 'other', clientId: 'other' },
+  ]
+  const summaries = await activeOrderSummaries(DEFAULT_CONFIG, orders, original.clientId)
+  assert.deepEqual(summaries.map((o) => o.id), ['two', 'one'])
+})

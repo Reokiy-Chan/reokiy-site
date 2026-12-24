@@ -2,9 +2,7 @@
 // The TOS page: one long read from the owner's markdown (terms, then the model license), with a binder index that follows you.
 // The license is a section with its own anchor (#license); the send step's terms link comes here with ?from=order.
 //
-// "Read" is earned, not assumed: each section needs time on screen in proportion to its words, and the page is only
-// done (markTermsRead, which unlocks sending an order) once every section got its time AND the end card was reached.
-// A one-line terms text still needs a few real seconds; jumping to #license gives the skipped sections nothing.
+// The commission terms unlock after ten seconds of visible reading time.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import MascotSlot from '../../../(site)/components/MascotSlot'
 import { Shell, setPose, say, type Pose } from '../ui/kit'
@@ -26,10 +24,7 @@ const BEATS: Record<string, [Pose, string]> = {
 }
 const DONE_BEAT: [Pose, string] = ['leanSign', 'all read ♡ thank you']
 
-const WPS = 5            // words per second: a quick but real read
-const MIN_MS = 1800      // even a one-liner needs this long on screen
-const MAX_MS = 14000     // a wall of text never asks for more than this
-const PAGE_MS = 5000     // and the page as a whole, however short
+const READ_SECONDS = 10
 const TICK = 200
 
 const n2 = (i: number) => String(i + 1).padStart(2, '0')
@@ -52,46 +47,26 @@ export default function Tos({ tos, license, fromOrder, embed = false }: { tos: s
   const total = secs.length
 
   const [on, setOn] = useState(0)
-  const [prog, setProg] = useState<number[]>(() => secs.map(() => 0))   // 0..1 per section, in 5% steps
-  const [done, setDone] = useState(false)
-  const [before, setBefore] = useState(false)                           // already read on this device (last 30 days)
+  const [seconds, setSeconds] = useState(READ_SECONDS)
+  const done = seconds === 0
   const art = useRef<HTMLElement>(null)
   const end = useRef<HTMLDivElement>(null)
 
-  useEffect(() => { setBefore(termsRead()) }, [])
-
-  // reading: a ticking clock that credits whichever sections sit in the reading band, while the tab is visible
   useEffect(() => {
     const hs = [...(art.current?.querySelectorAll<HTMLElement>(':scope > section') ?? [])]
     if (!hs.length) return
-    const need = hs.map((h) => Math.min(MAX_MS, Math.max(MIN_MS, ((h.textContent ?? '').trim().split(/\s+/).length / WPS) * 1000)))
-    const dwell = hs.map(() => 0)
-    const t0 = performance.now()
-    let endSeen = false, last = performance.now(), finished = false, shown = ''
-
+    let elapsed = termsRead() ? READ_SECONDS * 1000 : 0
+    let last = performance.now()
     const tick = () => {
-      const now = performance.now(), dt = Math.min(now - last, 500)
+      const now = performance.now()
+      if (document.visibilityState === 'visible') elapsed += Math.min(now - last, 500)
       last = now
-      if (document.visibilityState !== 'visible' || finished) return
-      const vh = innerHeight, top = vh * 0.12, bot = vh * 0.9
-      const rects = hs.map((h) => h.getBoundingClientRect())
-      rects.forEach((r, i) => {
-        const vis = Math.max(0, Math.min(r.bottom, bot) - Math.max(r.top, top))
-        if (vis >= Math.min(r.height * 0.6, (bot - top) * 0.45)) dwell[i] = Math.min(need[i], dwell[i] + dt)
-      })
-      // active: the last heading above the reading line; at the very bottom, the last one
-      const atBottom = scrollY + vh >= document.documentElement.scrollHeight - 4
+      setSeconds(Math.max(0, READ_SECONDS - Math.floor(elapsed / 1000)))
+      const vh = innerHeight
       let cur = 0
-      rects.forEach((r, i) => { if (r.top < vh * 0.38) cur = i })
-      if (atBottom) cur = hs.length - 1
+      hs.forEach((h, i) => { if (h.getBoundingClientRect().top < vh * 0.38) cur = i })
+      if (scrollY + vh >= document.documentElement.scrollHeight - 4) cur = hs.length - 1
       setOn(cur)
-      const e = end.current?.getBoundingClientRect()
-      // the end card counts once it was brought up into the upper part of the screen, whole: that takes a real scroll
-      if (e && e.top < vh * 0.6 && e.bottom <= vh) endSeen = true
-      const p = dwell.map((d, i) => Math.floor((d / need[i]) * 20) / 20)
-      const key = p.join()
-      if (key !== shown) { shown = key; setProg(p) }
-      if (endSeen && dwell.every((d, i) => d >= need[i]) && now - t0 >= PAGE_MS) { finished = true; setDone(true) }
     }
     const id = setInterval(tick, TICK)
     tick()
@@ -137,10 +112,6 @@ export default function Tos({ tos, license, fromOrder, embed = false }: { tos: s
     if (o && li && o.scrollWidth > o.clientWidth) o.scrollTo({ left: li.offsetLeft - 16, behavior: 'smooth' })
   }, [on])
 
-  const avg = total ? prog.reduce((a, b) => a + b, 0) / total : 0
-  const pct = done ? 100 : Math.min(99, Math.round(avg * 100))
-  const left = secs.filter((_, i) => (prog[i] ?? 0) < 1).length
-
   const page = (
     <>
       <div className={`tpage ${total ? '' : 'empty'} ${done ? 'done' : ''}`}>
@@ -155,28 +126,29 @@ export default function Tos({ tos, license, fromOrder, embed = false }: { tos: s
         ) : (
           <>
             <nav className="binder" aria-label="sections">
+              <div className="terms-clock" aria-live="polite">
+                {done ? <span>you can accept the terms now ♡</span> : <span>accept in {seconds}s</span>}
+                {done && embed && <button className="btnp" onClick={() => parent.postMessage('ck:terms-close', location.origin)}>back to your order →</button>}
+              </div>
               <div className="list">
               <span className="tab" aria-hidden="true" style={tab ? { transform: `translate(${tab.x}px,${tab.y}px)`, width: tab.w, height: tab.h } : { opacity: 0 }} />
               <ol ref={ol}>
                 {secs.map((s, i) => (
-                  <li key={s.id} className={`${on === i ? 'on' : ''} ${prog[i] >= 1 ? 'read' : ''}`} style={{ '--i': i, '--p': prog[i] ?? 0 } as CSSProperties}>
+                  <li key={s.id} className={on === i ? 'on' : ''} style={{ '--i': i } as CSSProperties}>
                     <a href={`#${s.id}`} aria-current={on === i ? 'location' : undefined}>
-                      <i>{prog[i] >= 1 ? <svg viewBox="0 0 16 16" aria-label="read"><path d="M3.5 8.5l3 3 6-7" /></svg> : n2(i)}</i>
+                      <i>{n2(i)}</i>
                       <span>{s.title}</span>
                     </a>
                   </li>
                 ))}
               </ol>
               </div>
-              <div className="meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="read so far">
-                <b style={{ transform: `scaleX(${pct / 100})` }} />
-              </div>
-              <small className="mlabel">{done ? 'all read ♡' : `${pct}% read`}</small>
+
             </nav>
 
             <article ref={art} className="md">
               {secs.map((s, i) => (
-                <section key={s.id} id={s.id} className={`${s.lic ? 'lic' : ''} ${on === i ? 'on' : ''} ${prog[i] >= 1 ? 'read' : ''}`} style={{ '--i': Math.min(i, 6) } as CSSProperties}>
+                <section key={s.id} id={s.id} className={`${s.lic ? 'lic' : ''} ${on === i ? 'on' : ''}`} style={{ '--i': Math.min(i, 6) } as CSSProperties}>
                   <h2><a href={`#${s.id}`} aria-label={`link to ${s.title}`}>{n2(i)}</a>{s.title}</h2>
                   {s.body}
                 </section>
@@ -184,14 +156,11 @@ export default function Tos({ tos, license, fromOrder, embed = false }: { tos: s
 
               <div ref={end} className="tend" aria-live="polite">
                 <div className="ttext">
-                  <span className="kick">{done ? 'signed, sealed' : 'the end'}</span>
+                  <span className="kick">{done ? 'ready to accept' : 'the end'}</span>
                   <h3>{done ? 'you’re all set.' : 'that’s all of it.'}</h3>
                   <p>{done
-                    ? 'orders are unlocked on this device for 30 days. see you in the queue ♡'
-                    : before
-                      ? 'you’ve read these before. a quick look again and the stamp lands.'
-                      : left === 0 ? 'scroll this card up to sign it off. the stamp lands right here.'
-                      : left > 1 ? `take a moment with each part. ${left} still to go, the stamp lands when they’re done.` : 'take a moment with it. the stamp lands when you’re done.'}</p>
+                    ? 'you can now accept the commission terms. see you in the queue ♡'
+                    : 'you can accept after the 10-second timer finishes.'}</p>
                   {done && (embed
                     ? <button className="btnp go" onClick={() => parent.postMessage('ck:terms-close', location.origin)}>back to your order ♡</button>
                     : fromOrder
@@ -199,7 +168,7 @@ export default function Tos({ tos, license, fromOrder, embed = false }: { tos: s
                     : <a className="ghost go" href="/c#order">pick something to order →</a>)}
                 </div>
                 <div className="slot" aria-hidden="true">
-                  <div className={`stamp ${done ? 'in' : ''}`}>read &amp;<br />understood</div>
+                  <div className={`stamp ${done ? 'in' : ''}`}>ready to<br />accept</div>
                 </div>
               </div>
             </article>

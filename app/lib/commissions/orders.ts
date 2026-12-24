@@ -58,6 +58,26 @@ export async function seen(o: Order, clientId: string): Promise<Ev[]> {
   return news
 }
 
+export type ActiveOrderSummary = { id: string; number: number; what: string; status: string; step: number; of: number; news: number }
+
+/** Only open orders belong in the customer's account and order picker. */
+export async function activeOrderSummaries(cfg: ShopConfig, orders: Order[], clientId: string): Promise<ActiveOrderSummary[]> {
+  const steps = cfg.statuses.filter((s) => s.id !== 'cancelled')
+  return Promise.all(orders
+    .filter((o) => o.clientId === clientId && o.status !== 'cancelled' && !steps.find((s) => s.id === o.status)?.finished)
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map(async (o) => {
+      const at = steps.findIndex((s) => s.id === o.status)
+      return {
+        id: o.id, number: o.number,
+        what: cfg.types.find((t) => t.key === o.type)?.name ?? o.type,
+        status: steps[at]?.label ?? o.status,
+        step: at + 1, of: steps.length,
+        news: (await unseen(o, clientId)).length,
+      }
+    }))
+}
+
 /** Prefer a current order, while keeping cancelled orders accessible when they are the only history. */
 export async function latestOrder(clientId: string): Promise<Order | null> {
   const mine = (await listOrders((o) => o.clientId === clientId)).sort((a, b) => Number(a.status === 'cancelled') - Number(b.status === 'cancelled') || b.createdAt - a.createdAt)
