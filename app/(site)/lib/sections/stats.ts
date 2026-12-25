@@ -512,9 +512,9 @@ export function mountStats(sec: HTMLElement, shop: Shop, base: StatStep[] = STAT
     },
     // watching: a figure went down -> pout, stomp stomp, yeet
     async (ok) => {
-      const yt = items[0], tw = items.find((I) => I.it.dp < 0), views = items.find((I) => I !== yt && I !== tw)
-      const [lx, ly] = leanSpot(yt)
-      sayIt('lands next to the youtube number, proud little bounce', 'land_proud')
+      const first = items[0], tw = items.find((I) => I.it.dp < 0), views = items.find((I) => I !== first && I !== tw)
+      const [lx, ly] = leanSpot(first)
+      sayIt('lands next to the views number, proud little bounce', 'land_proud')
       await jump(lx, ly, 150, 560)
       if (!ok()) return
       await land(8, ok)

@@ -226,7 +226,7 @@ const STATS = acts('stats', 'lib/sections/stats.ts', [
   ['point_down_chip', '«Toca el chip de humanos: ha hecho cuentas»', 'Paso 1, al acabar de rodar', 'Señala hacia abajo a su lado, guiño.', S(0)],
   ['kick_board', 'Patea los números viejos fuera del marcador', 'Al bajar al paso siguiente', 'Coge impulso y patada lateral fuerte.', S(1)],
   ['yank_down', 'Tira de los números viejos hacia abajo', 'Al volver a un paso anterior', 'Agarra algo arriba con las dos manos y tira abajo.', home(go('stats', STEP(1)), go('stats', STEP(0)))],
-  ['land_proud', 'Aterriza junto a YouTube, rebotito orgulloso', 'Paso 2 (watching)', 'Aterrizaje con rebote y manos en la cadera.', S(1)],
+  ['land_proud', 'Aterriza junto a las visitas, rebotito orgulloso', 'Paso 2 (watching)', 'Aterrizaje con rebote y manos en la cadera.', S(1)],
   ['freeze_ears_down', 'Ve que una cifra BAJÓ: se congela', 'Paso 2, cifra en negativo', 'Se queda helada mirando arriba, hombros caen poco a poco.', S(1)],
   ['pout_cheeks_puff', 'Hincha los mofletes y mira mal a la cifra', 'Paso 2, tras congelarse', 'Mofletes hinchados, puños cerrados abajo.', S(1)],
   ['stomp', 'Pataletas (stomp, STOMP)', 'Paso 2, tras el puchero', 'Tres pisotones con rabieta, brazos rígidos.', S(1)],

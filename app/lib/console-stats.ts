@@ -1,5 +1,5 @@
 import { dayKey, readDays } from './daily'
-import { configuredPlatforms, readHistory, socialsVersion, EXTRA, manualMetrics, automaticMetrics } from './socials'
+import { configuredPlatforms, readHistory, socialsVersion, EXTRA, manualMetrics, automaticMetrics, missingStatsEnv } from './socials'
 import type { Range, StatsData } from '@/app/(console)/admin/lib/types'
 
 export const addDays = (key: string, n: number): string => {
@@ -90,5 +90,6 @@ async function computeStats(range: Range): Promise<StatsData> {
     socials,
     manual,
     automatic,
+    missingEnv: missingStatsEnv(),
   }
 }

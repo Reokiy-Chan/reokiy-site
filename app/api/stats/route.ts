@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
 type Live = { label?: string; value: number; decimals?: number; suffix?: string; deltaPct?: number; deltaText?: string; history?: number[] }
 
 // content label (app/(site)/content/stats.ts) -> where the number really lives
-const SOCIAL: Record<string, Metric> = { X: 'x', Fansly: 'fansly', Discord: 'discord', 'YouTube subs': 'youtube' }
+const SOCIAL: Record<string, Metric> = { X: 'x', Fansly: 'fansly', Discord: 'discord' }
 
 const DAY = 86_400_000
 const keyOf = (t: number) => new Date(t).toISOString().slice(0, 10)
@@ -30,7 +30,7 @@ async function social(p: Metric): Promise<Live | null> {
   const history = [...byMonth.values()].slice(-12).map((v) => Math.round(v) / 1000)
   const deltaPct = prev > 0 ? Math.round(((now - prev) / prev) * 100) : 0
   if (p === 'hours' || p === 'steamHours') return { value: now, suffix: 'h', deltaPct }
-  if ((p === 'views' || p === 'youtubeViews') && now >= 1_000_000) return { value: Math.round(now / 100_000) / 10, decimals: 1, suffix: 'M', deltaPct }
+  if (p === 'views' && now >= 1_000_000) return { value: Math.round(now / 100_000) / 10, decimals: 1, suffix: 'M', deltaPct }
   // small numbers are shown as they are: 0.3k reads like an estimate
   if (now < 1000) return { value: now, deltaPct }
   return { value: Math.round(now / 100) / 10, decimals: 1, suffix: 'k', deltaPct, history: history.length > 1 ? history : undefined }
@@ -42,10 +42,10 @@ export async function GET() {
   const auto = automaticMetrics()
   const items: Record<string, Live> = {}
   await Promise.all(Object.entries({ ...SOCIAL, views: 'views', 'hours in VRChat': 'hours' } satisfies Record<string, Metric>).map(async ([label, p]) => { try { const v = await social(p); if (v) items[label] = v } catch {} }))
-  await Promise.all([
-    auto.includes('youtubeViews') && social('youtubeViews').then((v) => { if (v) items.views = { ...v, label: 'YouTube views' } }),
-    auto.includes('steamHours') && social('steamHours').then((v) => { if (v) items['hours in VRChat'] = { ...v, label: 'VRChat hours on Steam' } }),
-  ])
+  if (auto.includes('steamHours')) {
+    const hours = await social('steamHours')
+    if (hours) items['hours in VRChat'] = { ...hours, label: 'VRChat hours on Steam' }
+  }
   try {
     const [cfg, orders] = await Promise.all([getConfig(), listOrders()])
     const fin = new Set(cfg.statuses.filter((s) => s.finished).map((s) => s.id))

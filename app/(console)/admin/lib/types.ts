@@ -1,6 +1,6 @@
 import type { ConsoleEvent } from '@/app/lib/events'
 import type { TodoItem } from '@/app/lib/todo'
-import type { Metric, Platform } from '@/app/lib/socials'
+import type { Metric, Platform, StatsEnv } from '@/app/lib/socials'
 
 export type MapView = 'live' | 'today' | '30d' | 'codes' | 'new faces' | 'threats'
 export const MAP_VIEWS: MapView[] = ['live', 'today', '30d', 'codes', 'new faces', 'threats']
@@ -29,4 +29,5 @@ export interface StatsData {
   socials: { platform: Platform; points: { date: string; count: number }[] }[]     // this calendar year, Madrid
   manual: { platform: Metric; count: number | null; updated: string | null; stale: boolean }[]
   automatic: StatsData['manual']
+  missingEnv: StatsEnv[]
 }

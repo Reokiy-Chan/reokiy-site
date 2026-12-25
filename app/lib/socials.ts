@@ -3,8 +3,8 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
 import { USE_KV, getRedis } from './redis'
 import { dayKey } from './daily'
 
-export type Platform = 'discord' | 'bluesky' | 'youtube' | 'x' | 'fansly'
-export const EXTRA = ['hours', 'views', 'steamHours', 'youtubeViews'] as const
+export type Platform = 'discord' | 'bluesky' | 'x' | 'fansly'
+export const EXTRA = ['hours', 'views', 'steamHours'] as const
 export type Metric = Platform | (typeof EXTRA)[number]
 
 const AUTO_TIMEOUT = 8000
@@ -13,19 +13,17 @@ const FILE = path.join(/* turbopackIgnore: true */ DATA_DIR, 'socials.json')
 const kvKey = (p: Metric) => `reokiy:social:${p}`
 const LAST_AUTO = 'reokiy:social:lastAuto'
 
-export function configuredPlatforms(): Platform[] {
-  const e = process.env
-  const out: Platform[] = ['discord', 'bluesky']
-  if (e.YOUTUBE_API_KEY && e.YOUTUBE_CHANNEL_ID) out.push('youtube')
-  out.push('x', 'fansly')
-  return out
-}
+export const configuredPlatforms = (): Platform[] => ['discord', 'bluesky', 'x', 'fansly']
+
+const STATS_ENV = ['CRON_SECRET', 'X_API_BEARER_TOKEN', 'STEAM_WEB_API_KEY', 'STEAM_ID64'] as const
+export type StatsEnv = (typeof STATS_ENV)[number]
+export const missingStatsEnv = (): StatsEnv[] => STATS_ENV.filter((key) => !process.env[key]?.trim())
 
 export function automaticMetrics(): Metric[] {
   const metrics: Metric[] = ['discord', 'bluesky', 'fansly']
-  if (process.env.YOUTUBE_API_KEY && process.env.YOUTUBE_CHANNEL_ID) metrics.push('youtube', 'youtubeViews')
-  if (process.env.X_API_BEARER_TOKEN) metrics.push('x')
-  if (process.env.STEAM_WEB_API_KEY && process.env.STEAM_ID64) metrics.push('steamHours')
+  const missing = missingStatsEnv()
+  if (!missing.includes('X_API_BEARER_TOKEN')) metrics.push('x')
+  if (!missing.includes('STEAM_WEB_API_KEY') && !missing.includes('STEAM_ID64')) metrics.push('steamHours')
   return metrics
 }
 
@@ -33,7 +31,7 @@ export function manualMetrics(): Metric[] {
   const auto = automaticMetrics()
   return [
     ...(!auto.includes('x') ? ['x' as const] : []),
-    ...(!auto.includes('youtubeViews') ? ['views' as const] : []),
+    'views',
     ...(!auto.includes('steamHours') ? ['hours' as const] : []),
   ]
 }
@@ -100,11 +98,6 @@ function count(raw: unknown): number {
   return n
 }
 
-function channelStatistics() {
-  const query = new URLSearchParams({ part: 'statistics', id: process.env.YOUTUBE_CHANNEL_ID!, key: process.env.YOUTUBE_API_KEY! })
-  return getJson('https://www.googleapis.com/youtube/v3/channels?' + query).then((body) => body.items?.[0]?.statistics)
-}
-
 async function steamHours() {
   const query = new URLSearchParams({ key: process.env.STEAM_WEB_API_KEY!, steamid: process.env.STEAM_ID64!, include_played_free_games: '1', 'appids_filter[0]': String(VRCHAT_APP) })
   const body = await getJson('https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?' + query)
@@ -116,15 +109,11 @@ type Result = { ok: boolean; count?: number; error?: string }
 
 /** Capture independently so a missing field or provider outage preserves the last good reading. */
 export async function captureAuto(fail: string[] = []): Promise<Partial<Record<Metric, Result>>> {
-  let youtube: ReturnType<typeof channelStatistics> | undefined
-  const channel = () => youtube ??= channelStatistics()
   const sources: Partial<Record<Metric, () => Promise<unknown>>> = {
     discord: async () => (await getJson('https://discord.com/api/v10/invites/CSxbWqjsaC?with_counts=true')).approximate_member_count,
     bluesky: async () => (await getJson('https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=reokiy.bsky.social')).followersCount,
     fansly: async () => (await getJson('https://apiv3.fansly.com/api/v1/account?usernames=Reokiy&ngsw-bypass=true')).response?.[0]?.followCount,
     x: async () => (await getJson('https://api.x.com/2/users/by/username/Reoki14?user.fields=public_metrics', { Authorization: 'Bearer ' + process.env.X_API_BEARER_TOKEN })).data?.public_metrics?.followers_count,
-    youtube: async () => { const stats = await channel(); return stats?.hiddenSubscriberCount ? undefined : stats?.subscriberCount },
-    youtubeViews: async () => (await channel())?.viewCount,
     steamHours,
   }
   const results: Partial<Record<Metric, Result>> = {}
