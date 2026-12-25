@@ -206,6 +206,18 @@ export async function readDays(from: string, to: string): Promise<DayAgg[]> {
   })
 }
 
+/** Counts used by the public stats cards, without querying visitor or geography data. */
+export async function readActivityDays(from: string, to: string): Promise<Pick<DayAgg, 'date' | 'visits' | 'codes'>[]> {
+  if (!USE_KV) return (await readDays(from, to)).map(({ date, visits, codes }) => ({ date, visits, codes }))
+  void ensureBackfill().catch(() => {})
+  const dates = datesBetween(from, to)
+  if (!dates.length) return []
+  const pipeline = (await getRedis()).pipeline()
+  for (const date of dates) pipeline.hmget('reokiy:d:' + date, 'visits', 'codes')
+  const rows = await pipeline.exec() as ({ visits?: unknown; codes?: unknown } | null)[]
+  return dates.map((date, i) => ({ date, visits: Number(rows[i]?.visits) || 0, codes: Number(rows[i]?.codes) || 0 }))
+}
+
 // ─── Backfill ─────────────────────────────────────────────────────────────────
 
 let backfillRun: Promise<void> | null = null

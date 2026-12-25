@@ -45,7 +45,7 @@ Set `CRON_SECRET` on Vercel to authorize the daily stats job. The Stats panel sh
 | Metric | Vercel setup |
 | --- | --- |
 | Discord members, Bluesky followers, Fansly followers | No key required. Fansly uses its public profile endpoint. |
-| X followers | Set `X_API_BEARER_TOKEN` with access to user lookup for @Reoki14. X may charge for API reads. |
+| X followers | Set `X_API_BEARER_TOKEN` with access to user lookup for @Reoki14. X may charge for API reads. Set `X_POST_VIEWS_ENABLED=1` to also fetch impressions for up to 10 recent original posts. |
 | VRChat hours on Steam | Set `STEAM_WEB_API_KEY` and `STEAM_ID64`. Steam game details must be visible to the API. |
 
-Open **Admin → Stats → Connect integrations** for setup steps and missing variable names. Save the variables under **Vercel → Project → Settings → Environment Variables** for Production, redeploy, then select **Sync now** to check each source. Website visits are counted by the site when tracking is enabled. The separate public views total is manual. Steam hours have their own history, and a provider failure preserves the latest successful reading.
+Open **Admin → Stats → Connect integrations** for setup steps and missing variable names. Save the variables under **Vercel → Project → Settings → Environment Variables** for Production, redeploy, then select **Sync now** to check each source. Public stats show site visits and code redemptions over the last 30 days, alongside available Bluesky followers and Fansly post likes. Site visits appear when tracking is enabled. The separate public views total is manual. Steam hours have their own history, and a provider failure preserves the latest successful reading.
