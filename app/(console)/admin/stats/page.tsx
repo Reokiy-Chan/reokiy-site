@@ -37,7 +37,7 @@ function ageLabel(platform: string, updated: string | null): string {
 
 const SOURCE_LABEL: Record<Source, string> = {
   discord: 'Discord members', bluesky: 'Bluesky followers', fansly: 'Fansly followers',
-  x: 'X followers', hours: 'VRChat hours', steamHours: 'VRChat hours (Steam)', views: 'public views total',
+  x: 'X followers', xViews: 'X views · latest 10 posts', fanslyLikes: 'Fansly post likes', hours: 'VRChat hours', steamHours: 'VRChat hours (Steam)', views: 'public views total',
 }
 
 function IntegrationStatus({ keys, missing }: { keys: StatsEnv[]; missing: StatsEnv[] }) {
@@ -267,6 +267,7 @@ export default function ConsoleStats() {
               <summary>X followers</summary>
               <IntegrationStatus keys={['X_API_BEARER_TOKEN']} missing={data.missingEnv} />
               <p>Create an app in the <a href="https://developer.x.com/" target="_blank" rel="noreferrer">X Developer Console</a>, enable access and credits for user lookup, and save its app-only Bearer Token as <code>X_API_BEARER_TOKEN</code>. The integration reads @Reoki14.</p>
+              <p>To show public impressions across up to 10 recent original posts, enable timeline access in the X app and set <code>X_POST_VIEWS_ENABLED</code> to <code>1</code> in Vercel. Timeline reads may incur additional API charges.</p>
             </details>
             <details open={data.missingEnv.includes('STEAM_WEB_API_KEY') || data.missingEnv.includes('STEAM_ID64')}>
               <summary>VRChat hours on Steam</summary>

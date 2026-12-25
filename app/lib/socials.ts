@@ -4,7 +4,7 @@ import { USE_KV, getRedis } from './redis'
 import { dayKey } from './daily'
 
 export type Platform = 'discord' | 'bluesky' | 'x' | 'fansly'
-export const EXTRA = ['hours', 'views', 'steamHours'] as const
+export const EXTRA = ['hours', 'views', 'steamHours', 'fanslyLikes', 'xViews'] as const
 export type Metric = Platform | (typeof EXTRA)[number]
 
 const AUTO_TIMEOUT = 8000
@@ -20,9 +20,12 @@ export type StatsEnv = (typeof STATS_ENV)[number]
 export const missingStatsEnv = (): StatsEnv[] => STATS_ENV.filter((key) => !process.env[key]?.trim())
 
 export function automaticMetrics(): Metric[] {
-  const metrics: Metric[] = ['discord', 'bluesky', 'fansly']
+  const metrics: Metric[] = ['discord', 'bluesky', 'fansly', 'fanslyLikes']
   const missing = missingStatsEnv()
-  if (!missing.includes('X_API_BEARER_TOKEN')) metrics.push('x')
+  if (!missing.includes('X_API_BEARER_TOKEN')) {
+    metrics.push('x')
+    if (process.env.X_POST_VIEWS_ENABLED === '1') metrics.push('xViews')
+  }
   if (!missing.includes('STEAM_WEB_API_KEY') && !missing.includes('STEAM_ID64')) metrics.push('steamHours')
   return metrics
 }
@@ -105,15 +108,34 @@ async function steamHours() {
   return Math.floor(count(game?.playtime_forever) / 60)
 }
 
+const fanslyProfile = async () => (await getJson('https://apiv3.fansly.com/api/v1/account?usernames=Reokiy&ngsw-bypass=true')).response?.[0]
+const xHeaders = () => ({ Authorization: 'Bearer ' + process.env.X_API_BEARER_TOKEN })
+const xProfile = async () => (await getJson('https://api.x.com/2/users/by/username/Reoki14?user.fields=public_metrics', xHeaders())).data
+
+async function xPostViews(id: unknown): Promise<number> {
+  if (typeof id !== 'string' || !/^\d+$/.test(id)) throw new Error('count missing or invalid')
+  const query = new URLSearchParams({ max_results: '10', exclude: 'retweets,replies', 'tweet.fields': 'public_metrics' })
+  const body = await getJson('https://api.x.com/2/users/' + id + '/tweets?' + query, xHeaders())
+  if (body.meta?.result_count === 0 && !body.errors?.length) return 0
+  if (!Array.isArray(body.data) || !body.data.length || body.errors?.length) throw new Error('count missing or invalid')
+  return body.data.reduce((sum: number, post: { public_metrics?: { impression_count?: unknown } }) => sum + count(post.public_metrics?.impression_count), 0)
+}
+
 type Result = { ok: boolean; count?: number; error?: string }
 
 /** Capture independently so a missing field or provider outage preserves the last good reading. */
 export async function captureAuto(fail: string[] = []): Promise<Partial<Record<Metric, Result>>> {
+  let fansly: ReturnType<typeof fanslyProfile> | undefined
+  let x: ReturnType<typeof xProfile> | undefined
+  const getFansly = () => fansly ??= fanslyProfile()
+  const getX = () => x ??= xProfile()
   const sources: Partial<Record<Metric, () => Promise<unknown>>> = {
     discord: async () => (await getJson('https://discord.com/api/v10/invites/CSxbWqjsaC?with_counts=true')).approximate_member_count,
     bluesky: async () => (await getJson('https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=reokiy.bsky.social')).followersCount,
-    fansly: async () => (await getJson('https://apiv3.fansly.com/api/v1/account?usernames=Reokiy&ngsw-bypass=true')).response?.[0]?.followCount,
-    x: async () => (await getJson('https://api.x.com/2/users/by/username/Reoki14?user.fields=public_metrics', { Authorization: 'Bearer ' + process.env.X_API_BEARER_TOKEN })).data?.public_metrics?.followers_count,
+    fansly: async () => (await getFansly())?.followCount,
+    fanslyLikes: async () => (await getFansly())?.postLikes,
+    x: async () => (await getX())?.public_metrics?.followers_count,
+    xViews: async () => xPostViews((await getX())?.id),
     steamHours,
   }
   const results: Partial<Record<Metric, Result>> = {}

@@ -15,7 +15,7 @@ type Live = Partial<Pick<StatItem, 'label' | 'value' | 'decimals' | 'suffix' | '
 const fmt = (it: StatItem) => (it.decimals ? it.value.toFixed(it.decimals) : it.value.toLocaleString('en-US'))
 const dtext = (it: StatItem) => it.deltaText || (it.deltaPct > 0 ? `▲ ${it.deltaPct}%` : it.deltaPct < 0 ? `▼ ${-it.deltaPct}%` : '')
 
-/** #stats · mega digits over the dimmed wall: four steps of real odometers she stands on, kicks and throws. */
+/** #stats · mega digits over the dimmed wall: steps of real odometers she stands on, kicks and throws. */
 export default function Stats() {
   const root = useRef<HTMLElement>(null)
   const unpinned = useUnpinned()
@@ -100,7 +100,7 @@ export default function Stats() {
         <h2>{STAT_TITLE}</h2>
         <ol aria-label="stats">
           {STAT_STEPS.map((s) => (
-            <li key={s.name}>
+            <li key={s.name} style={{ backgroundColor: "var(" + s.bg + ")" }}>
               <h3>{s.name}</h3>
               {s.items.map((it) => (
                 <div className="row" key={it.label}>

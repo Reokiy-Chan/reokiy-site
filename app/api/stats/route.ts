@@ -2,6 +2,8 @@ import { NextResponse, after } from 'next/server'
 import { automaticMetrics, maybeCapture, readHistory, type Metric } from '@/app/lib/socials'
 import { readStoredCollabs } from '@/app/lib/collabs'
 import { listOrders } from '@/app/lib/commissions/orders'
+import { dayKey, readActivityDays } from '@/app/lib/daily'
+import { readSettings } from '@/app/lib/settings'
 import { getConfig } from '@/app/lib/commissions/config'
 
 export const runtime = 'nodejs'
@@ -10,7 +12,7 @@ export const dynamic = 'force-dynamic'
 type Live = { label?: string; value: number; decimals?: number; suffix?: string; deltaPct?: number; deltaText?: string; history?: number[] }
 
 // content label (app/(site)/content/stats.ts) -> where the number really lives
-const SOCIAL: Record<string, Metric> = { X: 'x', Fansly: 'fansly', Discord: 'discord' }
+const SOCIAL: Record<string, Metric> = { X: 'x', Fansly: 'fansly', Discord: 'discord', 'Bluesky followers': 'bluesky', 'Fansly post likes': 'fanslyLikes' }
 
 const DAY = 86_400_000
 const keyOf = (t: number) => new Date(t).toISOString().slice(0, 10)
@@ -30,7 +32,7 @@ async function social(p: Metric): Promise<Live | null> {
   const history = [...byMonth.values()].slice(-12).map((v) => Math.round(v) / 1000)
   const deltaPct = prev > 0 ? Math.round(((now - prev) / prev) * 100) : 0
   if (p === 'hours' || p === 'steamHours') return { value: now, suffix: 'h', deltaPct }
-  if (p === 'views' && now >= 1_000_000) return { value: Math.round(now / 100_000) / 10, decimals: 1, suffix: 'M', deltaPct }
+  if ((p === 'views' || p === 'xViews') && now >= 1_000_000) return { value: Math.round(now / 100_000) / 10, decimals: 1, suffix: 'M', deltaPct }
   // small numbers are shown as they are: 0.3k reads like an estimate
   if (now < 1000) return { value: now, deltaPct }
   return { value: Math.round(now / 100) / 10, decimals: 1, suffix: 'k', deltaPct, history: history.length > 1 ? history : undefined }
@@ -42,18 +44,37 @@ export async function GET() {
   const auto = automaticMetrics()
   const items: Record<string, Live> = {}
   await Promise.all(Object.entries({ ...SOCIAL, views: 'views', 'hours in VRChat': 'hours' } satisfies Record<string, Metric>).map(async ([label, p]) => { try { const v = await social(p); if (v) items[label] = v } catch {} }))
+  if (auto.includes('xViews')) {
+    const views = await social('xViews')
+    if (views) items['X views · latest 10 posts'] = { ...views, deltaPct: 0, history: undefined }
+  }
   if (auto.includes('steamHours')) {
     const hours = await social('steamHours')
     if (hours) items['hours in VRChat'] = { ...hours, label: 'VRChat hours on Steam' }
   }
   try {
+    const today = dayKey()
+    const midnight = Date.parse(today + 'T00:00:00Z')
+    const from = keyOf(midnight - 29 * DAY)
+    const [settings, days] = await Promise.all([readSettings(), readActivityDays(keyOf(midnight - 59 * DAY), today)])
+    for (const [label, field] of [['site visits · 30 days', 'visits'], ['codes redeemed · 30 days', 'codes']] as const) {
+      if (field === 'visits' && !settings.trackingEnabled) continue
+      const current = days.filter((d) => d.date >= from).reduce((sum, d) => sum + (d[field] ?? 0), 0)
+      const previous = days.filter((d) => d.date < from).reduce((sum, d) => sum + (d[field] ?? 0), 0)
+      if (current || previous) {
+        const deltaPct = previous ? Math.round((current - previous) / previous * 100) : 0
+        items[label] = current >= 1000
+          ? { value: Math.round(current / 100) / 10, decimals: 1, suffix: 'k', deltaPct }
+          : { value: current, deltaPct }
+      }
+    }
+  } catch {}
+  try {
     const [cfg, orders] = await Promise.all([getConfig(), listOrders()])
     const fin = new Set(cfg.statuses.filter((s) => s.finished).map((s) => s.id))
     const done = orders.filter((o) => fin.has(o.status))
-    if (done.length) {
-      const recent = done.filter((o) => Date.now() - (o.events.at(-1)?.at ?? o.createdAt) < 30 * DAY).length
-      items.commissions = { value: done.length, deltaPct: recent, deltaText: recent ? `▲ ${recent}` : undefined }
-    }
+    const recent = done.filter((o) => Date.now() - (o.events.at(-1)?.at ?? o.createdAt) < 30 * DAY).length
+    items.commissions = { value: done.length, deltaPct: 0, deltaText: recent ? `▲ ${recent}` : undefined }
   } catch {}
   try {
     const c = await readStoredCollabs()

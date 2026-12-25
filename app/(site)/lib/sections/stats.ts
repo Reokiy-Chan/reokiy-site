@@ -508,7 +508,7 @@ export function mountStats(sec: HTMLElement, shop: Shop, base: StatStep[] = STAT
         await tween({ r: -8, sy: 1 }, 260)
         await sleep(300)
       }
-      if (ok() && rollF > 0.98) sayIt('tap the humans chip. she did the maths', 'point_down_chip')
+      if (ok() && rollF > 0.98 && hero.it.humans) sayIt('tap the humans chip. she did the maths', 'point_down_chip')
     },
     // watching: a figure went down -> pout, stomp stomp, yeet
     async (ok) => {
@@ -907,7 +907,7 @@ export function mountStats(sec: HTMLElement, shop: Shop, base: StatStep[] = STAT
       goStep(step - 1)
       return e.preventDefault()
     }
-    if (focused && /^[1-4]$/.test(e.key)) return goStep(+e.key - 1)
+    if (focused && /^[1-9]$/.test(e.key) && Number(e.key) <= NSTEP) return goStep(+e.key - 1)
     if (focused && e.key === ' ') {
       e.preventDefault()
       return void stompKey()
