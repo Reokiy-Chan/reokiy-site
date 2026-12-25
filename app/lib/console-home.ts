@@ -5,7 +5,7 @@ import { listRaffles } from './raffles'
 import { readSettings } from './settings'
 import { readLive } from './fansly-live'
 import { listTodo } from './todo'
-import { configuredPlatforms, readHistory, socialsVersion, MANUAL } from './socials'
+import { configuredPlatforms, readHistory, socialsVersion, manualMetrics } from './socials'
 import { addDays, isStale, latestOf } from './console-stats'
 import { MAP_VIEWS, type HomeData, type MapPoint, type MapView, type PeopleCard, type ViewData } from '@/app/(console)/admin/lib/types'
 
@@ -160,8 +160,9 @@ export async function buildHome(): Promise<HomeData> {
 
   // people
   const key30 = dayKey(now - 30 * 24 * 3600_000)
+  const manualPlatforms = manualMetrics()
   const people: PeopleCard[] = platformData.map(({ p, h }) => {
-    const manual = (MANUAL as readonly string[]).includes(p)
+    const manual = manualPlatforms.includes(p)
     const l = latestOf(h)
     const base = Object.keys(h).sort().filter(d => d <= key30).pop()
     const b = base ? h[base] : undefined

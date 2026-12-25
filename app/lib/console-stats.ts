@@ -1,5 +1,5 @@
 import { dayKey, readDays } from './daily'
-import { configuredPlatforms, readHistory, socialsVersion, EXTRA, MANUAL, type Platform } from './socials'
+import { configuredPlatforms, readHistory, socialsVersion, EXTRA, manualMetrics, automaticMetrics } from './socials'
 import type { Range, StatsData } from '@/app/(console)/admin/lib/types'
 
 export const addDays = (key: string, n: number): string => {
@@ -72,10 +72,14 @@ async function computeStats(range: Range): Promise<StatsData> {
     points: Object.entries(hist[i]).filter(([d]) => d.startsWith(year)).sort(([a], [b]) => a.localeCompare(b)).map(([date, count]) => ({ date, count })),
   }))
   const extra = await Promise.all(EXTRA.map(async p => ({ p, h: await readHistory(p).catch(() => ({} as Record<string, number>)) })))
-  const manual = [...platforms.map((p, i) => ({ p, h: hist[i] })).filter(x => (MANUAL as readonly Platform[]).includes(x.p)), ...extra].map(({ p, h }) => {
-    const l = latestOf(h)
-    return { platform: p, count: l?.count ?? null, updated: l?.date ?? null, stale: isStale(h, now) }
-  })
+  const histories = new Map([...platforms.map((p, i) => ({ p, h: hist[i] })), ...extra].map(({ p, h }) => [p, h]))
+  const row = (platform: import('./socials').Metric) => {
+    const history = histories.get(platform) ?? {}
+    const latest = latestOf(history)
+    return { platform, count: latest?.count ?? null, updated: latest?.date ?? null, stale: isStale(history, now) }
+  }
+  const manual = manualMetrics().map(row)
+  const automatic = automaticMetrics().map(row)
 
   return {
     range,
@@ -85,5 +89,6 @@ async function computeStats(range: Range): Promise<StatsData> {
     sections: percentages(sections).map(x => ({ section: x.key, pct: x.pct })),
     socials,
     manual,
+    automatic,
   }
 }

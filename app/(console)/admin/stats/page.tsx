@@ -205,7 +205,16 @@ export default function ConsoleStats() {
       {data && (
         <Mods>
           <div className="mod statsmod">
-            <div className="kick"><span>needs your numbers</span><span>{staleCount ? `${staleCount} old` : 'all fresh ♡'}</span></div>
+            <div className="kick"><span>automatic stats</span></div>
+            {data.automatic?.map((metric) => (
+              <div className="manualrow" key={metric.platform}>
+                <span className={metric.stale ? 'chip warn' : 'chip on'}>{ageLabel(metric.platform === 'youtubeViews' ? 'YouTube views' : metric.platform === 'steamHours' ? 'VRChat hours (Steam)' : metric.platform, metric.updated).replace('update me', 'awaiting sync')}</span>
+                <span>{metric.count == null ? '—' : metric.count.toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+          {data.manual.length > 0 && <div className="mod statsmod">
+            <div className="kick"><span>manual stats</span><span>{staleCount ? `${staleCount} old` : 'all fresh ♡'}</span></div>
             {[...data.manual].sort((a, b) => ((ORDER.indexOf(a.platform) + 1) || 99) - ((ORDER.indexOf(b.platform) + 1) || 99)).map(m => (
               <div className="manualrow" key={m.platform}>
                 <span className={`chip ${m.stale || m.count == null ? 'warn' : 'on'}`}>{ageLabel(m.platform, m.updated)}</span>
@@ -220,8 +229,8 @@ export default function ConsoleStats() {
                 <button type="button" className="pbtn" disabled={busy === m.platform} onClick={() => save(m.platform)}>save</button>
               </div>
             ))}
-            <small className="dim" style={{ display: 'block' }}>youtube, discord and bluesky update on their own · hours and views show on the site once you feed them</small>
-          </div>
+            <small className="dim" style={{ display: 'block' }}>manual entries are available for sources you haven’t connected</small>
+          </div>}
           <div className="mod">
             <div className="kick"><span>where they come from</span></div>
             <Bars rows={data.sources.map(s => ({ label: s.source, pct: s.pct }))} empty="nobody yet ♡" />

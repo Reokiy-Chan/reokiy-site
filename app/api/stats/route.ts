@@ -1,5 +1,5 @@
-import { NextResponse } from 'next/server'
-import { maybeCapture, readHistory, type Metric } from '@/app/lib/socials'
+import { NextResponse, after } from 'next/server'
+import { automaticMetrics, maybeCapture, readHistory, type Metric } from '@/app/lib/socials'
 import { readStoredCollabs } from '@/app/lib/collabs'
 import { listOrders } from '@/app/lib/commissions/orders'
 import { getConfig } from '@/app/lib/commissions/config'
@@ -7,7 +7,7 @@ import { getConfig } from '@/app/lib/commissions/config'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-type Live = { value: number; decimals?: number; suffix?: string; deltaPct?: number; deltaText?: string; history?: number[] }
+type Live = { label?: string; value: number; decimals?: number; suffix?: string; deltaPct?: number; deltaText?: string; history?: number[] }
 
 // content label (app/(site)/content/stats.ts) -> where the number really lives
 const SOCIAL: Record<string, Metric> = { X: 'x', Fansly: 'fansly', Discord: 'discord', 'YouTube subs': 'youtube' }
@@ -15,13 +15,13 @@ const SOCIAL: Record<string, Metric> = { X: 'x', Fansly: 'fansly', Discord: 'dis
 const DAY = 86_400_000
 const keyOf = (t: number) => new Date(t).toISOString().slice(0, 10)
 
-/** Views and hours are typed by the owner in the console; followers are captured or typed. Latest captured day, change against ~30 days back, last value of each month for the sparkline. A platform with no capture is left out (the page keeps its content value). */
+/** Latest captured day, change against ~30 days back, last value of each month for the sparkline. A platform with no capture is left out (the page keeps its content value). */
 async function social(p: Metric): Promise<Live | null> {
   const h = await readHistory(p)
   const days = Object.keys(h).sort()
   if (!days.length) return null
   const now = h[days[days.length - 1]]
-  if (!(now > 0)) return null
+  if (!(now >= 0)) return null
   const ago = keyOf(new Date(days[days.length - 1]).getTime() - 30 * DAY)
   const prevDay = [...days].reverse().find((d) => d <= ago)
   const prev = prevDay ? h[prevDay] : 0
@@ -29,8 +29,8 @@ async function social(p: Metric): Promise<Live | null> {
   for (const d of days) byMonth.set(d.slice(0, 7), h[d])
   const history = [...byMonth.values()].slice(-12).map((v) => Math.round(v) / 1000)
   const deltaPct = prev > 0 ? Math.round(((now - prev) / prev) * 100) : 0
-  if (p === 'hours') return { value: now, suffix: 'h', deltaPct }
-  if (p === 'views' && now >= 1_000_000) return { value: Math.round(now / 100_000) / 10, decimals: 1, suffix: 'M', deltaPct }
+  if (p === 'hours' || p === 'steamHours') return { value: now, suffix: 'h', deltaPct }
+  if ((p === 'views' || p === 'youtubeViews') && now >= 1_000_000) return { value: Math.round(now / 100_000) / 10, decimals: 1, suffix: 'M', deltaPct }
   // small numbers are shown as they are: 0.3k reads like an estimate
   if (now < 1000) return { value: now, deltaPct }
   return { value: Math.round(now / 100) / 10, decimals: 1, suffix: 'k', deltaPct, history: history.length > 1 ? history : undefined }
@@ -38,9 +38,14 @@ async function social(p: Metric): Promise<Live | null> {
 
 /** Public, read-only: the real numbers behind #stats. Cached for 5 minutes. */
 export async function GET() {
-  await maybeCapture(6 * 3600_000) // the automatic platforms refresh themselves at most every 6 h (cron does the same)
+  after(() => maybeCapture(6 * 3600_000))
+  const auto = automaticMetrics()
   const items: Record<string, Live> = {}
   await Promise.all(Object.entries({ ...SOCIAL, views: 'views', 'hours in VRChat': 'hours' } satisfies Record<string, Metric>).map(async ([label, p]) => { try { const v = await social(p); if (v) items[label] = v } catch {} }))
+  await Promise.all([
+    auto.includes('youtubeViews') && social('youtubeViews').then((v) => { if (v) items.views = { ...v, label: 'YouTube views' } }),
+    auto.includes('steamHours') && social('steamHours').then((v) => { if (v) items['hours in VRChat'] = { ...v, label: 'VRChat hours on Steam' } }),
+  ])
   try {
     const [cfg, orders] = await Promise.all([getConfig(), listOrders()])
     const fin = new Set(cfg.statuses.filter((s) => s.finished).map((s) => s.id))

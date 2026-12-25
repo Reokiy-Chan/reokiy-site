@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { gate } from '@/app/lib/admin-guard'
-import { getSession } from '@/app/lib/auth'
 import { setManual, type Metric } from '@/app/lib/socials'
 
 export const dynamic = 'force-dynamic'

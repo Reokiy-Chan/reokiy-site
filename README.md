@@ -37,3 +37,16 @@ See [the production deployment and upload diagnostics](docs/commission-productio
 Redeploy after setting the variables. Client references and admin previews are compressed before upload to fit the serverless request limit. The site checks authorization before streaming private files back.
 
 The Discord bot runs separately from Vercel. See [the bot setup](services/bot/README.md).
+
+## Automatic stats
+
+Set `CRON_SECRET` on Vercel to authorize the daily stats job. The Stats panel shows the last successful reading for each configured source.
+
+| Metric | Vercel setup |
+| --- | --- |
+| Discord members, Bluesky followers, Fansly followers | No key required. Fansly uses its public profile endpoint. |
+| YouTube subscribers and channel views | Set `YOUTUBE_API_KEY` and `YOUTUBE_CHANNEL_ID`. Enable YouTube Data API v3 on the key's Google Cloud project. |
+| X followers | Set `X_API_BEARER_TOKEN` with access to user lookup for @Reoki14. X may charge for API reads. |
+| VRChat hours on Steam | Set `STEAM_WEB_API_KEY` and `STEAM_ID64`. Steam game details must be visible to the API. |
+
+The manual fields remain available for unconnected views, hours, and X. Automated YouTube views and Steam hours have separate histories from manual totals. A provider failure preserves the latest successful reading.
