@@ -30,11 +30,22 @@ export default function MascotLayer({ ready, lite }: { ready: boolean; lite?: bo
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return
     const io = new IntersectionObserver((es) => es.forEach((e) => { const t = e.target as HTMLElement; if (e.isIntersecting) delete t.dataset.off; else t.dataset.off = '1' }) /* visible = no attribute: base.css pauses anything with data-off="" too, which froze the on-screen sections */, { rootMargin: '300px 0px' })
-    const seen = new WeakSet<Element>()
-    const scan = () => document.querySelectorAll('section[id], footer, #hero').forEach((el) => { if (!seen.has(el)) { seen.add(el); io.observe(el) } })
-    scan()
-    const t = window.setInterval(scan, 3000) // sections mount late (loader, lazy content)
-    return () => { clearInterval(t); io.disconnect() }
+    const selector = 'section[id], footer, #hero'
+    document.querySelectorAll(selector).forEach((el) => io.observe(el))
+    const update = (node: Node, observe: boolean) => {
+      if (!(node instanceof Element)) return
+      const apply = (el: Element) => observe ? io.observe(el) : io.unobserve(el)
+      if (node.matches(selector)) apply(node)
+      node.querySelectorAll(selector).forEach(apply)
+    }
+    const changes = new MutationObserver((batch) => {
+      for (const change of batch) {
+        change.removedNodes.forEach((node) => update(node, false))
+        change.addedNodes.forEach((node) => update(node, true))
+      }
+    })
+    changes.observe(document.body, { childList: true, subtree: true })
+    return () => { changes.disconnect(); io.disconnect() }
   }, [])
 
   useEffect(() => {

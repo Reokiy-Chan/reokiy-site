@@ -312,6 +312,7 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
               autoComplete="off"
               spellCheck={false}
               aria-label="Code"
+              aria-describedby="rErr"
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               onKeyDown={(e) => {
@@ -322,7 +323,7 @@ export function RedeemProvider({ children }: { children: ReactNode }) {
               open →
             </button>
           </div>
-          <small className="fine" id="rErr" role="status">
+          <small className="fine" id="rErr" role="status" aria-atomic="true">
             {err}
           </small>
         </div>

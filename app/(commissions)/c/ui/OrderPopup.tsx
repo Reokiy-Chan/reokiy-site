@@ -226,7 +226,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead, orders, on
           {statuses.map((s, k) => <li key={s.id} className={k < idx ? 'done' : k === idx ? 'now' : ''} style={{ left: `${8 + (k / Math.max(1, statuses.length - 1)) * 76}%` }}><i /><span>{s.label}</span></li>)}
           <span className="fill" style={{ width: `${pos * 76}%` }} />
         </ol>
-        {label && <span className="news" key={label}><small>since your last visit</small>{label}</span>}
+        {label && <span className="news" role="status" key={label}><small>since your last visit</small>{label}</span>}
         <button className="x" onClick={close} aria-label="close">✕</button>
         <button className="orderback" disabled={busy} onClick={() => onSelect(null)}>← all orders</button>
       </div>
@@ -312,7 +312,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead, orders, on
                   <button className="ghostb" disabled={busy || !!o.payments[target].claimed} onClick={async () => { const r = await post('paid', { which: target }); if (r.ok) { setPose('countCash'); say('i’ll check it ♡') } }}>{o.payments[target].claimed ? 'sent! she checks within a day ♡' : 'i’ve paid'}</button>
                 </div>
               ) : (cancelled || !quoteWait) && <p className="calm">{cancelled ? 'this order was cancelled.' : rest.paid ? 'all paid. thank you ♡' : 'all set for now. the rest comes when you love the preview.'}</p>}
-              {err && <p className="calm">{err}</p>}
+              {err && <p className="calm" role="alert">{err}</p>}
             </>
           )}
           {tab === 'chat' && (
@@ -337,7 +337,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead, orders, on
                   <input value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder="write to her… paste a booth link and it turns into a card" />
                   <button disabled={!text.trim() || busy}>send</button>
                 </div>
-                {err && <small className="calm">{err}</small>}
+                {err && <small className="calm" role="alert">{err}</small>}
               </form>
             </>
           )}
@@ -352,7 +352,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead, orders, on
                   </section>
                 ))}
               </div>
-              {err && <p className="calm">{err}</p>}
+              {err && <p className="calm" role="alert">{err}</p>}
               <div className="acts">
                 {edit ? (
                   <>
@@ -417,7 +417,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead, orders, on
                   </div>
                 </div>
               )}
-              {err && <p className="calm">{err}</p>}
+              {err && <p className="calm" role="alert">{err}</p>}
             </>
           )}
           {tab === 'files' && (
@@ -441,7 +441,7 @@ export default function OrderPopup({ id, open, from, onClose, onRead, orders, on
                     if (copied) location.assign(redeemUrl)
                     else setErr('could not copy the code. copy it above, then use the link below.')
                   }}>copy code &amp; redeem ↗</a>}
-                  {err && <p className="calm">{err} <a href={redeemUrl}>open redeem ↗</a></p>}
+                  {err && <p className="calm" role="alert">{err} <a href={redeemUrl}>open redeem ↗</a></p>}
                 </>
               ) : (
                 <>

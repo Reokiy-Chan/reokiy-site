@@ -1,4 +1,5 @@
 const dev = process.env.NODE_ENV !== 'production'
+const enforcePreviewResources = process.env.VERCEL_ENV === 'preview' && process.env.CSP_ENFORCE_PREVIEW === '1'
 
 // Enforce the structural policy while the WebGL, worker and third-party resource policy is evaluated separately.
 const csp = [
@@ -23,8 +24,8 @@ const securityHeaders = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Strict-Transport-Security', value: 'max-age=31536000' }, // https only; browsers ignore it on http://localhost
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()' },
-  { key: 'Content-Security-Policy', value: "object-src 'none'; base-uri 'self'; frame-ancestors 'self'" },
-  { key: 'Content-Security-Policy-Report-Only', value: csp },
+  { key: 'Content-Security-Policy', value: enforcePreviewResources ? csp : "object-src 'none'; base-uri 'self'; frame-ancestors 'self'" },
+  ...(!enforcePreviewResources ? [{ key: 'Content-Security-Policy-Report-Only', value: csp }] : []),
   { key: 'rating', value: 'adult' }, // SafeSearch label, also for the images and videos
 ]
 const noindex = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }]

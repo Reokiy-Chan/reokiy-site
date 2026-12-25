@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { safeAdminNext } from './app/lib/adminNext'
+import { allowsSameOriginWrite } from './app/lib/request-origin'
 
 // Web Crypto API — works in both Edge and Node.js runtimes
 async function verifyTokenEdge(token: string, secret: string): Promise<boolean> {
@@ -74,6 +75,14 @@ async function isMaintenanceOn(origin: string): Promise<boolean> {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
+  // Matched API routes keep their normal routing and authentication.
+  if (pathname.startsWith('/api/')) {
+    if (!allowsSameOriginWrite(request.method, request.nextUrl, request.headers)) {
+      return NextResponse.json({ error: 'forbidden origin' }, { status: 403, headers: { 'Cache-Control': 'no-store' } })
+    }
+    return NextResponse.next()
+  }
+
   // Maintenance mode — admin keeps working, everything else goes to /maintenance
   if (!pathname.startsWith('/admin') && pathname !== '/maintenance') {
     if (await isMaintenanceOn(request.nextUrl.origin)) {
@@ -146,6 +155,10 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/api/admin/:path*',
+    '/api/c/:path*',
+    '/api/redeem',
+    '/api/auth/discord/logout',
     // robots, sitemap, manifest and the Search Console file stay reachable during maintenance
     '/((?!_next/static|_next/image|favicon.ico|robots\\.txt|sitemap\\.xml|manifest\\.webmanifest|google[0-9a-f]+\\.html|api|.*\\.(?:png|jpg|jpeg|svg|ico|webp|mp3|mp4)).*)',
   ],

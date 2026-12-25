@@ -44,3 +44,12 @@ Scope covers the public portfolio, commission entry and order flows, shared admi
 The performance estimates above count reads and requests. Production latency and Core Web Vitals still need measurement. The broader resource CSP remains report-only during compatibility evaluation.
 
 References for the implemented controls. [OWASP CSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) · [W3C modal dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
+
+## Follow-up fixes
+
+- Expanded browser origin checks at the request boundary to admin and commission API routes, redemption, and Discord sign-out writes. Tests verified normal same-origin requests, rejected cross-origin writes, unchanged commission routing, and exclusions for bot, cron and OAuth callback routes.
+- Added a keyboard-native reference picker, a label for pasted reference links, an upload progress label, and live announcements for upload, payment and order errors. The redeem input now points to its live status text. Local Edge opened the file picker with Enter and verified upload and redeem error messages in live regions using synthetic responses.
+- Removed the duplicate portfolio offscreen observer and replaced recurring mascot DOM scans with observation of added or removed sections. This removes up to 20 full DOM scans per minute per mounted mascot layer. Edge also verified zero mascot preload hints when 3D was disabled. The two skipped assets total roughly 1.79 MiB on disk before browser caching or transport compression.
+- Added **CSP_ENFORCE_PREVIEW=1** for the Vercel Preview environment. Redeploy a preview with this variable to enforce the existing resource policy and test WebGL, imagery, uploads, redeem, and Turnstile there. Verified that the flag cannot enable the full policy in Production. Production still enforces the structural policy.
+
+The deployed-preview journey checks, production Web Vitals measurements, and full assistive-technology review require a deployed preview and provider access. The local checks above establish behavior on fixtures.

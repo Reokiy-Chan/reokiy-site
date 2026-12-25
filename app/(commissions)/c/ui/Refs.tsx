@@ -134,10 +134,9 @@ export default function Refs({ refs, readOnly, signedIn, demoSrc, onChange, onLi
         </span>
         <b key={refs.length}>{refs.length}<small>/{MAX_REFS}</small></b>
       </div>
-      <div ref={zone} tabIndex={can && !full ? 0 : -1}
+      <div ref={zone}
         className={`rdrop ${over ? 'over' : ''} ${refs.length || pending.length ? 'has' : ''} ${full ? 'full' : ''} ${can ? '' : 'off'}`}
         onClick={(e) => { if (can && !full && e.target === e.currentTarget) input.current?.click() }}
-        onKeyDown={(e) => { if (can && !full && (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); input.current?.click() } }}
         onDragEnter={(e) => { if (!can || !isFiles(e)) return; e.preventDefault(); depth.current++; setOver(true) }}
         onDragOver={(e) => { if (can && (isFiles(e) || dragFrom !== null)) e.preventDefault() }}
         onDragLeave={(e) => { if (!isFiles(e)) return; depth.current = Math.max(0, depth.current - 1); if (!depth.current) setOver(false) }}
@@ -147,7 +146,7 @@ export default function Refs({ refs, readOnly, signedIn, demoSrc, onChange, onLi
           const fs = [...e.dataTransfer.files]
           void upload(fs, fs.map((f) => f.name))
         }}
-        aria-label={can ? `drop images here or press enter to choose · ${refs.length} of ${MAX_REFS}` : undefined}>
+      >
         {refs.map((r, i) => (
           <figure key={r} className={`rt ${leaving.includes(r) ? 'bye' : ''} ${dragFrom === i ? 'lift' : ''}`} style={{ '--r': `${(i % 2 ? 1 : -1) * (2 + (i % 3))}deg`, '--i': i } as React.CSSProperties}
             draggable={!readOnly} onDragStart={(e) => { setDragFrom(i); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-ref', String(i)) }}
@@ -168,15 +167,19 @@ export default function Refs({ refs, readOnly, signedIn, demoSrc, onChange, onLi
         {pending.map((p) => (
           <figure key={p.key} className={`rt up ${p.error ? 'err' : ''}`} title={p.error}>
             <i style={{ backgroundImage: `url(${p.url})` }} />
-            {p.error ? <span className="rterr"><Warning weight="fill" />{p.error}</span> : <span className="rtbar" aria-label="uploading"><em /></span>}
+            {p.error ? <span className="rterr" role="alert"><Warning weight="fill" />{p.error}</span> : <span className="rtbar" role="progressbar" aria-label={'uploading ' + p.name}><em /></span>}
           </figure>
         ))}
-        {!refs.length && !pending.length && (
-          <span className="empty" aria-hidden={can ? true : undefined}>
+        {!refs.length && !pending.length && (can ? (
+          <button type="button" className="empty ref-choose" onClick={() => input.current?.click()} aria-label={'Choose reference images, up to ' + MAX_REFS + ' JPG, PNG or WebP files'}>
+            <ImageSquare weight="duotone" /><b>choose images</b><small>or drop or paste · up to {MAX_REFS} · jpg, png, webp</small>
+          </button>
+        ) : (
+          <span className="empty">
             <ImageSquare weight="duotone" />
-            {readOnly ? <b>no references</b> : !signedIn ? <><b>sign in with discord to add images</b><small>or paste image links in your idea</small></> : <><b>drop images here</b><small>or click, or paste · up to {MAX_REFS} · jpg, png, webp</small></>}
+            {readOnly ? <b>no references</b> : <><b>sign in with discord to add images</b><small>or paste image links in your idea</small></>}
           </span>
-        )}
+        ))}
         {(refs.length > 0 || pending.length > 0) && can && !full && <button type="button" className="more" onClick={() => input.current?.click()} aria-label="add more images"><UploadSimple weight="bold" /><small>add</small></button>}
         {over && <span className="overlay" aria-hidden="true"><UploadSimple weight="bold" /><b>{full ? 'it’s full, remove one first' : 'let go ♡'}</b></span>}
         {can && <input ref={input} type="file" accept={TYPES.join(',')} multiple hidden onChange={(e) => { const fs = [...(e.target.files ?? [])]; void upload(fs, fs.map((f) => f.name)); e.target.value = '' }} />}
@@ -186,7 +189,7 @@ export default function Refs({ refs, readOnly, signedIn, demoSrc, onChange, onLi
           <button type="button" onClick={() => void fromClipboard()} disabled={full}><ClipboardText weight="bold" />paste</button>
           <form className="reflink" onSubmit={(e) => { e.preventDefault(); void addLink(link) }}>
             <LinkSimple weight="bold" />
-            <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="or paste a link (pinterest, x, an image…)" maxLength={500} />
+            <input aria-label="Reference image or post link" value={link} onChange={(e) => setLink(e.target.value)} placeholder="or paste a link (pinterest, x, an image…)" maxLength={500} />
             <button type="submit" disabled={!link.trim()}>add</button>
           </form>
         </div>

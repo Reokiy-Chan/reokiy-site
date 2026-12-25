@@ -85,16 +85,6 @@ function Site({ gated, images, live }: Omit<Props, 'countdown'>) {
     return () => { clearInterval(iv); off() }
   }, [veil])
 
-  // Infinite CSS animations of sections that are off screen are paused (see base.css, section[data-off]).
-  useEffect(() => {
-    const io = new IntersectionObserver(
-      (es) => es.forEach((e) => (e.isIntersecting ? e.target.removeAttribute('data-off') : e.target.setAttribute('data-off', ''))),
-      { rootMargin: '300px 0px' },
-    )
-    document.querySelectorAll('main > section').forEach((el) => io.observe(el))
-    return () => io.disconnect()
-  }, [])
-
   useEffect(() => {
     if (phase !== 'done' || veil || location.hash !== '#redeem-code') return
     const frame = requestAnimationFrame(() => {
@@ -114,8 +104,10 @@ function Site({ gated, images, live }: Omit<Props, 'countdown'>) {
   return (
     <RedeemProvider>
       {/* the 3D model starts downloading with the HTML, not after hydration (desktop only, same query as MascotLayer) */}
-      <link rel="preload" href="/mascot/serene/airi.lite.glb" as="fetch" crossOrigin="anonymous" media={DESKTOP} />
-      <link rel="preload" href="/mascot/serene/mats.json" as="fetch" crossOrigin="anonymous" media={DESKTOP} />
+      {process.env.NEXT_PUBLIC_MASCOT !== '0' && (<>
+        <link rel="preload" href="/mascot/serene/airi.lite.glb" as="fetch" crossOrigin="anonymous" media={DESKTOP} />
+        <link rel="preload" href="/mascot/serene/mats.json" as="fetch" crossOrigin="anonymous" media={DESKTOP} />
+      </>)}
       <TrackingBeacon />
       <div inert={phase !== 'done' || veil}>
         <a className="skip-main" href="#main-content">Skip to main content</a>
