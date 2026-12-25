@@ -123,3 +123,7 @@ body.locked:has(#mascot3d) .m:not([data-intro]) .body{visibility:hidden}
 html[data-fast] *,html[data-fast] *::before,html[data-fast] *::after{transition-delay:0s!important;animation-delay:0s!important}
 /* ...and make the entrances that do start during the flight short (running transitions keep their own timing; only new ones are capped) */
 html[data-fast] *,html[data-fast] *::before,html[data-fast] *::after{transition-duration:.2s!important}
+
+.skip-main{position:fixed;top:.75rem;left:.75rem;z-index:10000;transform:translateY(calc(-100% - 1rem));padding:.75rem 1rem;border-radius:.5rem;background:#fff;color:#2b0613;font-weight:700}
+.skip-main:focus{transform:none;outline:3px solid #c41428;outline-offset:3px}
+#main-content{scroll-margin-top:5rem}

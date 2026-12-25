@@ -90,15 +90,18 @@ export default function Landing({ config: served, gated, client, draft, startOpe
     <ProductsProvider value={products}>
       <ConfigProvider value={{ config, client, estimates, offset }}>
       <div inert={gateOpen || loaderUp}>
+        <a className="skip-main" href="#main-content">Skip to main content</a>
         <Shell name="studio" bar={(flip, light) => <TopBar hide={[...(avatars.length ? [] : ['models']), ...(reviews.length ? [] : ['reviews'])]} flip={flip} light={light} onOrder={openOrder} news={mine.reduce((n, o) => n + o.news, 0)} number={mine[0]?.number} />}>
           <OrderPopup id={pop.id} open={pop.open} from={pop.from} onClose={() => setPop((p) => ({ ...p, open: false }))} onRead={onRead} orders={mine} onSelect={(id) => setPop((p) => ({ ...p, id }))} />
-          <Hero products={products} />
-          {avatars.length > 0 && <Models avatars={avatars} chosen={chosen} onChoose={choose} />}
-          <Flow avatar={av} onJoin={onJoin} />
-          <Products />
-          <OrderRoom buddy={joined} avatar={av} initialDraft={draft} startOpen={startOpen} gate={gate} />
-          {reviews.length > 0 && <Constellation reviews={reviews} />}
-          <AskMe faq={config.faq} />
+          <main id="main-content" tabIndex={-1}>
+            <Hero products={products} />
+            {avatars.length > 0 && <Models avatars={avatars} chosen={chosen} onChoose={choose} />}
+            <Flow avatar={av} onJoin={onJoin} />
+            <Products />
+            <OrderRoom buddy={joined} avatar={av} initialDraft={draft} startOpen={startOpen} gate={gate} />
+            {reviews.length > 0 && <Constellation reviews={reviews} />}
+            <AskMe faq={config.faq} />
+          </main>
           <Footer type={products[0]?.key} />
           <TermsSheet />
         </Shell>

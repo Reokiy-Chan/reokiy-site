@@ -75,6 +75,15 @@ export default function Tos({ tos, license, fromOrder, embed = false }: { tos: s
 
   useEffect(() => { if (done) markTermsRead() }, [done])
 
+  useEffect(() => {
+    if (!embed) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') parent.postMessage('ck:terms-close', location.origin)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [embed])
+
   // the floating way back only shows while the end card (which has its own) is out of view
   const [endIn, setEndIn] = useState(false)
   useEffect(() => {

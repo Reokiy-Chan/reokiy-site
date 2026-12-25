@@ -118,8 +118,9 @@ function Site({ gated, images, live }: Omit<Props, 'countdown'>) {
       <link rel="preload" href="/mascot/serene/mats.json" as="fetch" crossOrigin="anonymous" media={DESKTOP} />
       <TrackingBeacon />
       <div inert={phase !== 'done' || veil}>
+        <a className="skip-main" href="#main-content">Skip to main content</a>
         <Nav />
-        <main>
+        <main id="main-content" tabIndex={-1}>
           <Hero images={images} live={live} discord={discord} revealed={phase === 'done' && !veil} titleRef={heroTitle} panelRef={heroPanel} />
           <Family />
           <Collabs />

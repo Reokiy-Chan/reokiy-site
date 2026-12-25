@@ -6,9 +6,9 @@ import { appendAudit } from '@/app/lib/audit'
 import { parseCodeGame } from '@/app/lib/games'
 
 export async function GET(req: NextRequest) {
-  // the read starts with the session check (nothing is sent unless the check passes): one round trip instead of two
-  const [session, codes] = await Promise.all([gate(req), listCodes()])
+  const session = await gate(req)
   if (session instanceof NextResponse) return session
+  const codes = await listCodes()
   codes.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   return NextResponse.json({ codes })
 }

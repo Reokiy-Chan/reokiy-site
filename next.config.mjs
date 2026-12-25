@@ -1,7 +1,6 @@
 const dev = process.env.NODE_ENV !== 'production'
 
-// Security headers for every route. The CSP is REPORT-ONLY on purpose: the site uses three/WebGL, workers, blobs, remote images (Discord, Twitch,
-// Booth...) and Turnstile; watch the browser console / reports, tighten, then switch the key to 'Content-Security-Policy'.
+// Enforce the structural policy while the WebGL, worker and third-party resource policy is evaluated separately.
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${dev ? "'unsafe-eval' " : ''}https://challenges.cloudflare.com`,
@@ -24,6 +23,7 @@ const securityHeaders = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Strict-Transport-Security', value: 'max-age=31536000' }, // https only; browsers ignore it on http://localhost
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()' },
+  { key: 'Content-Security-Policy', value: "object-src 'none'; base-uri 'self'; frame-ancestors 'self'" },
   { key: 'Content-Security-Policy-Report-Only', value: csp },
   { key: 'rating', value: 'adult' }, // SafeSearch label, also for the images and videos
 ]

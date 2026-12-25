@@ -29,13 +29,18 @@ export default async function CommissionsHome({ searchParams }: { searchParams: 
   // the rk_age cookie lives 30 minutes (AGE_TTL), so the gate comes back after that
   const gated = (await cookies()).get('rk_age')?.value !== '1'
   const [config, client, q] = await Promise.all([getConfig(), getClient(), searchParams])
-  let draft = client ? await getDraft(client.id) : emptyDraft()
+  const orderSnapshot = listOrders()
+  const [gate, orders, savedDraft] = await Promise.all([
+    gateInfo(config, client?.id ?? null, orderSnapshot),
+    orderSnapshot,
+    client ? getDraft(client.id) : emptyDraft(),
+  ])
+  let draft = savedDraft
   // ?type= picks that type in the draft; either param opens the configurator
   const picked = config.types.find((t) => t.key === q.type)
   if (picked && draft.type !== picked.key) draft = { ...draft, type: picked.key, values: defaultValues(picked), extras: [] }
-  const [gate, orders] = await Promise.all([gateInfo(config, client?.id ?? null), listOrders()])
   const estimates = Object.fromEntries(config.types.map((t) => [t.key, estimateDays(config, orders, t.key, 0)]))
   const mine = client ? await activeOrderSummaries(config, orders, client.id) : []
   const requestedOrderId = client ? orders.find((o) => o.id === q.o && o.clientId === client.id)?.id ?? null : null
-  return <><script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(LD)} /><Landing config={{ ...config, ...publicShowcase(config), promos: toPublicPromos(config.promos, Date.now()) }} gated={gated} client={client && { id: client.id, name: client.name, avatar: client.avatar }} draft={draft} startOpen={!!(picked || q.order !== undefined)} estimates={estimates} gate={gate} mine={mine} requestedOrderId={requestedOrderId} /></>
+  return <><script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(LD)} /><Landing config={{ ...config, payMethods: [], ...publicShowcase(config), promos: toPublicPromos(config.promos, Date.now()) }} gated={gated} client={client && { id: client.id, name: client.name, avatar: client.avatar }} draft={draft} startOpen={!!(picked || q.order !== undefined)} estimates={estimates} gate={gate} mine={mine} requestedOrderId={requestedOrderId} /></>
 }

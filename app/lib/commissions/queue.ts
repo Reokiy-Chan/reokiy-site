@@ -82,8 +82,8 @@ export const leaveWaitlist = (clientId: string) => store.hdel('waitlist', client
 
 export type GateInfo = { state: Verdict | 'waiting'; slots: { taken: number; max: number }; waiting: number; place: number | null; until: number | null; estimate: number; order: number | null; open: boolean }
 /** what the client sees before the configurator */
-export async function gateInfo(cfg: ShopConfig, clientId: string | null): Promise<GateInfo> {
-  const [orders, ban, wl] = await Promise.all([listOrders(), clientId ? getBan(clientId) : null, waitlist()])
+export async function gateInfo(cfg: ShopConfig, clientId: string | null, snapshot = listOrders()): Promise<GateInfo> {
+  const [orders, ban, wl] = await Promise.all([snapshot, clientId ? getBan(clientId) : null, waitlist()])
   const taken = orders.filter((o) => takesSlot(cfg, o)).length
   const own = clientId ? orders.filter((o) => o.clientId === clientId && activeStatus(cfg, o)) : []
   const v = canOrder(cfg, { activeCount: taken, clientActive: own.length, banned: ban, open: cfg.capacity.open })
