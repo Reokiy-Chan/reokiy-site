@@ -291,7 +291,7 @@ export default function ConsoleStats() {
                 <button type="button" className="pbtn" disabled={busy === m.platform} onClick={() => save(m.platform)}>save</button>
               </div>
             ))}
-            <small className="dim" style={{ display: 'block' }}>The public views total is entered here. Website visits are counted automatically when tracking is enabled.</small>
+            <small className="dim" style={{ display: 'block' }}>The public views total is entered here. Website visits are counted when tracking is enabled. The public card shows the last 30 complete days, through yesterday.</small>
           </div>}
           <div className="mod">
             <div className="kick"><span>where they come from</span></div>
