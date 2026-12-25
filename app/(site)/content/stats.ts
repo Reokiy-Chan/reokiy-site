@@ -3,6 +3,8 @@ export interface StatItem {
   value: number
   decimals?: number
   suffix?: string
+  exactValue?: number
+  comparisonLabel?: string
   /** Percent change vs last month. Negative triggers the pout-and-throw gag. 0 with no deltaText shows no badge. */
   deltaPct: number
   /** Badge text shown verbatim instead of the percent (the mockup's "▲ 3" counts). */

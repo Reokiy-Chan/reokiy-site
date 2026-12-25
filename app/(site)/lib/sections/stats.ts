@@ -6,7 +6,7 @@ import { face } from '../motion'
 import { THUMB, bag, clamp, eBack, eIn, eInOut, eOut, freeKey, lerp, loop, pilot, pinProgress, q, qa, rnd, scrollToProgress, sleep } from '../stageKit'
 
 type Shop = { slotsTotal: number; slotsLeft: number } | null
-type It = { label: string; value: number; d: number; sfx: string; dp: number; dt?: string; L: [number, number, number]; slots?: number[]; history?: number[]; humans?: boolean; hours?: boolean }
+type It = { label: string; value: number; d: number; sfx: string; dp: number; dt?: string; exact?: number; comparison: string; L: [number, number, number]; slots?: number[]; history?: number[]; humans?: boolean; hours?: boolean }
 type Col = { el: HTMLElement; strip: HTMLElement; e: number; x: number; v: number; dx: number; dy: number; vy: number; rot: number; extra: number; drag: null | { x0: number; y0: number; lx: number; ly: number; vx: number; vy: number; moved: boolean; held?: boolean }; clicks: number[]; m: number; vis: boolean; cx: number; tr?: string }
 type Item = { it: It; el: HTMLElement; fig: HTMLElement; cols: Col[]; N: number; fs: number; x: number; y: number; w: number; chip: HTMLElement | null; chipN: number; hidden: boolean }
 
@@ -22,7 +22,7 @@ function steps(shop: Shop, base: StatStep[]) {
     name: s.name,
     big: !!s.big,
     items: s.items.map((x: StatItem, k): It => {
-      const it: It = { label: x.label, value: x.value, d: x.decimals ?? 0, sfx: x.suffix ?? '', dp: x.deltaPct, dt: x.deltaText, history: x.history, L: s.big ? [96, 286, 330] : k ? SIDE[k - 1] : s.name === 'work' ? [90, 316, 250] : HERO }
+      const it: It = { label: x.label, value: x.value, d: x.decimals ?? 0, sfx: x.suffix ?? '', dp: x.deltaPct, dt: x.deltaText, exact: x.exactValue, comparison: x.comparisonLabel ?? 'vs last month', history: x.history, L: s.big ? [96, 286, 330] : k ? SIDE[k - 1] : s.name === 'work' ? [90, 316, 250] : HERO }
       if (s.name === 'followers' && k === 0) it.humans = true
       if (s.big) it.hours = true
       if (/slots/i.test(x.label)) {
@@ -234,7 +234,7 @@ export function mountStats(sec: HTMLElement, shop: Shop, base: StatStep[] = STAT
     el.tabIndex = 0
     el.style.left = x + 'px'
     el.style.top = y + 'px'
-    el.setAttribute('aria-label', `${it.label}: ${fmt(it)}${it.dp ? `, ${it.dp > 0 ? 'up' : 'down'} ${it.dt ? it.dt.replace('▲ ', '') : Math.abs(it.dp) + '%'} vs last month` : ''}`)
+    el.setAttribute('aria-label', `${it.label}: ${it.exact?.toLocaleString('en-US') ?? fmt(it)}${it.dp ? `, ${it.dp > 0 ? 'up' : 'down'} ${it.dt ? it.dt.replace('▲ ', '') : Math.abs(it.dp) + '%'} ${it.comparison}` : ''}`)
     const fig = document.createElement('div')
     fig.className = 'fig'
     fig.style.fontSize = fs + 'px'
@@ -274,8 +274,14 @@ export function mountStats(sec: HTMLElement, shop: Shop, base: StatStep[] = STAT
     el.appendChild(shine)
     const meta = document.createElement('div')
     meta.className = 'meta'
-    meta.innerHTML = `<span class="lb">${it.label}</span>${dtext(it) ? `<span class="dl ${it.dp < 0 ? 'dn' : ''}">${dtext(it)}${idx ? '' : ' <small>vs last month</small>'}</span>` : ''}`
+    meta.innerHTML = `<span class="lb">${it.label}</span>${dtext(it) ? `<span class="dl ${it.dp < 0 ? 'dn' : ''}">${dtext(it)}${idx ? '' : ' <small>' + it.comparison + '</small>'}</span>` : ''}`
     el.appendChild(meta)
+    if (it.exact != null && it.sfx) {
+      const exact = document.createElement('small')
+      exact.className = 'stat-exact'
+      exact.textContent = it.exact.toLocaleString('en-US') + ' recorded'
+      el.appendChild(exact)
+    }
     if (it.slots) {
       const sl = document.createElement('div')
       sl.className = 'slots'
@@ -349,8 +355,8 @@ export function mountStats(sec: HTMLElement, shop: Shop, base: StatStep[] = STAT
     g.style.top = I.y - 6 + 'px'
     g.style.width = I.w + 40 + 'px'
     g.style.height = I.fs + 56 + 'px'
-    g.innerHTML = `<b>${STAT_GONE}</b><small>(${I.it.label.toLowerCase()} · ${fmt(I.it)} · ▼ ${-I.it.dp}% vs last month. it's fine. she's fine.)</small>`
-    g.setAttribute('aria-label', `${I.it.label} ${fmt(I.it)}, down ${-I.it.dp}% vs last month. ${STAT_GONE}`)
+    g.innerHTML = `<b>${STAT_GONE}</b><small>(${I.it.label.toLowerCase()} · ${fmt(I.it)} · ▼ ${-I.it.dp}% ${I.it.comparison}. it's fine. she's fine.)</small>`
+    g.setAttribute('aria-label', `${I.it.label} ${fmt(I.it)}, down ${-I.it.dp}% ${I.it.comparison}. ${STAT_GONE}`)
     board.appendChild(g)
     if (fade) requestAnimationFrame(() => g.classList.add('on'))
     else g.classList.add('on')
@@ -382,7 +388,7 @@ export function mountStats(sec: HTMLElement, shop: Shop, base: StatStep[] = STAT
       <p>${down ? 'a little dip. she has opinions.' : 'up and to the right ♡'}</p>`
     } else {
       if (!dtext(I.it)) return hideSpark()
-      spark.innerHTML = `<span class="kick">${I.it.label} · vs last month</span><b class="dd${down ? ' dn' : ''}">${dtext(I.it)}</b><p>${down ? 'a little dip. she has opinions.' : 'up and to the right ♡'}</p>`
+      spark.innerHTML = `<span class="kick">${I.it.label} · ${I.it.comparison}</span><b class="dd${down ? ' dn' : ''}">${dtext(I.it)}</b><p>${down ? 'a little dip. she has opinions.' : 'up and to the right ♡'}</p>`
     }
     const top = I.y + I.fs + 52 + (I.it.slots ? 52 : 0)
     spark.style.left = clamp(I.x, 10, 1270 - 220) + 'px'

@@ -2,6 +2,7 @@ import { NextResponse, after } from 'next/server'
 import { automaticMetrics, maybeCapture, readHistory, type Metric } from '@/app/lib/socials'
 import { readStoredCollabs } from '@/app/lib/collabs'
 import { listOrders } from '@/app/lib/commissions/orders'
+import { compareActivity } from '@/app/lib/activity-comparison'
 import { dayKey, readActivityDays } from '@/app/lib/daily'
 import { readSettings } from '@/app/lib/settings'
 import { getConfig } from '@/app/lib/commissions/config'
@@ -9,7 +10,7 @@ import { getConfig } from '@/app/lib/commissions/config'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-type Live = { label?: string; value: number; decimals?: number; suffix?: string; deltaPct?: number; deltaText?: string; history?: number[] }
+type Live = { label?: string; exactValue?: number; comparisonLabel?: string; value: number; decimals?: number; suffix?: string; deltaPct?: number; deltaText?: string; history?: number[] }
 
 // content label (app/(site)/content/stats.ts) -> where the number really lives
 const SOCIAL: Record<string, Metric> = { X: 'x', Fansly: 'fansly', Discord: 'discord', 'Bluesky followers': 'bluesky', 'Fansly post likes': 'fanslyLikes' }
@@ -55,17 +56,18 @@ export async function GET() {
   try {
     const today = dayKey()
     const midnight = Date.parse(today + 'T00:00:00Z')
-    const from = keyOf(midnight - 29 * DAY)
-    const [settings, days] = await Promise.all([readSettings(), readActivityDays(keyOf(midnight - 59 * DAY), today)])
+    const from = keyOf(midnight - 30 * DAY)
+    const previousFrom = keyOf(midnight - 60 * DAY)
+    const through = keyOf(midnight - DAY)
+    const [settings, days] = await Promise.all([readSettings(), readActivityDays(previousFrom, through)])
     for (const [label, field] of [['site visits · 30 days', 'visits'], ['codes redeemed · 30 days', 'codes']] as const) {
       if (field === 'visits' && !settings.trackingEnabled) continue
-      const current = days.filter((d) => d.date >= from).reduce((sum, d) => sum + (d[field] ?? 0), 0)
-      const previous = days.filter((d) => d.date < from).reduce((sum, d) => sum + (d[field] ?? 0), 0)
+      const { current, previous, deltaPct } = compareActivity(days, from, previousFrom, through, field)
       if (current || previous) {
-        const deltaPct = previous ? Math.round((current - previous) / previous * 100) : 0
+        const comparison = { exactValue: current, deltaPct: deltaPct ?? 0, comparisonLabel: 'vs preceding 30 days' }
         items[label] = current >= 1000
-          ? { value: Math.round(current / 100) / 10, decimals: 1, suffix: 'k', deltaPct }
-          : { value: current, deltaPct }
+          ? { ...comparison, value: Math.round(current / 100) / 10, decimals: 1, suffix: 'k' }
+          : { ...comparison, value: current }
       }
     }
   } catch {}

@@ -1,3 +1,4 @@
+import { allowsSameOriginWrite } from '@/app/lib/request-origin'
 import { captchaRequired } from '@/app/lib/captcha'
 import { NextRequest, NextResponse, after } from 'next/server'
 import { addVisit, updateVisitDuration, parseUA, detectBot, pseudonymizeIp } from '@/app/lib/data'
@@ -9,15 +10,20 @@ import { hit } from '@/app/lib/ratelimit'
 import { readSettings, attackRateLimit, getTrueClientIp } from '@/app/lib/settings'
 
 export async function POST(request: NextRequest) {
+  if (!allowsSameOriginWrite(request.method, request.nextUrl, request.headers)) return NextResponse.json({ ok: false }, { status: 403 })
   try {
     const body = await request.json().catch(() => ({})) as { page?: string; referrer?: string; sessionId?: string; type?: string; duration?: number; section?: string }
+    if (!body || typeof body !== 'object') return NextResponse.json({ ok: false }, { status: 400 })
     // untrusted input: types and lengths are forced before anything is stored
     const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : undefined)
     const page = text(body.page, 300) || '/'
+    if (!page.startsWith('/') || page.startsWith('//')) return NextResponse.json({ ok: false }, { status: 400 })
     const referrer = text(body.referrer, 500) ?? ''
     const sid = text(body.sessionId, 80)
-    const sessionId = sid && /^[w.-]{8,80}$/.test(sid) ? sid : undefined
-    const type = ['pageview', 'heartbeat', 'leave', 'duration', 'section'].includes(body.type as string) ? (body.type as string) : 'pageview'
+    const sessionId = sid && /^[\w.-]{8,80}$/.test(sid) ? sid : undefined
+    const type = body.type
+    if (!type || !['pageview', 'heartbeat', 'leave', 'duration', 'section'].includes(type)) return NextResponse.json({ ok: false }, { status: 400 })
+    if (type === 'pageview' && !sessionId) return NextResponse.json({ ok: false }, { status: 400 })
     const duration = typeof body.duration === 'number' && Number.isFinite(body.duration) ? Math.min(Math.max(body.duration, 0), 86_400) : undefined
     const section = text(body.section, 40)
 
@@ -43,21 +49,22 @@ export async function POST(request: NextRequest) {
     const presenceKey = request.cookies.get('rk_vid')?.value ?? sessionId
 
     // Heartbeat — keeps the visitor marked as online
-    if (type === 'heartbeat' && presenceKey) {
+    if (type === 'heartbeat') {
+      if (!presenceKey) return NextResponse.json({ ok: true })
       const sec = section && (SECTIONS as readonly string[]).includes(section) ? section : undefined
       await touchPresence(presenceKey, { page, section: sec })
       return NextResponse.json({ ok: true })
     }
 
     // Explicit disconnect (sendBeacon on pagehide)
-    if (type === 'leave' && presenceKey) {
-      await dropPresence(presenceKey)
+    if (type === 'leave') {
+      if (presenceKey) await dropPresence(presenceKey)
       return NextResponse.json({ ok: true })
     }
 
     // Duration update request
-    if (type === 'duration' && sessionId && duration != null) {
-      await updateVisitDuration(sessionId, page, duration)
+    if (type === 'duration') {
+      if (sessionId && duration != null) await updateVisitDuration(sessionId, page, duration)
       return NextResponse.json({ ok: true })
     }
 
@@ -88,6 +95,11 @@ export async function POST(request: NextRequest) {
       if (!isBot && section && (SECTIONS as readonly string[]).includes(section)) {
         await recordSection(section as Section).catch(() => {})
       }
+      return NextResponse.json({ ok: true })
+    }
+
+    // Match the beacon's one pageview per session and path, including duplicate deliveries.
+    if (!isBot && sessionId && (await hit('pageview:' + JSON.stringify([sessionId, page]), 1800).catch(() => 1)) > 1) {
       return NextResponse.json({ ok: true })
     }
 

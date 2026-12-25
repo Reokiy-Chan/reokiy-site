@@ -10,7 +10,7 @@ import MascotSlot from './MascotSlot'
 import '../styles/sections/stats.css'
 
 type Shop = { slotsTotal: number; slotsLeft: number } | null
-type Live = Partial<Pick<StatItem, 'label' | 'value' | 'decimals' | 'suffix' | 'deltaPct' | 'deltaText' | 'history'>>
+type Live = Partial<Pick<StatItem, 'label' | 'value' | 'decimals' | 'suffix' | 'deltaPct' | 'deltaText' | 'history' | 'exactValue' | 'comparisonLabel'>>
 
 const fmt = (it: StatItem) => (it.decimals ? it.value.toFixed(it.decimals) : it.value.toLocaleString('en-US'))
 const dtext = (it: StatItem) => it.deltaText || (it.deltaPct > 0 ? `▲ ${it.deltaPct}%` : it.deltaPct < 0 ? `▼ ${-it.deltaPct}%` : '')
@@ -104,8 +104,8 @@ export default function Stats() {
               <h3>{s.name}</h3>
               {s.items.map((it) => (
                 <div className="row" key={it.label}>
-                  <b>{fmt(it)}<em>{it.suffix}</em></b>
-                  <span>{it.label}{dtext(it) && <u className={it.deltaPct < 0 ? 'dn' : undefined}>{dtext(it)}{it.deltaPct < 0 ? ' · ' + STAT_GONE : ''}</u>}</span>
+                  <b>{it.exactValue != null ? it.exactValue.toLocaleString('en-US') : <>{fmt(it)}<em>{it.suffix}</em></>}</b>
+                  <span>{it.label}{dtext(it) && <u className={it.deltaPct < 0 ? 'dn' : undefined}>{dtext(it)}{it.comparisonLabel ? ' ' + it.comparisonLabel : ''}{it.deltaPct < 0 ? ' · ' + STAT_GONE : ''}</u>}</span>
                 </div>
               ))}
             </li>
