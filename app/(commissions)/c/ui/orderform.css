@@ -222,12 +222,13 @@
 .ck .cfg .rdrop{position:relative;min-height:220px;border-radius:14px;border:2px dashed rgb(var(--cf-i,253 232 239) /.2);display:flex;flex-wrap:wrap;gap:14px;padding:18px;justify-content:flex-start;align-content:flex-start;cursor:default;transition:border-color .25s,background .25s,transform .35s var(--back)}
 .ck .cfg .rdrop:not(.off):not(.has){cursor:pointer;justify-content:center;align-content:center}
 .ck .cfg .rdrop:not(.off):not(.has):hover{border-color:rgba(240,160,184,.5);background:rgba(240,160,184,.04)}
-.ck .cfg .rdrop:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
 .ck .cfg .rdrop.has{border-color:rgba(240,160,184,.45);background:rgba(240,160,184,.04)}
 .ck .cfg .rdrop.over{border-style:solid;border-color:var(--pink);background:rgba(240,160,184,.12);transform:scale(1.015)}
 .ck .cfg .rdrop.full{border-style:solid}
 .ck .cfg .rdrop.off{opacity:.75}
 .ck .cfg .refs2 .empty{display:grid;justify-items:center;gap:4px;text-align:center;margin:auto;pointer-events:none}
+.ck .cfg .refs2 .empty.ref-choose{pointer-events:auto;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+.ck .cfg .refs2 .empty.ref-choose:focus-visible{outline:2px solid currentColor;outline-offset:5px;border-radius:10px}
 .ck .cfg .refs2 .empty svg{font-size:40px;color:var(--pink);opacity:.8;animation:ck-of-bob 2.4s ease-in-out infinite}
 .ck .cfg .refs2 .empty b{font:800 16px var(--fd)}
 .ck .cfg .refs2 .empty small{font:500 12px var(--fb);opacity:.55}

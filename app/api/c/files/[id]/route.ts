@@ -28,5 +28,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   }
   const body = await readPrivate(m)
   if (!body) return notFound()
-  return new NextResponse(body as BodyInit, { headers: { 'content-type': m.contentType, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-disposition': 'inline' } })
+  const inlineImage = m.kind !== 'file' && ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(m.contentType)
+  return new NextResponse(body as BodyInit, {
+    headers: {
+      'content-type': inlineImage || m.kind === 'file' ? m.contentType : 'application/octet-stream',
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+      'content-disposition': inlineImage ? 'inline' : 'attachment',
+      'content-security-policy': "sandbox; default-src 'none'",
+    },
+  })
 }

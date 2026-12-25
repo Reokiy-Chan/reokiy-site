@@ -7,28 +7,32 @@ export const openTerms = (anchor = '') => window.dispatchEvent(new CustomEvent('
 
 export default function TermsSheet() {
   const [at, setAt] = useState<string | null>(null)
-  const closeBtn = useRef<HTMLButtonElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const frame = useRef<HTMLIFrameElement>(null)
+  const isOpen = at !== null
   useEffect(() => {
     const open = (e: Event) => setAt((e as CustomEvent<{ anchor?: string }>).detail?.anchor ?? '')
-    const msg = (e: MessageEvent) => { if (e.origin === location.origin && e.data === 'ck:terms-close') setAt(null) }
+    const msg = (e: MessageEvent) => { if (e.origin === location.origin && e.source === frame.current?.contentWindow && e.data === 'ck:terms-close') setAt(null) }
     window.addEventListener('ck:terms', open); window.addEventListener('message', msg)
     return () => { window.removeEventListener('ck:terms', open); window.removeEventListener('message', msg) }
   }, [])
   useEffect(() => {
-    if (at === null) return
+    const sheet = dialog.current
+    if (!isOpen || !sheet) return
+    const wasLocked = document.body.classList.contains('ck-noscroll')
     document.body.classList.add('ck-noscroll')
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setAt(null) }
-    addEventListener('keydown', key)
-    closeBtn.current?.focus()
-    return () => { document.body.classList.remove('ck-noscroll'); removeEventListener('keydown', key) }
-  }, [at])
-  if (at === null) return null
+    sheet.showModal()
+    return () => {
+      sheet.close()
+      if (!wasLocked) document.body.classList.remove('ck-noscroll')
+    }
+  }, [isOpen])
   return (
-    <div className="termsheet" role="dialog" aria-modal="true" aria-label="terms and license" onClick={(e) => { if (e.target === e.currentTarget) setAt(null) }}>
+    <dialog ref={dialog} className="termsheet" aria-label="terms and license" onCancel={(e) => { e.preventDefault(); setAt(null) }} onClick={(e) => { if (e.target === e.currentTarget) setAt(null) }}>
       <div className="tsbox">
-        <button ref={closeBtn} className="tsx" onClick={() => setAt(null)} aria-label="close the terms">×</button>
-        <iframe title="terms" src={`/c/tos?embed=1${at ? '#' + at : ''}`} />
+        <button autoFocus className="tsx" onClick={() => setAt(null)} aria-label="close the terms">×</button>
+        {isOpen && <iframe ref={frame} title="Commission terms and license" src={`/c/tos?embed=1${at ? '#' + encodeURIComponent(at) : ''}`} />}
       </div>
-    </div>
+    </dialog>
   )
 }

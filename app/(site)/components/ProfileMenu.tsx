@@ -48,13 +48,17 @@ export default function ProfileMenu() {
   useEffect(() => {
     let stopped = false
     let request = 0
+    let hasAccount = false
     const load = async () => {
       const current = ++request
       try {
         const r = await fetch('/api/me', { cache: 'no-store' })
         if (!r.ok) throw new Error('profile unavailable')
         const d = await r.json()
-        if (!stopped && current === request) setMe(d.me ?? null)
+        if (!stopped && current === request) {
+          hasAccount = !!d.me
+          setMe(d.me ?? null)
+        }
       } catch {
         if (!stopped && current === request) setMe((previous) => previous === undefined ? null : previous)
       }
@@ -62,7 +66,7 @@ export default function ProfileMenu() {
     void load()
     // orders change while the page is open (you just sent one, she moved it): refresh quietly, never reload
     const again = () => { if (document.visibilityState === 'visible') void load() }
-    const t = setInterval(again, open ? 5000 : 30_000)
+    const t = setInterval(() => { if (hasAccount) again() }, open ? 5000 : 30_000)
     document.addEventListener('visibilitychange', again)
     window.addEventListener('ck:sent', again)
     window.addEventListener('ck:orders-changed', again)

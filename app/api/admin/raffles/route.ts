@@ -12,8 +12,9 @@ function canManage(s: SessionPayload): boolean {
 }
 
 export async function GET(req: NextRequest) {
-  const [session, all] = await Promise.all([gate(req), listRaffles()])
+  const session = await gate(req)
   if (session instanceof NextResponse) return session
+  const all = await listRaffles()
   return NextResponse.json({ raffles: all.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()) })
 }
 
