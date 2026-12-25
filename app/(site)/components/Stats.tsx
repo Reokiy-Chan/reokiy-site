@@ -10,7 +10,7 @@ import MascotSlot from './MascotSlot'
 import '../styles/sections/stats.css'
 
 type Shop = { slotsTotal: number; slotsLeft: number } | null
-type Live = Partial<Pick<StatItem, 'value' | 'decimals' | 'suffix' | 'deltaPct' | 'deltaText' | 'history'>>
+type Live = Partial<Pick<StatItem, 'label' | 'value' | 'decimals' | 'suffix' | 'deltaPct' | 'deltaText' | 'history'>>
 
 const fmt = (it: StatItem) => (it.decimals ? it.value.toFixed(it.decimals) : it.value.toLocaleString('en-US'))
 const dtext = (it: StatItem) => it.deltaText || (it.deltaPct > 0 ? `▲ ${it.deltaPct}%` : it.deltaPct < 0 ? `▼ ${-it.deltaPct}%` : '')

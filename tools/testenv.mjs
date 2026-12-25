@@ -122,7 +122,7 @@ async function seed() {
   }
   // social follower history (30 days, growing)
     const hist = (base, step) => Object.fromEntries(Array.from({ length: 30 }, (_, i) => [day(29 - i), Math.round(base + i * step)]))
-  writeFileSync('data/socials.json', JSON.stringify({ x: hist(21000, 14), fansly: hist(9500, 11), discord: hist(4000, 4), bluesky: hist(1200, 3), youtube: hist(3000, 6) }))
+  writeFileSync('data/socials.json', JSON.stringify({ x: hist(21000, 14), fansly: hist(9500, 11), discord: hist(4000, 4), bluesky: hist(1200, 3) }))
   // commissions: three clients, orders in different states
   const draft = (type, idea, values = {}, extras = []) => ({ type, idea, values, refs: [], extras, date: '', rights: { usage: 'personal', gallery: 'yes', credit: '', gift: false, giftTo: '' }, adult: true, terms: true })
   const orders = []

@@ -29,7 +29,7 @@ export const STAT_TITLE = 'so far'
 /** Only labels and layout: every number comes from /api/stats or the shop. A label with no real number yet is not shown. */
 export const STAT_STEPS: StatStep[] = [
   { name: 'followers', bg: '--straw', items: ['X', 'Fansly', 'Discord'].map(zero) },
-  { name: 'watching', bg: '--lilac', items: ['YouTube subs', 'views'].map(zero) },
+  { name: 'watching', bg: '--lilac', items: [zero('views')] },
   { name: 'time in VRChat', bg: '--amber', big: true, items: ['hours in VRChat'].map(zero) },
   { name: 'work', bg: '--dusk', items: ['commissions', 'collabs', 'slots open'].map(zero) },
 ]

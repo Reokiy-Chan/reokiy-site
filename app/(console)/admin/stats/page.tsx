@@ -5,14 +5,15 @@ import { Wall, Mods, useShell } from '../ui/Shell'
 import { usePoll } from '../ui/usePoll'
 import { LineChart, fmtNum } from '../ui/LineChart'
 import { Bars } from '../ui/Bars'
+import type { Metric as Source, StatsEnv } from '@/app/lib/socials'
 import type { Range, StatsData } from '../lib/types'
 
 type Metric = 'visits' | 'people' | 'codes'
 const METRICS: Metric[] = ['visits', 'people', 'codes']
 const RANGES: Range[] = ['7d', '30d', '90d']
 const RANGE_LABEL: Record<Range, string> = { '7d': '7 days', '30d': '30 days', '90d': '90 days' }
-const COLORS: Record<string, string> = { x: '#f0a0b8', discord: '#8b95ff', fansly: '#3fb6ff', youtube: '#ff5a5a', bluesky: '#0085ff' }
-const ORDER = ['x', 'discord', 'fansly', 'youtube', 'bluesky']
+const COLORS: Record<string, string> = { x: '#f0a0b8', discord: '#8b95ff', fansly: '#3fb6ff', bluesky: '#0085ff' }
+const ORDER = ['x', 'discord', 'fansly', 'bluesky']
 
 /** A follower count that falls to a fraction of the next one is a typo or test value, not a real day: it is left out of the lines and the totals. */
 function cleanSeries(vals: (number | null)[]): (number | null)[] {
@@ -32,6 +33,18 @@ function ageLabel(platform: string, updated: string | null): string {
   if (!Number.isFinite(t)) return `${platform} · update me`
   const d = Math.max(0, Math.floor((Date.now() - t) / 86_400_000))
   return d === 0 ? `${platform} · updated today` : `${platform} · ${d}d old`
+}
+
+const SOURCE_LABEL: Record<Source, string> = {
+  discord: 'Discord members', bluesky: 'Bluesky followers', fansly: 'Fansly followers',
+  x: 'X followers', hours: 'VRChat hours', steamHours: 'VRChat hours (Steam)', views: 'public views total',
+}
+
+function IntegrationStatus({ keys, missing }: { keys: StatsEnv[]; missing: StatsEnv[] }) {
+  const absent = keys.filter((key) => missing.includes(key))
+  return absent.length
+    ? <span className="chip warn">missing {absent.join(', ')}</span>
+    : <span className="chip on">settings present</span>
 }
 
 export default function ConsoleStats() {
@@ -59,6 +72,27 @@ export default function ConsoleStats() {
     } catch { toast("that didn't work, try again") }
   }
   const { data, error, refresh } = usePoll<StatsData>(`/api/admin/console/stats?range=${range}`, 60_000)
+
+  const [syncing, setSyncing] = useState(false)
+  const [syncResults, setSyncResults] = useState<Partial<Record<Source, { ok: boolean; error?: string }>>>({})
+  const [syncMessage, setSyncMessage] = useState('')
+  const sync = async () => {
+    setSyncing(true)
+    setSyncMessage('')
+    try {
+      const response = await fetch('/api/admin/console/stats', { method: 'POST' })
+      const report = await response.json()
+      if (!response.ok) {
+        setSyncMessage(report.error ?? 'Could not sync stats.')
+        return
+      }
+      setSyncResults(report.results)
+      setSyncMessage('Sync finished. Results are shown next to each source.')
+      refresh()
+    } catch {
+      setSyncMessage('Could not reach the stats service. Try again.')
+    } finally { setSyncing(false) }
+  }
 
   const view = data && data.range === range ? data : null
 
@@ -205,10 +239,46 @@ export default function ConsoleStats() {
       {data && (
         <Mods>
           <div className="mod statsmod">
-            <div className="kick"><span>needs your numbers</span><span>{staleCount ? `${staleCount} old` : 'all fresh ♡'}</span></div>
+            <div className="kick"><span>automatic stats</span></div>
+            <button type="button" className="pbtn" disabled={syncing} onClick={sync}>{syncing ? 'syncing…' : 'sync now'}</button>
+            {data.automatic?.some((metric) => metric.platform === 'x') && <p className="dim">X may charge for each sync.</p>}
+            {syncMessage && <p className="dim" role="status">{syncMessage}</p>}
+            {data.automatic?.map((metric) => (
+              <div className="manualrow" key={metric.platform}>
+                <span className={metric.stale ? 'chip warn' : 'chip on'}>{ageLabel(SOURCE_LABEL[metric.platform], metric.updated).replace('update me', 'awaiting sync')}</span>
+                <span>{metric.count == null ? '—' : metric.count.toLocaleString()}</span>
+                {syncResults[metric.platform] && <small className="dim">{syncResults[metric.platform]?.ok ? 'synced' : syncResults[metric.platform]?.error ?? 'sync failed'}</small>}
+              </div>
+            ))}
+          </div>
+          <div className="mod statsmod stats-setup">
+            <div className="kick"><span>connect integrations</span></div>
+            <p>Add the missing variables under <b>Vercel → Project → Settings → Environment Variables</b>. Select <b>Production</b>, save, then redeploy. After deployment, use <b>sync now</b> to check the connections.</p>
+            <details open>
+              <summary>Daily sync</summary>
+              <IntegrationStatus keys={['CRON_SECRET']} missing={data.missingEnv} />
+              <p>Set <code>CRON_SECRET</code> to a random secret of at least 32 characters so Vercel can authorize the daily job.</p>
+            </details>
+            <details>
+              <summary>Discord, Bluesky and Fansly</summary>
+              <p>These use public counts and need no keys. The first successful sync appears above.</p>
+            </details>
+            <details open={data.missingEnv.includes('X_API_BEARER_TOKEN')}>
+              <summary>X followers</summary>
+              <IntegrationStatus keys={['X_API_BEARER_TOKEN']} missing={data.missingEnv} />
+              <p>Create an app in the <a href="https://developer.x.com/" target="_blank" rel="noreferrer">X Developer Console</a>, enable access and credits for user lookup, and save its app-only Bearer Token as <code>X_API_BEARER_TOKEN</code>. The integration reads @Reoki14.</p>
+            </details>
+            <details open={data.missingEnv.includes('STEAM_WEB_API_KEY') || data.missingEnv.includes('STEAM_ID64')}>
+              <summary>VRChat hours on Steam</summary>
+              <IntegrationStatus keys={['STEAM_WEB_API_KEY', 'STEAM_ID64']} missing={data.missingEnv} />
+              <p>Get a <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer">Steam Web API key</a> and save it as <code>STEAM_WEB_API_KEY</code>. Save your numeric SteamID64 as <code>STEAM_ID64</code>. Make your Steam Game details and playtime visible so the API can read your hours.</p>
+            </details>
+          </div>
+          {data.manual.length > 0 && <div className="mod statsmod">
+            <div className="kick"><span>manual stats</span><span>{staleCount ? `${staleCount} old` : 'all fresh ♡'}</span></div>
             {[...data.manual].sort((a, b) => ((ORDER.indexOf(a.platform) + 1) || 99) - ((ORDER.indexOf(b.platform) + 1) || 99)).map(m => (
               <div className="manualrow" key={m.platform}>
-                <span className={`chip ${m.stale || m.count == null ? 'warn' : 'on'}`}>{ageLabel(m.platform, m.updated)}</span>
+                <span className={`chip ${m.stale || m.count == null ? 'warn' : 'on'}`}>{ageLabel(SOURCE_LABEL[m.platform], m.updated)}</span>
                 <label className="box">
                   <input
                     aria-label={m.platform === 'hours' ? 'hours in VRChat' : m.platform === 'views' ? 'total views' : `${m.platform} followers`} inputMode="numeric" placeholder="new number…"
@@ -220,8 +290,8 @@ export default function ConsoleStats() {
                 <button type="button" className="pbtn" disabled={busy === m.platform} onClick={() => save(m.platform)}>save</button>
               </div>
             ))}
-            <small className="dim" style={{ display: 'block' }}>youtube, discord and bluesky update on their own · hours and views show on the site once you feed them</small>
-          </div>
+            <small className="dim" style={{ display: 'block' }}>The public views total is entered here. Website visits are counted automatically when tracking is enabled.</small>
+          </div>}
           <div className="mod">
             <div className="kick"><span>where they come from</span></div>
             <Bars rows={data.sources.map(s => ({ label: s.source, pct: s.pct }))} empty="nobody yet ♡" />
