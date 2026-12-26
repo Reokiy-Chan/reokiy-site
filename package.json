@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node tools/crypt.mjs unlock && node tools/crypt.mjs web",
+    "prebuild": "node tools/check-private-models.mjs && node tools/crypt.mjs unlock",
     "build": "next build",
     "start": "next start",
     "visual": "node tools/visual-check.mjs",

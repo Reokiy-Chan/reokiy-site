@@ -1002,7 +1002,7 @@ export default function Countdown({ end, now, onEnter }: Props) {
 
     // the real shadow loads after the room is on screen; until then (and on failure) the CSS silhouette stands in
     later(400, () => {
-      if (mq.matches || !alive) return
+      if (process.env.NODE_ENV !== 'development' || process.env.NEXT_PUBLIC_MASCOT === '0' || mq.matches || !alive) return
       import('../mascot/shadow').then((m) => m.startShadowRig()).then((r) => {
         if (!r) return
         if (!alive) return r.dispose()

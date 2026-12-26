@@ -14,3 +14,5 @@ public/anim/*/
 !public/anim/ready/
 public/anim/baked
 services
+# Original 3D models, textures and rig metadata stay in local development.
+/public/mascot/

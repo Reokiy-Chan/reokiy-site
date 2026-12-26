@@ -274,12 +274,13 @@ export function Hero({ products }: { products: Product[] }) {
 /* MODEL SLOT: where a collab's animated 3D model will stand.          */
 /* Same capsule as the mascot's mockup slot; `form` 0..1 scans it in.  */
 /* ------------------------------------------------------------------ */
-export function ModelSlot({ name, form = 1, className, model }: { name: string; form?: number; className?: string; model?: string }) {
+export function ModelSlot({ name, form = 1, className, model, image }: { name: string; form?: number; className?: string; model?: string; image?: string }) {
+  const preview = image || (model ? `/commissions/${model}.webp` : undefined)
   return (
-    <div className={`mslot ${form >= 1 ? 'done' : ''} ${model ? 'has-img' : ''} ${className ?? ''}`} style={{ '--f': form } as React.CSSProperties} aria-label={`${name}, animated 3d model`}>
-      {model ? <img className="mimg" src={`/commissions/${model}.webp`} alt="" draggable={false} /> : <span className="cap" />}
+    <div className={`mslot ${form >= 1 ? 'done' : ''} ${preview ? 'has-img' : ''} ${className ?? ''}`} style={{ '--f': form } as React.CSSProperties} aria-label={`${name}, avatar preview`}>
+      {preview ? <img className="mimg" src={preview} alt="" draggable={false} /> : <span className="cap" />}
       <span className="scan" />
-      {!model && <span className="lbl"><b>{name}</b>3d model · animated</span>}
+      {!preview && <span className="lbl"><b>{name}</b>avatar preview</span>}
       <i className="turn" />
     </div>
   )
@@ -316,7 +317,7 @@ function ModelScene({ a, k, of, chosen, onChoose }: { a: Avatar; k: number; of: 
       onPointerEnter={() => setNear(true)} onPointerLeave={() => setNear(false)}>
       <span className="ghost" aria-hidden="true">{String(k + 1).padStart(2, '0')}</span>
       <div className="mstage">
-        {a.model ? <MascotSlot id={`cs-m-${a.id}`} w={360} h={640} shot="full" model={a.model} host className="mfig3d" label="" /> : <ModelSlot name={a.name} form={clamp(c * 1.3 + (near ? 0.3 : 0))} className="mfig" />}
+        {a.model && process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_MASCOT !== '0' ? <MascotSlot id={`cs-m-${a.id}`} w={360} h={640} shot="full" model={a.model} host className="mfig3d" label="" /> : <ModelSlot name={a.name} image={a.photos[0]} form={clamp(c * 1.3 + (near ? 0.3 : 0))} className="mfig" />}
         <i className="floor" aria-hidden="true" />
         
       </div>

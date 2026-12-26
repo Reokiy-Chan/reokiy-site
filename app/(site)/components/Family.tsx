@@ -78,10 +78,12 @@ export default function Family() {
       {FAMILY.map((m, i) => {
         const n = i + 1
         const onPhotos = ON_PHOTOS.includes(m.personality)
-        const outfits = FAMILY_OUTFITS[m.name]
+        const outfits = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_MASCOT !== '0'
+          ? FAMILY_OUTFITS[m.name]
+          : undefined
         const cur = outfits ? outfits[Math.min(outfit[m.name] ?? 0, outfits.length - 1)] : undefined
         // only the open sheet asks for a 3D mini (of the outfit on show): the stage keeps one alive at a time
-        const chibi = outfits ? <Chibi name={m.name} personality={m.personality} mini={cur && sel === i ? cur.slug : undefined} /> : null // no 3D model yet (Ruby, Kurumi): no empty capsule
+        const chibi = outfits ? <Chibi name={m.name} personality={m.personality} mini={cur && sel === i ? cur.slug : undefined} /> : null // no avatar yet (Ruby, Kurumi): no empty capsule
         const tag = !outfits ? null : (
           <span className="cbtag">
             <b>mini {m.name}</b> · {m.habit} · <i>(3D chibi, click her)</i>

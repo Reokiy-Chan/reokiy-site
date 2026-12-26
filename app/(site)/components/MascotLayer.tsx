@@ -50,7 +50,7 @@ export default function MascotLayer({ ready, lite }: { ready: boolean; lite?: bo
 
   useEffect(() => {
     if (!ready) return
-    if (process.env.NEXT_PUBLIC_MASCOT === '0') return setLoad({ state: 'off' }) // NEXT_PUBLIC_MASCOT=0 is the kill switch
+    if (process.env.NODE_ENV !== 'development' || process.env.NEXT_PUBLIC_MASCOT === '0') return setLoad({ state: 'off' })
     // 3D only on desktops: wide screen AND a real mouse. Tablets and landscape phones keep the capsules.
     const mq = window.matchMedia('(min-width:768px) and (hover:hover) and (pointer:fine)')
     const rm = window.matchMedia('(prefers-reduced-motion: reduce)')

@@ -103,8 +103,8 @@ function Site({ gated, images, live }: Omit<Props, 'countdown'>) {
 
   return (
     <RedeemProvider>
-      {/* the 3D model starts downloading with the HTML, not after hydration (desktop only, same query as MascotLayer) */}
-      {process.env.NEXT_PUBLIC_MASCOT !== '0' && (<>
+      {/* Local desktop development can preload the mascot before hydration. */}
+      {process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_MASCOT !== '0' && (<>
         <link rel="preload" href="/mascot/serene/airi.lite.glb" as="fetch" crossOrigin="anonymous" media={DESKTOP} />
         <link rel="preload" href="/mascot/serene/mats.json" as="fetch" crossOrigin="anonymous" media={DESKTOP} />
       </>)}

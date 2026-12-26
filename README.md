@@ -26,7 +26,7 @@ node tools/crypt.mjs install
 ```
 
 After that git encrypts and decrypts by itself. `node tools/crypt.mjs check` confirms that nothing readable slipped into a commit.
-In Vercel, set `ASSETS_KEY`; the build decrypts the art before compiling.
+In Vercel, set `ASSETS_KEY` so the build can decrypt public artwork. Original 3D models stay in local development. See the [mascot asset rollout guide](docs/mascot-asset-protection.md).
 
 ## Commission storage on Vercel
 

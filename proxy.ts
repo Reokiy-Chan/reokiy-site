@@ -75,6 +75,13 @@ async function isMaintenanceOn(origin: string): Promise<boolean> {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
+  if (pathname === '/mascot' || pathname.startsWith('/mascot/')) {
+    if (process.env.NODE_ENV !== 'development' || process.env.VERCEL) {
+      return new NextResponse(null, { status: 404, headers: { 'Cache-Control': 'no-store' } })
+    }
+    return NextResponse.next()
+  }
+
   // Matched API routes keep their normal routing and authentication.
   if (pathname.startsWith('/api/')) {
     if (!allowsSameOriginWrite(request.method, request.nextUrl, request.headers)) {
@@ -155,6 +162,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/mascot/:path*',
     '/api/admin/:path*',
     '/api/c/:path*',
     '/api/redeem',

@@ -46,15 +46,12 @@ const nextConfig = {
     return [{ source: '/images/journey/:name.jpg', destination: '/images/journey/:name.webp', permanent: true }]
   },
   async headers() {
-    // Mascot assets: texture names carry a content hash (immutable); the GLB and mats.json keep their name, so a week plus a revalidating tail.
     return [
       { source: '/(.*)', headers: securityHeaders },
       // nothing private is indexed; neither are preview deployments or the *.vercel.app copy of production
       ...['/admin/:path*', '/api/:path*', '/lab/:path*'].map((source) => ({ source, headers: noindex })),
       ...(process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production' ? [{ source: '/(.*)', headers: noindex }] : []),
       { source: '/(.*)', has: [{ type: 'host', value: '.*\\.vercel\\.app' }], headers: noindex },
-      { source: '/mascot/:outfit/tex/:file', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
-      { source: '/mascot/:outfit/:file', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' }] },
       // clips and pictures were revalidated on every visit (max-age=0): a day of cache, then refreshed in the background
       { source: '/anim/ready/:file', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=2592000' }] },
       { source: '/images/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=2592000' }] },
@@ -62,6 +59,7 @@ const nextConfig = {
   },
   // lab routes are dev tools that touch public/ via fs at runtime; without this the tracer bundles the whole project (1.65 GB) into each function
   outputFileTracingExcludes: {
+    '/*': ['./public/mascot/**'],
     '/lab/**': ['./public/**', './data/**', './art/**', './.git/**', './.anim-trash/**', './services/**', './.crew/**', './.claude/**', './.superpowers/**', './workflow/**', './tools/**', './docs/**'],
   },
   experimental: {
