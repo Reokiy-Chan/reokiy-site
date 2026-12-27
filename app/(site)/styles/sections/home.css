@@ -28,6 +28,7 @@
 #home:where([data-theme=light] *) .stk svg{fill:var(--cherry)!important}
 #home .stk:active{cursor:grabbing}
 #home #hm{left:0;top:0}
+#home .hero-mascot-art{position:absolute;z-index:5;right:9vw;bottom:22vh;width:clamp(100px,19vw,270px);height:min(48vh,460px);object-fit:contain;object-position:bottom;pointer-events:none}
 #home #hm .body{transform-origin:50% 100%}
 #home .story{position:absolute;left:3vw;bottom:3vh;z-index:9;display:flex;gap:4px;padding:5px;border-radius:999px;cursor:pointer}
 #home .story span{font:600 11px var(--fb);padding:6px 11px;border-radius:999px;opacity:.5;transition:opacity .3s,background .3s,color .3s}
@@ -53,8 +54,8 @@
 #home #htitle .pfbig b{position:absolute;right:.02em;bottom:.02em;width:.22em;height:.22em;border-radius:50%;background:url(/images/logo-1024.webp) center 55%/120%,var(--night);box-shadow:0 0 0 .03em var(--milk)}
 #home #htitle .pfbig:hover{transform:translateY(-34%) scale(1.12) rotate(-6deg)}
 
-/* Below 768px: no mascot (spec), so no story bar either */
-@media (max-width:767px){#home #hm,#home .story,#home .hint2{display:none}}
+/* Keep the mascot and story controls off the compact hero. */
+@media (max-width:767px){#home #hm,#home .hero-mascot-art,#home .story,#home .hint2{display:none}}
 
 /* ---------- hero close: the iris (scroll-driven by lib/useHeroIris.ts; spec: transitions, zone 1) ---------- */
 /* a cartoon iris-out onto her: the circle shrinks, the rest goes night, a pink rim rides the edge */

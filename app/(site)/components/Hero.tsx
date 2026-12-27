@@ -369,7 +369,9 @@ export default function Hero({ images, live, discord, revealed, titleRef, panelR
           </svg>
         </div>
       ))}
-      <MascotSlot id="hm" w={240} h={470} bodyRef={hmBody} captionRef={hmCap} />
+      {process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_MASCOT !== '0'
+        ? <MascotSlot id="hm" w={240} h={470} bodyRef={hmBody} captionRef={hmCap} />
+        : <img className="hero-mascot-art" src="/images/family/cut/mascot.webp" alt="" draggable={false} />}
       {mockup && (
         <div className="story glass" id="story" title="replay" ref={story} onClick={() => void start()}>
           {STORY.map((s) => <span key={s}>{s}</span>)}
